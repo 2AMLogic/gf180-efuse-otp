@@ -94,7 +94,8 @@ def check_matrix(report, full):
         raise ValueError("incomplete, repeated or unexpected full-array measurement rows")
 
 
-def bench(config, out, path, target, ends, pins, schematic, mim_corner="mimcap_typical"):
+def bench(config, out, path, target, ends, pins, schematic, mim_corner="mimcap_typical",
+          *, local_mismatch=None):
     mode, process, temp, logic, r = config
     name = corner_id(config)
     work = out / name
@@ -133,9 +134,21 @@ def bench(config, out, path, target, ends, pins, schematic, mim_corner="mimcap_t
         deck.extend(["op", f'let m_current = (v("xdut.{ends[0]}")-v("xdut.{ends[1]}"))/{r}',
                      "print m_current"])
     cir = work / "bench.cir"
+    if local_mismatch is not None:
+        seed, enabled = local_mismatch
+        split = deck.index(".control")
+        circuit = deck[:split]
+        circuit.insert(2, f".param sw_stat_global=0 sw_stat_mismatch={int(enabled)}")
+        dut = work / "dut.cir"
+        dut.write_text("\n".join(circuit + [".end", ""]))
+        # GF180 draws per-instance mismatch when the device models are elaborated.
+        deck = ["* Seeded routed array read", ".control", f"setseed {seed}",
+                "source dut.cir", *deck[split + 1:]]
     cir.write_text("\n".join(deck + ["quit", ".endc", ".end", ""]))
     log = work / "bench.log"
-    subprocess.run(["ngspice", "-b", "-o", log, cir], check=True, stdout=subprocess.DEVNULL, timeout=300)
+    subprocess.run(["ngspice", "-b", "-o", log.resolve(), cir.resolve()], check=True,
+                   cwd=work if local_mismatch is not None else None,
+                   stdout=subprocess.DEVNULL, timeout=300)
     transcript = log.read_text()
     if re.search(r"^(?:error|fatal|timestep too small)\b", transcript, re.I | re.M):
         raise ValueError(f"ngspice error: {log}")
