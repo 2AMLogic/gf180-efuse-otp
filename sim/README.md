@@ -156,6 +156,11 @@ and slow capacitor models, 360 additional schematic and extracted reads at
 the 260 Ω and 630 Ω boundaries pass. The smallest signed pre-edge margin
 in that sweep is 4.067 mV. [Boundary sweep](array-pex/mim-edge-reads.csv)
 
+Under local device mismatch at two boundary conditions, the routed extraction
+returned two wrong programmed bits and the schematic returned seven wrong intact
+bits. Each endpoint had 64 independent seeded trials per representation.
+[Conditions, replay and individual results](array-pex/mismatch.md)
+
 At SS, 125 °C, 2.97/4.5 V and 260 Ω, selecting row 30 or column 1 leaves
 83 pA or 183 pA in the original measured fuse, respectively. The full-array
 extractor uses lumped-star interconnect resistance. A separate finite-contact,
