@@ -34,6 +34,7 @@ def read_circuit(path):
     attributes, edges, nets = [], [], {}
     boundary, cards, placement = set(), Counter(), None
     interface = []
+    active_subckt = None
     names = set()
 
     def vertex(tag):
@@ -41,6 +42,7 @@ def read_circuit(path):
         return len(attributes) - 1
 
     def net(name):
+        name = name.casefold()
         if name not in nets:
             nets[name] = vertex(
                 ("named", name) if name in boundary or "__t" not in name else ("net",)
@@ -59,16 +61,27 @@ def read_circuit(path):
             key = tokens[0].upper()
             if key not in {".SUBCKT", ".GLOBAL", ".ENDS"}:
                 raise ValueError(f"Unsupported directive {tokens[0]}")
+            tokens = [key, *(field.casefold() for field in tokens[1:])]
+            if key == ".SUBCKT":
+                if active_subckt is not None or len(tokens) < 3:
+                    raise ValueError("Invalid or nested subcircuit declaration")
+                active_subckt = tokens[1]
+            elif key == ".ENDS":
+                if len(tokens) != 2 or tokens[1] != active_subckt:
+                    raise ValueError("Subcircuit closing directive does not match its declaration")
+                active_subckt = None
             interface.append(tuple(tokens))
             if key in {".SUBCKT", ".GLOBAL"}:
                 boundary.update(tokens[2:] if key == ".SUBCKT" else tokens[1:])
                 boundary.add("0")
             continue
         tag, *fields = tokens
-        kind = tag[0]
-        if tag in names or placement is None:
+        if active_subckt is None:
+            raise ValueError(f"Device {tag} outside the extracted subcircuit")
+        kind = tag[0].upper()
+        if tag.casefold() in names or placement is None:
             raise ValueError(f"Repeated or unplaced device {tag}")
-        names.add(tag)
+        names.add(tag.casefold())
         if kind == "X":
             first_parameter = next(i for i, token in enumerate(fields) if "=" in token)
             terminals = fields[: first_parameter - 1]
