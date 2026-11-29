@@ -4,6 +4,15 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-11-29
 
+- **PR #455**: docs(layout): correct efuse_comp and efuse_sense cell dimensions
+- **PR #453**: docs(layout): correct efuse_coldrv width to the measured 133.71 µm
+- **PR #450**: feat(layout): size small-array variants from the committed reports
+- **PR #449**: ci: grade the cited STA report's DEF input through klt signoff (check-sta-input.sh)
+- **Issue #454** (closed): layout/README.md states efuse_comp and efuse_sense dimensions that the committed stream contradicts
+- **Issue #451** (closed): layout/README.md states efuse_coldrv as 131.64 µm wide; the committed pitch implies 133.71 µm
+- **Issue #447** (closed): Define the minimum demo-size shuttle variant of the eFuse OTP
+- **Issue #369** (closed): STA citations bind a routed DEF hash that cannot be re-derived from the repo (input_verified: null)
+- **Issue #145** (closed): Stop sta/run.sh gating on the 10 ns headroom case: exit 0 is unreachable on the committed design
 - **PR #94**: spec: ratify 10 MHz controller clock and cite STA + functional reports for item 5 digital
 - **PR #446**: test(ci): isolate Git discovery in attestation-pin test fixtures
 - **Issue #441** (closed): Remove the attestation self-tests’ dependence on the enclosing Git checkout
