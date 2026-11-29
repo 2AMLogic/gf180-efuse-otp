@@ -105,6 +105,32 @@ def resolve_stream(data, role):
                   f"(provenance.input.role requires one)")
 
 
+def driver_supply_problems(data):
+    """The binding current must be the local-driver-supply case (#407).
+
+    A result that taps the gate drivers' VPROG/VSS from the external pins is an
+    ideal-supply control. The record must carry the local-tap result, and its
+    status must not claim a pass while that result is below the 10 mA target.
+    """
+    model = data.get("driver_supply_model")
+    if not isinstance(model, dict):
+        return ["driver_supply_model is missing: results that take the gate "
+                "drivers' supplies from the external pins are an ideal-supply "
+                "control, and the local-tap case must be recorded"]
+    local = (model.get("high_corner_ma") or {}).get("local_tap_driver_supplies")
+    if not isinstance(local, dict) or not local or not all(
+            isinstance(v, (int, float)) for v in local.values()):
+        return ["driver_supply_model.high_corner_ma.local_tap_driver_supplies "
+                "must map each body connection to a current in mA"]
+    status = model.get("status")
+    if min(local.values()) < 10.0 and (
+            not isinstance(status, str) or "shortfall" not in status):
+        return [f"local-tap driver-supply current {min(local.values())} mA is "
+                f"below 10 mA but driver_supply_model.status is {status!r}, "
+                f"not a shortfall"]
+    return []
+
+
 def check(root):
     root = Path(root)
     problems = []
@@ -133,6 +159,7 @@ def check(root):
             if not isinstance(content_hash, str):
                 problems.append(f"{path}: sha256 must be a string")
                 continue
+            problems.extend(f"{path}: {m}" for m in driver_supply_problems(data))
         else:
             provenance = data.get("provenance")
             content_hash = None

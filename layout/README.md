@@ -629,15 +629,30 @@ footprints with ideal contact-to-device resistance. [Original address and
 corner sweep](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185144585) · [Executable extraction and bench](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185048631)
 
 The repaired stream includes fifteen contacts along each 10 µm program-MOS
-finger. Counting finite contact resistance on both the MOS and fuse, all
-256 addresses clear 10 mA at the binding stimulus under both interconnect
-corners. At row 31, bit 0, all 135 PVT/fuse points per interconnect corner
-pass. With each selected program PMOS and the select NMOS body tied to
-its own source, the refined minimum is **10.6532 mA nominal and 10.0955 mA
-high**, a high-resistance margin of 0.0955 mA. At the same high-resistance
-point, tying the PMOS bodies to VPROG and the NMOS body to VSS gives
-**10.0296 mA**, a 0.0296 mA margin.
-The original geometry measured 9.27576 and 7.11335 mA respectively with
+finger. **Ideal-supply control:** with the row and column gate drivers
+(`Xrd`, `Xcd`) taking VPROG and VSS directly from the external pins, and
+counting finite contact resistance on both the MOS and fuse, all 256
+addresses clear 10 mA at the binding stimulus under both interconnect
+corners, and all 135 PVT/fuse points at row 31, bit 0 pass per corner. The
+refined minimum at that address is 10.6532 mA nominal and 10.0955 mA high
+with each selected program PMOS and the select NMOS body tied to its own
+source, and 10.0296 mA with the PMOS bodies at VPROG and the NMOS body at VSS.
+These are controls, not the binding result.
+
+**Binding result: shortfall.** The gate drivers' level shifters tap rails that
+also carry program current. With the local supply voltages from the coupled
+solve (row driver 4.44026 V / 0.0332891 V, column driver 4.38195 V /
+0.0596957 V), the word line and column PMOS gate see less drive. The Judge's
+replay on the delivered GDS at SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V, 260 Ω,
+high interconnect gives **10.0433 mA** with source-tied bodies and
+**9.97635 mA** with PMOS bodies at VPROG and NMOS body at VSS, a
+**23.65 µA shortfall** against 10 mA. This is the reviewer's measurement; the
+repository has not yet reproduced it, and the 256-address, 135-point PVT and
+nominal-interconnect sweeps have **not** been rerun with local driver supplies.
+Those claims are open against #407 and no pass is asserted for them.
+CI (`scripts/ci/check_report_inputs.py`) requires `program-current.json` to
+record this local-tap case and rejects a pass label while it is below 10 mA.
+On the ideal-supply control the original geometry measured 9.27576 mA nominal and 7.11335 mA high with
 the same contact model. The 4 µm select negative control gives 1.04492 mA.
 The model adds contacts on both sides of the 260 Ω fuse and uses the
 archived static transistor bench. Fuse-aware LVS (#32) and qualified PEX

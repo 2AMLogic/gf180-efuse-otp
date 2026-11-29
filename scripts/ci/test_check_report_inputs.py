@@ -124,7 +124,12 @@ class Test(unittest.TestCase):
     def test_program_current_is_bound_to_delivered_array(self):
         stream = "layout/efuse_otp_array.gds"
         report_path = "layout/program-current.json"
-        record = {"gds": stream, "sha256": sha(ARRAY)}
+        record = {"gds": stream, "sha256": sha(ARRAY),
+                  "driver_supply_model": {
+                      "status": "shortfall_against_10_ma_with_local_driver_supplies",
+                      "high_corner_ma": {"local_tap_driver_supplies": {
+                          "source_tied_bodies": 10.0433,
+                          "vprog_pmos_vss_nmos_bodies": 9.97635}}}}
         files = {stream: ARRAY, report_path: record}
         rc, out = self.run_main(files)
         self.assertEqual(rc, 0, out)
@@ -136,6 +141,25 @@ class Test(unittest.TestCase):
                 rc, out = self.run_main({**files, report_path: {**record, **change}})
                 self.assertEqual(rc, 1, out)
                 self.assertIn(report_path, out)
+                self.assertIn(error, out)
+
+    def test_program_current_requires_local_driver_supply_case(self):
+        # A replay that gives Xrd/Xcd ideal external-pin supplies must not
+        # stand alone, and a sub-10 mA local-tap result cannot be labeled a pass.
+        stream = "layout/efuse_otp_array.gds"
+        report_path = "layout/program-current.json"
+        base = {"gds": stream, "sha256": sha(ARRAY)}
+        local = {"high_corner_ma": {"local_tap_driver_supplies": {"a": 9.97635}}}
+        for model, error in (
+                (None, "driver_supply_model is missing"),
+                ({**local, "status": "pass"}, "not a shortfall"),
+                ({"high_corner_ma": {}, "status": "x"}, "local_tap_driver_supplies")):
+            with self.subTest(model=model):
+                record = dict(base)
+                if model is not None:
+                    record["driver_supply_model"] = model
+                rc, out = self.run_main({stream: ARRAY, report_path: record})
+                self.assertEqual(rc, 1, out)
                 self.assertIn(error, out)
 
     def test_recorded_hash_mismatch_fails(self):
