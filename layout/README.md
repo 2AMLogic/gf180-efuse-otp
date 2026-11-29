@@ -212,10 +212,13 @@ origin with the five ports landed as M1 labels on the instance's own pads
 (`row_sel` = `in`, `wl` = `out`, `vdd33`, `vprog`, `vss`); there is nothing
 else to draw.
 
-**`efuse_coldrv`** (131.64 × 29.55 µm): `efuse_ls` at the origin and the twelve
-MOS devices in one row east of it, in netlist order (`Mppa Mppb Mnpa Mnpb`,
-three `Mdrv` units, `Mpra Mprb Mnra Mnrb Mpr Mnr Mrs`), 2 µm between bounding
-boxes. All 13 nets are drawn:
+**`efuse_coldrv`** (133.71 × 29.55 µm — the cell's bounding box in the committed
+stream, guard rings included, `x = −1.91..131.80 µm`, `y = −3.15..26.40 µm`: the
+extent `gen_efuse_otp.py` reads as `cd_w`, the wider term of `max(bit_w, cd_w)`
+against the 23.845 µm bitcell, so it sets the column pitch at `cd_w + GAP_UM` =
+135.71 µm): `efuse_ls` at the origin and the twelve MOS devices in one row east
+of it, in netlist order (`Mppa Mppb Mnpa Mnpb`, three `Mdrv` units, `Mpra Mprb
+Mnra Mnrb Mpr Mnr Mrs`), 2 µm between bounding boxes. All 13 nets are drawn:
 
 - **`Mdrv` as `m=3`.** `leaf()` still reads only `W` and `L`; `coldrv_cell`
   reads the instance's `m` and places that many copies of the one `Mdrv` leaf
