@@ -22,16 +22,12 @@ Pass/fail is data here, not an exit status. The negative control flips sign when
 intact control point reads the wrong side while the same bench corner read the right one.
 """
 import argparse
-import math
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import bench_record  # noqa: E402  (needs the path insert above under python3 -I)
-
-
-def finite(x):
-    return x is not None and isinstance(x, (int, float)) and math.isfinite(x)
+from sense_decision import DECISION_BIT_DEF, RESOLVED_DEF, decide, finite  # noqa: E402
 
 
 def ohms(x):
@@ -53,18 +49,15 @@ def points(rep, rfuse, programmed):
         ok = all(finite(v) for v in (sbl, sref, so, cp, cn))
         margin = (sbl - sref) if ok else None
         signed = (margin if programmed else -margin) if ok else None
-        resolved = bool(ok and abs(cp - cn) >= 0.5 * vdd)
-        bit = None
-        if ok:
-            bit = 1 if so >= 0.7 * vdd else (0 if so <= 0.3 * vdd else None)
         exp = 1 if programmed else 0
+        resolved, bit, dec_ok = decide(cp, cn, so, vdd, exp) if ok else (False, None, False)
         pts.append({
             "process": c["process"], "temp_c": c["temperature_c"], "vdd33_v": vdd,
             "rfuse_ohm": rfuse, "status": c.get("status"),
             "margin_v": margin, "signed_margin_v": signed,
             "v_sense_out": so, "v_cp": cp, "v_cn": cn,
             "resolved": resolved, "decision_bit": bit, "expected_bit": exp,
-            "decision_ok": bool(ok and resolved and bit == exp),
+            "decision_ok": dec_ok,
         })
     return pts
 
@@ -191,8 +184,8 @@ def main():
         "definitions": {
             "margin_v": "v(sbl) - v(sref) just before the clock edge",
             "signed_margin_v": "margin_v for programmed, -margin_v for intact; positive = correct side of the reference",
-            "resolved": "|v(cp) - v(cn)| >= 0.5 * vdd33 after the edge",
-            "decision_bit": "1 if v(sense_out) >= 0.7 vdd33, 0 if <= 0.3 vdd33, else null",
+            "resolved": RESOLVED_DEF,
+            "decision_bit": DECISION_BIT_DEF,
         },
         "complete": complete,
         "fuses": fuses,

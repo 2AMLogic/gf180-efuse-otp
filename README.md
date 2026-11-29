@@ -7,9 +7,6 @@ path and a sense path — designed and verified by AI agents driving
 [klayout-tools](https://github.com/2AMLogic/klayout-tools), xschem + ngspice
 for the analog paths and Yosys/OpenROAD for the controller.
 
-**Private repo.** Visibility is an operator decision; nothing here is
-published.
-
 **Status: sense path simulated across PVT** (on assumed ranges — the current
 position under [Target specification](#target-specification) carries the
 caveats). Committed on `main`:
@@ -21,19 +18,26 @@ caveats). Committed on `main`:
   path ([`efuse_sense.sch`](design/efuse_sense.sch),
   [`efuse_comp.sch`](design/efuse_comp.sch)) and its margin campaign in
   [`sim/sense-margin/`](sim/sense-margin/) (#28);
-- a placed analog layout stream whose fuse-free cells are routed and
-  LVS-matched (level shifters, row/column drivers, comparator and sense path),
-  and the routed controller layout
+- the [routed 32 × 8 analog array](layout/efuse_otp_array.gds) and routed controller layout
   ([`layout/efuse_otp_ctrl.gds`](layout/efuse_otp_ctrl.gds),
   [`layout/pnr-report.json`](layout/pnr-report.json));
-- DRC reports for both partitions
-  ([`layout/drc-array.report.json`](layout/drc-array.report.json),
-  [`layout/drc-ctrl.report.json`](layout/drc-ctrl.report.json)); the `EF.*`
-  rules are not yet evaluated by the deck (#60);
+- curated ([array](layout/drc-array.report.json),
+  [controller](layout/drc-ctrl.report.json)) and PDK-native DRC reports for
+  both partitions. The native deck checked 27 foundry `EF.*` rules on each
+  stream and reported zero eFuse markers ([array
+  report](layout/drc-array.native.report.json), [controller
+  report](layout/drc-ctrl.native.report.json)); the controller draws no PLFUSE
+  or EFUSE_MK, so its zero markers are vacuous and only the array stream gives
+  the `EF.*` checks fuse geometry to act on;
 - the signoff record.
 
-Not started: analog routing, LVS (#32) and ERC (#33). Verdicts of record are in
-[`signoff/block-manifest.signoff.json`](signoff/block-manifest.signoff.json).
+The controller, level shifters, row and column drivers, comparator and sense
+path have matching [LVS reports](layout/README.md). Fuse-aware array LVS
+remains open (#32). The [analog supply check](layout/erc-array.report.json)
+finds one connected island each for `vdd33`, `vprog` and `vss`. It skips the
+substrate tie check, and analog power-delivery signoff still requires LVS
+supply pairing (#33). The [signoff record](signoff/block-manifest.signoff.json)
+grades each partition.
 
 ## What the block is
 
@@ -89,10 +93,12 @@ record under `sim/sense-margin/` and `sim/sense-mc/`. That claim rests on the
 **assumed** intact/programmed ranges A4/A5 and an unsourced
 reference-tolerance sigma — rows P10/C2 grade `partial` in
 [`measurements/characterization/README.md`](measurements/characterization/README.md)
-— not on a real fuse's margins. The next rung (array DRC/LVS-clean) is **not**
-reached: DRC is clean but uncited (#60 — the curated deck does not evaluate
-the foundry `EF.*` set) and LVS is `unmet` (#32), so the block is not an
-LVS-clean array.
+— not on a real fuse's margins. Both streams pass the curated DRC deck and
+the PDK-native foundry deck: 0 violations each, all 27 `EF.*` rules checked
+on both native reports, and T1 item 3 cited for both partitions (#60); the
+counts are tabulated in
+[`layout/README.md`](layout/README.md). Array LVS is still unmet (#32), so the array DRC/LVS-clean rung
+remains open.
 
 ## Reproduce
 

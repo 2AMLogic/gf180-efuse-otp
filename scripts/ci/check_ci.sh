@@ -11,8 +11,10 @@
 # PDK or a diff base -- those stay as named steps of ci.yml's harness job.
 set -euo pipefail
 
+ran=()
 run() {
   echo "==> $1"
+  ran+=("$1")
   shift
   "$@"
 }
@@ -21,12 +23,16 @@ run "checker self-tests" bash -c "cd scripts/ci && python3 -I -m unittest discov
 run "evidence format" python3 scripts/ci/check_evidence_format.py
 run "attestation pin" python3 scripts/ci/check_attest_pins.py
 run "report input hashes" python3 scripts/ci/check_report_inputs.py
+run "routed STA input" python3 -I sta/check_route.py
 run "item 6 spec binding" signoff/check-item6-digital.sh
 run "PVT grid binding" signoff/check-pvt-grid.sh
 run "pdk_env self-test" sim/lib/test_pdk_env.sh
 run "klt helper self-test" signoff/test-klt.sh
 run "bench_record load_reports self-test" python3 -I sim/lib/test_bench_record.py
+run "shared sense decision definitions" python3 -I sim/lib/test_sense_decision.py
 run "program-select summarize self-test" python3 -I sim/program-select/test_summarize.py
 run "sense-margin summarize self-test" python3 -I sim/sense-margin/test_summarize.py
+run "sense-breakeven summarize self-test" python3 -I sim/sense-breakeven/test_summarize.py
 
-echo "check:ci OK -- hermetic checks only: checker self-tests, evidence format, attestation pin, report input hashes, item 6 spec binding, PVT grid binding, pdk_env self-test, klt helper self-test, bench_record load_reports self-test, program-select and sense-margin summarize self-tests. This does NOT run the CI steps that need an EDA tool, the PDK or a diff base (verification/run.sh, rtl/synth.sh, the klt signoff steps, check_sim_append_only.py), so a green check:ci is not a prediction that CI will pass."
+printf -v checks '%s, ' "${ran[@]}"
+echo "check:ci OK -- hermetic checks only: ${checks%, }. This does NOT run the CI steps that need an EDA tool, the PDK or a diff base (verification/run.sh, rtl/synth.sh, the klt signoff steps, check_sim_append_only.py), so a green check:ci is not a prediction that CI will pass."
