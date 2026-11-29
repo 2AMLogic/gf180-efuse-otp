@@ -2,6 +2,11 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+### 2026-11-29
+
+- **PR #444**: chore(sim): remove unused --t-edge from sense-breakeven summarize.py
+- **Issue #442** (closed): Remove unused --t-edge CLI argument from sim/sense-breakeven/summarize.py
+
 ### 2026-11-27
 
 - **PR #435**: fix(sim): require finite voltages at every program-select corner
