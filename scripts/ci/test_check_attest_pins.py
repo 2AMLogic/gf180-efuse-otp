@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 import check_attest_pins as cap
 
@@ -54,6 +56,12 @@ def single_input(path, digest):
     return {"path": {"path": path, "scope": "repo"}, "content_hash": digest}
 
 
+def git_ceiling_at(parent):
+    parent = str(Path(parent).resolve())
+    existing = os.environ.get("GIT_CEILING_DIRECTORIES")
+    return os.pathsep.join([parent, existing] if existing else [parent])
+
+
 def make_root(case):
     root = Path(tempfile.mkdtemp())
     case.addCleanup(shutil.rmtree, root, ignore_errors=True)
@@ -63,6 +71,14 @@ def make_root(case):
 
 
 class Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        ceiling = mock.patch.dict(os.environ, {
+            "GIT_CEILING_DIRECTORIES":
+                git_ceiling_at(tempfile.gettempdir())})
+        ceiling.start()
+        cls.addClassCleanup(ceiling.stop)
+
     def run_check(self, root):
         return cap.check(root)
 
@@ -510,6 +526,14 @@ class Test(unittest.TestCase):
         problems, stats = self.run_check(root)
         self.assertEqual([m for m, _ in problems], [])
         self.assertEqual(stats["envelopes"], 1)
+
+    def test_fixture_git_discovery_bounded_at_temp_parent(self):
+        if shutil.which("git") is None:
+            self.skipTest("git not available")
+        ceiling = os.environ.get("GIT_CEILING_DIRECTORIES",
+                                 "").split(os.pathsep)
+        self.assertIn(str(Path(tempfile.gettempdir()).resolve()), ceiling)
+        self.assertIsNone(cap.tracked_json(make_root(self)))
 
     # -- clean run output ----------------------------------------------------
 
