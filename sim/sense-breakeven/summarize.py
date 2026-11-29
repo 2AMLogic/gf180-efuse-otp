@@ -99,7 +99,6 @@ def main():
     ap.add_argument("--rfuse", required=True)
     ap.add_argument("--t-pre", required=True)
     ap.add_argument("--t-out", required=True)
-    ap.add_argument("--t-edge", required=True)
     bench_record.add_common_args(ap)
     a = ap.parse_args()
     ohms = a.rfuse.split()

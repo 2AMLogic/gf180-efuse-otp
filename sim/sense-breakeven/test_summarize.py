@@ -117,7 +117,7 @@ class Definitions(unittest.TestCase):
                 reports[stem] = {"corners": [good("tt")]}
         out = {}
         argv = ["summarize.py", "rec", "--rref", "400", "--rfuse", " ".join(ohms),
-                "--t-pre", "1n", "--t-out", "2n", "--t-edge", "1n"]
+                "--t-pre", "1n", "--t-out", "2n"]
         with mock.patch.object(sys, "argv", argv), \
                 mock.patch.object(bench_record, "add_common_args", lambda ap: None), \
                 mock.patch.object(bench_record, "load_reports", lambda d, stems: reports), \
