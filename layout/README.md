@@ -207,10 +207,11 @@ not rail continuity or current capability.
 Both cells are drawn by `route_drivers.py` (`rowdrv_cell`, `coldrv_cell`), not
 by `gen-compose` (the `efuse_ls` section above records why).
 
-**`efuse_rowdrv`** is one `efuse_ls` instance (18.26 × 19.92 µm) at the cell
-origin with the five ports landed as M1 labels on the instance's own pads
-(`row_sel` = `in`, `wl` = `out`, `vdd33`, `vprog`, `vss`); there is nothing
-else to draw.
+**`efuse_rowdrv`** is one `efuse_ls` instance (18.29 × 19.92 µm — `efuse_ls`'s
+bounding box in the committed stream, guard rings included,
+`x = −1.20..17.09 µm`, `y = −1.71..18.21 µm`) at the cell origin with the five
+ports landed as M1 labels on the instance's own pads (`row_sel` = `in`,
+`wl` = `out`, `vdd33`, `vprog`, `vss`); there is nothing else to draw.
 
 **`efuse_coldrv`** (133.71 × 29.55 µm — the cell's bounding box in the committed
 stream, guard rings included, `x = −1.91..131.80 µm`, `y = −3.15..26.40 µm`: the
