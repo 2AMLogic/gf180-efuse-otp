@@ -2,8 +2,27 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+### 2026-11-29
+
+- **PR #94**: spec: ratify 10 MHz controller clock and cite STA + functional reports for item 5 digital
+- **PR #446**: test(ci): isolate Git discovery in attestation-pin test fixtures
+- **Issue #441** (closed): Remove the attestation self-tests’ dependence on the enclosing Git checkout
+- **Issue #35** (closed): T1 item 5 (corner verification, digital): klt sta and klt functional-verification for the controller
+- **PR #444**: chore(sim): remove unused --t-edge from sense-breakeven summarize.py
+- **Issue #442** (closed): Remove unused --t-edge CLI argument from sim/sense-breakeven/summarize.py
+
+### 2026-11-27
+
+- **PR #435**: fix(sim): require finite voltages at every program-select corner
+- **Issue #434** (closed): Remove the skip-missing-voltage shortcut from program-select width selection
+
 ### 2026-11-26
 
+- **PR #420**: docs: clarify when to regenerate and re-attest the analog GDS
+- **PR #418**: Measure ERC supply connectivity on the routed analog array
+- **PR #416**: refactor(layout): split gen_efuse_otp.py into core builder and per-cell routers
+- **Issue #419** (closed): signoff/README.md item-2 re-attest trigger list names only gen_efuse_otp.py after the generator split
+- **Issue #340** (closed): Split layout/gen_efuse_otp.py into core builder and per-cell router modules
 - **PR #415**: fix: share strict finite voltage check across sense summarizers
 - **PR #414**: ci: discover layout unit tests via test_*.py wildcard
 - **PR #412**: refactor: share the sense decision record strings between the two benches

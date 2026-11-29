@@ -98,7 +98,7 @@ class Definitions(unittest.TestCase):
     def test_sense_breakeven_emits_the_shared_definitions(self):
         mod = load_summarize("sense-breakeven")
         argv = ["summarize.py", "rec", "--rref", "400", "--rfuse", "300 400",
-                "--t-pre", "1n", "--t-out", "2n", "--t-edge", "1n"]
+                "--t-pre", "1n", "--t-out", "2n"]
         reports = {}
         for o in ("300", "400"):
             for stem in ("ideal_rf%s_rr400" % o, "phys_rf%s_rrphys" % o):
@@ -114,7 +114,7 @@ class Finite(unittest.TestCase):
                    "--rfuse-control", "200", "--t-pre", "1n", "--t-out", "2n",
                    "--t-edge", "1n"]
     BREAKEVEN_ARGV = ["summarize.py", "rec", "--rref", "400", "--rfuse", "260 630",
-                      "--t-pre", "1n", "--t-out", "2n", "--t-edge", "1n"]
+                      "--t-pre", "1n", "--t-out", "2n"]
 
     def test_predicate_accepts_numbers_and_rejects_booleans(self):
         for v in (0, 1, -2, 0.0, 3.3, -0.5):
