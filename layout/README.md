@@ -272,31 +272,34 @@ Both cells are drawn by `route_sense.py` (`comp_cell`, `sense_cell`) on one
 floorplan pattern, the same planes and pitches `coldrv_cell` established —
 `gen-compose` is not used (the `efuse_ls` section above records why).
 
-- **`efuse_comp`** (42.16 × 18.51 µm): the seven MOS in netlist order in one
-  row (`XMt XM1 XM2 XMx1 XMx2 XMr1 XMr2`, the PMOS trio west, the NMOS quad
-  east), 2 µm between bounding boxes. Every non-supply pin gets via1, a 0.4 µm
-  M2 pad, via2 and a vertical M3 lane (S lane 0.16 µm west of its pin, G on
-  it, D 0.16 µm east) up to its net's M2 track in the channel above the row:
-  four tracks (`tail`, `outp`, `outn`, `clkn`). Supplies: `XMt`'s source
-  merges into its ring (M1 bridge) and the ring leaves at `TAP_S`, down an M3
-  lane to the `vdd33` rail at y = −2.22 µm; the four NMOS rings tap `vss` at
-  y = −1.5 µm the same way.
+- **`efuse_comp`** (42.16 × 18.56 µm — the cell's bounding box in the committed
+  stream, guard rings included, `x = 0..42.16 µm`, `y = −2.43..16.13 µm`): the
+  seven MOS in netlist order in one row (`XMt XM1 XM2 XMx1 XMx2 XMr1 XMr2`, the
+  PMOS trio west, the NMOS quad east), 2 µm between bounding boxes. Every
+  non-supply pin gets via1, a 0.4 µm M2 pad, via2 and a vertical M3 lane (S lane
+  0.16 µm west of its pin, G on it, D 0.16 µm east) up to its net's M2 track in
+  the channel above the row: four tracks (`tail`, `outp`, `outn`, `clkn`).
+  Supplies: `XMt`'s source merges into its ring (M1 bridge) and the ring leaves
+  at `TAP_S`, down an M3 lane to the `vdd33` rail at y = −2.22 µm; the four NMOS
+  rings tap `vss` at y = −1.5 µm the same way.
 - **Pin exports.** The five signal-pin nets' lanes (`inp`, `inn` on the input
   pair's gates; `clkn`, `outp`, `outn` on their tracks) extend 0.9 µm above
   the channel, out of the cell's routing, so `efuse_sense` can tie into them
   by overlapping M3 without touching `efuse_comp`'s internals.
-- **`efuse_sense`** (173.42 × 31.02 µm): the twenty leaf instances in netlist
-  order in one row (mirror and bias `XMb XRb XMbs XMbp`, legs `XMf XMrf XRref
-  XMsw XMsel`, clock gating `XMpca XMpcb XMnca XMncb`, then the `efuse_comp`
-  instance, then the latch `XMpqa…XMnbb`), same lane/track/rail scheme with
-  sixteen tracks (`vbp nb sref rn1 rn2 mc clkn sbl cp cn mq qb mb sense_en
-  clk sense_out`). `vprog` has one pin (`XMsel`'s gate): an M2 pad and label
-  only, no track. The `efuse_comp` instance sits in the row unshifted in y, so
-  its rails (same two y values) merge with `efuse_sense`'s where the row's
-  rail boxes cross it, and its five exported lanes are extended (overlapping
-  M3) up to their nets' tracks in this cell's channel — the comparator is
-  entered only through shapes it already exposes, the same rule `coldrv_cell`
-  follows for `efuse_ls`.
+- **`efuse_sense`** (173.99 × 31.07 µm — the cell's bounding box in the
+  committed stream, guard rings included, `x = 0..173.99 µm`,
+  `y = −2.43..28.64 µm`): the twenty leaf instances in netlist order in one
+  row (mirror and bias `XMb XRb XMbs XMbp`, legs `XMf XMrf XRref XMsw XMsel`,
+  clock gating `XMpca XMpcb XMnca XMncb`, then the `efuse_comp` instance, then
+  the latch `XMpqa…XMnbb`), same lane/track/rail scheme with sixteen tracks
+  (`vbp nb sref rn1 rn2 mc clkn sbl cp cn mq qb mb sense_en clk sense_out`).
+  `vprog` has one pin (`XMsel`'s gate): an M2 pad and label only, no track.
+  The `efuse_comp` instance sits in the row unshifted in y, so its rails (same
+  two y values) merge with `efuse_sense`'s where the row's rail boxes cross it,
+  and its five exported lanes are extended (overlapping M3) up to their nets'
+  tracks in this cell's channel — the comparator is entered only through
+  shapes it already exposes, the same rule `coldrv_cell` follows for
+  `efuse_ls`.
 - **Via2 landing gate.** Both cells report 0 / 0 (44 via2 in `efuse_comp`,
   177 in `efuse_sense`; the regenerated top reports 1649).
 
