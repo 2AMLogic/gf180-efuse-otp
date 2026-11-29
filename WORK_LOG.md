@@ -4,6 +4,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-11-29
 
+- **PR #94**: spec: ratify 10 MHz controller clock and cite STA + functional reports for item 5 digital
+- **PR #446**: test(ci): isolate Git discovery in attestation-pin test fixtures
+- **Issue #441** (closed): Remove the attestation self-tests’ dependence on the enclosing Git checkout
+- **Issue #35** (closed): T1 item 5 (corner verification, digital): klt sta and klt functional-verification for the controller
 - **PR #444**: chore(sim): remove unused --t-edge from sense-breakeven summarize.py
 - **Issue #442** (closed): Remove unused --t-edge CLI argument from sim/sense-breakeven/summarize.py
 
