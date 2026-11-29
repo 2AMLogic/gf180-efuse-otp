@@ -56,12 +56,6 @@ def single_input(path, digest):
     return {"path": {"path": path, "scope": "repo"}, "content_hash": digest}
 
 
-def git_ceiling_at(parent):
-    parent = str(Path(parent).resolve())
-    existing = os.environ.get("GIT_CEILING_DIRECTORIES")
-    return os.pathsep.join([parent, existing] if existing else [parent])
-
-
 def make_root(case):
     root = Path(tempfile.mkdtemp())
     case.addCleanup(shutil.rmtree, root, ignore_errors=True)
@@ -73,11 +67,12 @@ def make_root(case):
 class Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        ceiling = mock.patch.dict(os.environ, {
-            "GIT_CEILING_DIRECTORIES":
-                git_ceiling_at(tempfile.gettempdir())})
-        ceiling.start()
-        cls.addClassCleanup(ceiling.stop)
+        # Bind Git to the fixture's own .git (relative to each subprocess
+        # cwd) so discovery never walks to an enclosing repository, whatever
+        # characters the temp path contains (a ceiling list splits on ':').
+        bound = mock.patch.dict(os.environ, {"GIT_DIR": ".git"})
+        bound.start()
+        cls.addClassCleanup(bound.stop)
 
     def run_check(self, root):
         return cap.check(root)
@@ -527,13 +522,17 @@ class Test(unittest.TestCase):
         self.assertEqual([m for m, _ in problems], [])
         self.assertEqual(stats["envelopes"], 1)
 
-    def test_fixture_git_discovery_bounded_at_temp_parent(self):
+    def test_fixture_git_discovery_does_not_escape_fixture(self):
         if shutil.which("git") is None:
             self.skipTest("git not available")
-        ceiling = os.environ.get("GIT_CEILING_DIRECTORIES",
-                                 "").split(os.pathsep)
-        self.assertIn(str(Path(tempfile.gettempdir()).resolve()), ceiling)
+        self.assertEqual(os.environ.get("GIT_DIR"), ".git")
+        # No .git in the fixture: discovery must fail rather than find an
+        # enclosing repository, even when the temp parent contains ':'.
         self.assertIsNone(cap.tracked_json(make_root(self)))
+        with tempfile.TemporaryDirectory(prefix="tmp:fixtures") as outer:
+            inner = Path(outer) / "x"
+            inner.mkdir()
+            self.assertIsNone(cap.tracked_json(inner))
 
     # -- clean run output ----------------------------------------------------
 
