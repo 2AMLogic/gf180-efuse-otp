@@ -186,7 +186,16 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
             "simulated": "sim/corner-verification record 20261123T205019Z-f6eeac7. "
                          "All 135 schematic points pass with 20 ohm assumed route resistance. "
                          "The minimum is 10.8722 mA at ss / 125 C / vdd33 2.97 V / "
-                         "vprog 4.5 V / 260 ohm, a 0.8722 mA margin over A2.",
+                         "vprog 4.5 V / 260 ohm, a 0.8722 mA margin over A2. "
+                         "This is the schematic record with an assumed 20 ohm route "
+                         "resistance, not the routed result. For the routed layout, the "
+                         "binding result of record is a shortfall: 9.97635 mA at the "
+                         "high-interconnect corner with local driver supplies, 23.65 uA "
+                         "below the 10 mA target. It is a reviewer-measured replay the "
+                         "repository has not yet reproduced. The 256-address sweep, the "
+                         "135-point PVT sweep and the nominal interconnect corner have "
+                         "not been rerun with local supplies. See "
+                         "layout/program-current.json (driver_supply_model) and issue #407.",
             "current_limits": "GF180 design manual section 14.2, tables 14.3-14.4 "
                               "(https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_2.html). "
                               "At 125 C the unidirectional limits are 0.67 mA/um for M1-M4, "
