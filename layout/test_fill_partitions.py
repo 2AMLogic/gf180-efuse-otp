@@ -136,6 +136,35 @@ class DensityTests(unittest.TestCase):
         self.assertGreaterEqual(drawn + three, 0.30 * ext.area())
         self.assertEqual([len(fp.metal_passes(n)) for n in fp.METALS], [2, 3, 2, 2, 2])
 
+    def test_frame_stays_inside_small_extent(self):
+        """A top cell narrower than FRAME_MAX_W_UM: every edge band stays inside
+        the extent, and the bands close into one ring around the keep-out (#460)."""
+        sys.path.insert(0, str(LAYOUT))
+        import fill_partitions as fp
+        dbu = 0.001
+        # No keep-outs: every band is free, so an unbounded search runs
+        # FRAME_MAX_W_UM past the far edge of a 10 um die and a 10 x 40 um die.
+        for box in (kdb.Box(0, 0, 10000, 10000), kdb.Box(0, 0, 10000, 40000)):
+            with self.subTest(extent=box):
+                ext = kdb.Region(box)
+                fill = fp.frame(ext, kdb.Region(), dbu, fp.METAL_GAP)
+                self.assertTrue((fill - ext).is_empty(), fill.bbox())
+        # A 4 um keep-out block centred in a 10 um die leaves a 3 um band on
+        # every side. With keep 0 (how main() reuses frame() for the poly2
+        # annulus) the four bands merge at the corners into one closed ring
+        # whose only hole is the block.
+        ext = kdb.Region(kdb.Box(0, 0, 10000, 10000))
+        block = kdb.Region(kdb.Box(3000, 3000, 7000, 7000))
+        ann = fp.frame(ext, block, dbu, 0).merged()
+        self.assertTrue((ann - ext).is_empty(), ann.bbox())
+        self.assertTrue((ann & block).is_empty())
+        self.assertEqual(ann.bbox(), ext.bbox())
+        self.assertEqual(ann.area(), ext.area() - block.area())
+        self.assertEqual((ext - ann).bbox(), block.bbox())
+        polys = list(ann.each())
+        self.assertEqual(len(polys), 1)
+        self.assertEqual(polys[0].holes(), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
