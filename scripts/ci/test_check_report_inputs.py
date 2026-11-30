@@ -145,17 +145,18 @@ class Test(unittest.TestCase):
         # An empty tree gates nothing, so main() takes its vacuous-pass
         # branch and check:ci is green with nothing seeded. No gated pair
         # is exercised here -- the real-tree pin lives in
-        # test_real_tree_gates_twentyfour_reports.
+        # test_real_tree_gates_twentysix_reports.
         rc, out = self.run_main({})
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_twentyfive_reports(self):
+    def test_real_tree_gates_twentysix_reports(self):
         problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
-        # layout/variant-2x2/pnr-report.json (#474).
-        self.assertEqual(gated, 25)
+        # layout/variant-2x2/pnr-report.json (#474) and
+        # layout/erc-array-ties.report.json.
+        self.assertEqual(gated, 26)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
         # (generator report) plus the three fill-*.report.json files (two under
         # layout/, one under layout/variant-2x2/), whose input is the
