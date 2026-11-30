@@ -2,7 +2,9 @@
 """Check that each gated layout report still describes the stream beside it
 (stdlib only).
 
-Over layout/*report*.json, for each report carrying
+Over layout/**/*report*.json -- layout/ itself and every committed subtree
+beneath it, so layout/variant-2x2/pnr-report.json is gated exactly like
+layout/pnr-report.json -- for each report carrying
 provenance.input.content_hash:
   1. resolve the input stream the report names, through the explicit
      role->field table ROLE_FIELDS below (provenance.input.role selects
@@ -21,14 +23,30 @@ role, none of the role's fields carrying a string path, non-"repo" scope,
 named file absent) is a defect, not a skip -- that is what keeps a future
 layout report from silently escaping the gate. A report with no
 provenance.input.content_hash is skipped without complaint (e.g.
-layout/efuse_otp_array.report.json carries no provenance block at all).
+layout/efuse_otp_array.report.json carries no provenance block at all, and
+the fill-*.report.json files -- under layout/ and layout/variant-2x2/ alike
+-- record no input hash: their input is the generators' unwritten
+intermediate, and the filled streams are held by the flow scripts' own byte
+compares instead, #310).
 An unparseable or non-object report is a defect, not a traceback.
 
+The recursive glob stops at the gitignored klt scratch trees: layout/.klt/,
+layout/.pnr.*/ and layout/variant-2x2/.klt/ exist only on a host that ran
+the flows, never in the checkout CI sees, and no report beneath a
+dot-prefixed directory is read (no committed layout/ path has one). Scratch
+is not evidence, and gating it would fail a local check:ci with nothing
+committed having changed.
+
 Scope note (deliberate and explicit, not an emergent property of
-path-reading): the glob covers layout/ only, because the defect guarded
-here -- a report rewritten in place beside a stream that is separately
-regenerated -- is specific to reports that live beside their streams in a
-regenerated tree. sim/**/records/**/report.json bundle their own netlist
+path-reading): the glob covers layout/ and every subtree beneath it, because
+the defect guarded here -- a report rewritten in place beside a stream that
+is separately regenerated -- is specific to reports that live beside their
+streams in a regenerated tree, and layout/variant-2x2/ has exactly that
+shape: pnr-report.json sits beside efuse_otp_ctrl.gds, and
+rtl/variant-2x2/run.sh regenerates both in place. Within that subtree only
+the P&R report's netlist hash is gated here; the variant DEF and as-built
+netlist carry no integrity gate until decision 0009 (#469).
+sim/**/records/**/report.json bundle their own netlist
 inside their own append-only record directory, so a record's
 report<->stream pair cannot drift once written (all such pairs match as of
 8dc72be). sim/controller-sta/*.report.json may refer to historical routes. The current
@@ -62,21 +80,33 @@ from pathlib import Path
 #                as-built stream in .layout.path.
 #   "netlist" -- layout/pnr.sh routes rtl/efuse_otp_ctrl.gl.v per
 #                layout/pnr-request.json's "netlist"; the report records it
-#                in .netlist.path.
+#                in .netlist.path. rtl/variant-2x2/run.sh records
+#                rtl/variant-2x2/efuse_otp_ctrl.gl.v the same way in
+#                layout/variant-2x2/pnr-report.json.
 # An explicit enumeration, not a "any *_path field" heuristic:
 # sim/controller-sta/*.report.json (role "layout", out of the glob) and
-# layout/pnr-report.json (role "netlist", in the glob) both carry def_path /
-# gds_path / verilog_path entries pointing into the uncommitted layout/.klt/
-# working directory, which a heuristic would follow or mis-resolve.
+# the two pnr-report.json files (role "netlist", in the glob) both carry
+# def_path / gds_path / verilog_path entries pointing into the uncommitted
+# layout/**/.klt/ working directories, which a heuristic would follow or
+# mis-resolve.
 ROLE_FIELDS = {
     "layout": ("file", "layout"),
     "netlist": ("netlist",),
 }
 
-REPORT_GLOB = "layout/*report*.json"
+REPORT_GLOB = "layout/**/*report*.json"
 PROGRAM_CURRENT = "layout/program-current.json"
 ARRAY_GDS = "layout/efuse_otp_array.gds"
 HASH_PREFIX = "sha256:"
+
+
+def committed_reports(root):
+    """Sorted reports under layout/ that the checkout CI sees: the recursive
+    glob, less anything beneath a dot-prefixed directory (the gitignored klt
+    scratch trees, which only a host that ran the flows carries)."""
+    return sorted(p for p in root.glob(REPORT_GLOB)
+                  if not any(part.startswith(".") for part in
+                             p.relative_to(root).parts[:-1]))
 
 
 def normalize_hash(value):
@@ -136,7 +166,8 @@ def check(root):
     problems = []
     gated = 0
     skipped = 0
-    reports = sorted(root.glob(REPORT_GLOB))
+    checked = []
+    reports = committed_reports(root)
     current = root / PROGRAM_CURRENT
     if current.exists():
         reports.append(current)
@@ -193,18 +224,24 @@ def check(root):
                             f"match stream {stream} (actual "
                             f"sha256:{actual}) -- was the report re-run after "
                             f"the stream was regenerated?")
-    return problems, gated, skipped
+            continue
+        checked.append((path, stream))
+    return problems, gated, skipped, checked
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".")
     args = ap.parse_args(argv)
-    problems, gated, skipped = check(args.root)
+    problems, gated, skipped, checked = check(args.root)
     for p in problems:
         print(f"FAIL: {p}")
     if problems:
         return 1
+    # Name every pair that was checked, so the CI log shows a report's
+    # coverage instead of leaving it to be inferred from the count.
+    for report_path, stream in checked:
+        print(f"{report_path} -> {stream}")
     note = f"; {skipped} skipped (no provenance.input.content_hash)" if skipped else ""
     if gated == 0:
         print(f"OK: no report carries a recorded input hash, "

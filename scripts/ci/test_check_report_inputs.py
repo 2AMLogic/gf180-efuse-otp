@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ARRAY = b"array gds bytes\n"
 CTRL = b"ctrl gds bytes\n"  # shared by the drc-ctrl and lvs-ctrl shapes
 NETLIST = b"module efuse_otp_ctrl;\nendmodule\n"
+VARIANT_NETLIST = b"module efuse_otp_ctrl_2x2;\nendmodule\n"
 # The historical dff2f9c-era drift: a report recording e9786490... beside a
 # stream hashing 186be6b6.... Seeded here as a tmp tree, never by editing a
 # committed artifact.
@@ -38,8 +39,23 @@ def report(role, field, stream_path, data, scope="repo", recorded=None,
     return node
 
 
+def variant_pnr_report(recorded=None):
+    """The layout/variant-2x2/pnr-report.json shape: the pnr-report shape one
+    directory below layout/, naming the variant netlist under rtl/variant-2x2/
+    and carrying the same scratch def_path / gds_path / verilog_path entries a
+    heuristic would mis-follow."""
+    scratch = "layout/variant-2x2/.klt/place-and-route/"
+    return report("netlist", "netlist", "rtl/variant-2x2/efuse_otp_ctrl.gl.v",
+                  VARIANT_NETLIST, recorded=recorded,
+                  extra={"def_path": {"path": scratch + "x.def", "scope": "repo"},
+                         "gds_path": {"path": scratch + "x.gds", "scope": "repo"},
+                         "verilog_path": {"path": scratch + "x.v", "scope": "repo"}})
+
+
 def clean_tree():
-    """The ten gated layout/ reports plus the skipped one, all matching."""
+    """The eleven gated layout/ reports -- ten at the root plus the
+    variant-2x2 P&R report the recursive glob reaches -- and the two skipped
+    ones, all matching."""
     return {
         "layout/efuse_otp_array.gds": ARRAY,
         "layout/efuse_otp_ctrl.gds": CTRL,
@@ -70,6 +86,16 @@ def clean_tree():
         # The efuse_otp_array.report.json shape: no provenance block at all.
         "layout/efuse_otp_array.report.json":
             {"array": [], "bbox_um": [0, 0, 1, 1], "top_cell": "efuse_otp_array"},
+        # The variant-2x2 subtree (#474): pnr-report.json beside
+        # efuse_otp_ctrl.gds, both regenerated in place by
+        # rtl/variant-2x2/run.sh, reached through the recursive glob; and the
+        # variant fill report, the same provenance: null shape as the root
+        # fill-*.report.json files.
+        "rtl/variant-2x2/efuse_otp_ctrl.gl.v": VARIANT_NETLIST,
+        "layout/variant-2x2/pnr-report.json": variant_pnr_report(),
+        "layout/variant-2x2/fill-ctrl.report.json":
+            {"all_pass": True, "input": "routed.gds",
+             "output": "efuse_otp_ctrl.gds", "provenance": None},
     }
 
 
@@ -98,8 +124,22 @@ class Test(unittest.TestCase):
     def test_clean_tree_passes(self):
         rc, out = self.run_main(clean_tree())
         self.assertEqual(rc, 0)
-        self.assertIn("10 report input hash(es) match", out)
-        self.assertIn("1 skipped", out)
+        self.assertIn("11 report input hash(es) match", out)
+        self.assertIn("2 skipped", out)
+
+    def test_clean_run_lists_each_gated_report(self):
+        # A clean run names every pair it checked, so a report's coverage is
+        # read off the CI log rather than inferred from the count (#474).
+        rc, out = self.run_main(clean_tree())
+        self.assertEqual(rc, 0, out)
+        variant = ("layout/variant-2x2/pnr-report.json -> "
+                   "rtl/variant-2x2/efuse_otp_ctrl.gl.v")
+        for pair in ("layout/drc-array.report.json -> layout/efuse_otp_array.gds",
+                     "layout/pnr-report.json -> rtl/efuse_otp_ctrl.gl.v",
+                     variant):
+            self.assertIn(pair, out)
+        # One line per gated report; the skipped ones are not "checked".
+        self.assertEqual(sum(" -> " in line for line in out.splitlines()), 11)
 
     def test_empty_tree_passes_vacuously(self):
         # An empty tree gates nothing, so main() takes its vacuous-pass
@@ -110,16 +150,19 @@ class Test(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_twentyfour_reports(self):
-        problems, gated, skipped = cri.check(REPO_ROOT)
+    def test_real_tree_gates_twentyfive_reports(self):
+        problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
-        self.assertEqual(gated, 24)
+        # The 24 the old non-recursive glob reached, plus
+        # layout/variant-2x2/pnr-report.json (#474).
+        self.assertEqual(gated, 25)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
-        # (generator report) plus the two fill-*.report.json files, whose input
-        # is the generators' unwritten intermediate -- the filled streams are
+        # (generator report) plus the three fill-*.report.json files (two under
+        # layout/, one under layout/variant-2x2/), whose input is the
+        # generators' unwritten intermediate -- the root filled streams are
         # gated by regen-gds.sh/pnr.sh byte compares and the drc.sh input
-        # hashes instead (#310).
-        self.assertEqual(skipped, 3)
+        # hashes instead (#310), the variant's by rtl/variant-2x2/run.sh --check.
+        self.assertEqual(skipped, 4)
 
     def test_program_current_is_bound_to_delivered_array(self):
         stream = "layout/efuse_otp_array.gds"
@@ -234,10 +277,10 @@ class Test(unittest.TestCase):
         self.assertIn("not present in the tree", out)
 
     def test_no_provenance_skipped(self):
-        problems, gated, skipped = cri.check(make_tree(self, clean_tree()))
+        problems, gated, skipped, _ = cri.check(make_tree(self, clean_tree()))
         self.assertEqual(problems, [])
-        self.assertEqual(gated, 10)
-        self.assertEqual(skipped, 1)
+        self.assertEqual(gated, 11)
+        self.assertEqual(skipped, 2)
 
     def test_hash_without_prefix_matches(self):
         files = clean_tree()
@@ -272,6 +315,38 @@ class Test(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("layout/pnr-report.json", out)
         self.assertIn("rtl/efuse_otp_ctrl.gl.v", out)
+
+    def test_nested_variant_report_mismatch_fails(self):
+        # The #474 regression: layout/variant-2x2/pnr-report.json sits one
+        # directory below layout/, which the old non-recursive glob never
+        # read, so a variant netlist regenerated without a P&R re-run drifted
+        # silently. The recursive glob must fail it like a root report.
+        files = clean_tree()
+        drifted = variant_pnr_report(recorded=DRIFT)
+        files["layout/variant-2x2/pnr-report.json"] = drifted
+        rc, out = self.run_main(files)
+        self.assertEqual(rc, 1)
+        self.assertIn("layout/variant-2x2/pnr-report.json", out)
+        self.assertIn("rtl/variant-2x2/efuse_otp_ctrl.gl.v", out)
+        self.assertIn("e9786490", out)
+        # Hashed against its own stream, not the 32 x 8 netlist it shadows.
+        self.assertIn(sha(VARIANT_NETLIST), out)
+        self.assertNotIn(sha(NETLIST), out)
+
+    def test_scratch_tree_reports_are_not_gated(self):
+        # layout/**/ also reaches the gitignored klt scratch trees --
+        # layout/.klt/, layout/.pnr.*/ and layout/variant-2x2/.klt/ -- on any
+        # host that ran the flows; CI's fresh checkout has none. Scratch is not
+        # evidence: an unparseable stray report there must not turn check:ci
+        # red with nothing committed having changed.
+        files = clean_tree()
+        for stray in ("layout/.klt/place-and-route/pnr-report.json",
+                      "layout/.pnr.4711/pnr-report.json",
+                      "layout/variant-2x2/.klt/place-and-route/pnr-report.json"):
+            files[stray] = "{not json"
+        rc, out = self.run_main(files)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("11 report input hash(es) match", out)
 
 
 if __name__ == "__main__":
