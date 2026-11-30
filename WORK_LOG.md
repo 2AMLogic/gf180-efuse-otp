@@ -2,8 +2,15 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+### 2026-11-30
+
+- **PR #458**: chore: remove dead worktree:return npm script
+- **Issue #423** (closed): Remove the broken worktree:return npm script
+
 ### 2026-11-29
 
+- **PR #457**: docs(layout): correct efuse_ls width to the measured 18.29 µm
+- **Issue #452** (closed): layout/README.md states efuse_ls as 18.26 µm wide; the committed stream measures 18.29 µm
 - **PR #455**: docs(layout): correct efuse_comp and efuse_sense cell dimensions
 - **PR #453**: docs(layout): correct efuse_coldrv width to the measured 133.71 µm
 - **PR #450**: feat(layout): size small-array variants from the committed reports
