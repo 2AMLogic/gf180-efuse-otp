@@ -8,6 +8,12 @@ hand. It reads three committed files and no stream:
   layout/efuse_otp_ctrl.def            controller DIEAREA and UNITS
   layout/pnr-report.json               controller pin names, die and core area
 
+and, for every --measured-controller RxC=DIR, the placed-and-routed controller
+of that size under DIR:
+
+  DIR/efuse_otp_ctrl.def               that controller's DIEAREA and UNITS
+  DIR/pnr-report.json                  its pin names, die and core area, utilization
+
 Model. gen_efuse_otp.py places one efuse_rowdrv column west of the rows, one
 efuse_coldrv row and one efuse_sense block south of them, and three supply
 buses at fixed y below those; none of that changes with the row or column
@@ -21,10 +27,13 @@ down, and a one-column array is refused because its width would be set by
 efuse_sense, which the report JSON does not carry.
 
 Controller. For the committed 32 x 8 size the controller die is the committed
-one; for any other size it is an upper bound (the same RTL with fewer select
-registers and address bits was not placed and routed). The block footprint
-puts array and controller beside or above each other with no gap: a lower
-bound that sizes no assembly (power ring, keep-out, top-level routing).
+one. For a size given a measured controller it is that die, and the report's
+pins must carry the widths of the size: addr clog2(R * C) bits, row_sel R and
+col_sel C (rtl/efuse_otp_ctrl.v). For any other size it is an upper bound, the
+committed die: the same RTL with fewer select registers and address bits was
+not placed and routed at that size. The block footprint puts array and
+controller beside or above each other with no gap: a lower bound that sizes
+no assembly (power ring, keep-out, top-level routing).
 
 Pads. The die-level pad list is the controller's external pins, the address
 clog2(R * C) bits wide, plus the three array supplies. The nets the controller
@@ -38,8 +47,10 @@ not measured here.
     python3 -I layout/demo_variant_size.py                   # markdown table
     python3 -I layout/demo_variant_size.py --format json
     python3 -I layout/demo_variant_size.py --sizes 32x8,2x4,2x2
+    python3 -I layout/demo_variant_size.py --measured-controller 2x2=layout/variant-2x2
 
-Exit 0 = sized, 1 = a size outside the domain or an unreadable report.
+Exit 0 = sized, 1 = a size outside the domain, an unreadable report, or a
+measured controller that is not the size it is named for.
 """
 
 import argparse
@@ -82,6 +93,7 @@ ARRAY_TO_CTRL = ("sense_in",)
 CTRL_BUSES = ("addr", "row_sel", "col_sel")
 DIE_SUPPLIES = ("vdd33", "vss", "vprog")
 DEFAULT_SIZES = "32x8,1x8,4x4,8x2,4x2,2x4,2x2"
+CTRL_FILES = ("efuse_otp_ctrl.def", "pnr-report.json")
 
 
 def clog2(n):
@@ -133,8 +145,10 @@ def load_baseline(root):
         "array_h": float(bbox[3] - bbox[1]),
         "ctrl_w": ctrl_w,
         "ctrl_h": ctrl_h,
+        "ctrl_directory": "layout",
         "die_area_um2": pnr["die_area_um2"],
         "core_area_um2": pnr["core_area_um2"],
+        "utilization_pct": pnr.get("utilization_pct"),
         "pins": [p["name"] for p in pnr["pins"]],
     }
 
@@ -198,6 +212,59 @@ def decompose_pins(names):
     return groups
 
 
+def parse_measured_controllers(tokens, base):
+    """Parse the --measured-controller tokens "RxC=DIR" into {(rows, cols): DIR}."""
+    directories = {}
+    for token in tokens:
+        m = re.fullmatch(r"\s*(\d+)\s*[xX]\s*(\d+)\s*=\s*(\S+)\s*", token)
+        if not m:
+            raise ValueError(f"measured controller {token!r} is not RxC=directory")
+        size = (int(m.group(1)), int(m.group(2)))
+        array_outline(*size, base)
+        if size == (base["rows"], base["cols"]):
+            raise ValueError(
+                f"{size[0]}x{size[1]} is the committed size: its controller is the baseline, "
+                "not a measured input"
+            )
+        if size in directories:
+            raise ValueError(f"a measured controller is given twice for {size[0]}x{size[1]}")
+        directories[size] = m.group(3)
+    return directories
+
+
+def load_measured_controller(root, rows, cols, directory):
+    """Read the placed-and-routed rows x cols controller under directory into one dict.
+
+    directory is relative to root unless absolute. The pins must be a rows x
+    cols controller's: addr clog2(rows * cols) bits, row_sel rows, col_sel cols.
+    """
+    path = Path(directory)
+    if not path.is_absolute():
+        path = Path(root) / path
+    def_file, report_file = CTRL_FILES
+    ctrl_w, ctrl_h = parse_def_die((path / def_file).read_text())
+    pnr = json.loads((path / report_file).read_text())
+    pins = [p["name"] for p in pnr["pins"]]
+    groups = decompose_pins(pins)
+    for bus, width in (("addr", clog2(rows * cols)), ("row_sel", rows), ("col_sel", cols)):
+        if len(groups[bus]) != width:
+            raise ValueError(
+                f"{directory}: the controller pins carry a {len(groups[bus])}-bit {bus} bus, "
+                f"not the {width} of a {rows} x {cols} array"
+            )
+    return {
+        "rows": rows,
+        "cols": cols,
+        "ctrl_directory": Path(directory).as_posix(),
+        "ctrl_w": ctrl_w,
+        "ctrl_h": ctrl_h,
+        "die_area_um2": pnr["die_area_um2"],
+        "core_area_um2": pnr["core_area_um2"],
+        "utilization_pct": pnr.get("utilization_pct"),
+        "pins": pins,
+    }
+
+
 def pad_list(aw):
     """Die-level pads of a variant whose address is aw bits wide."""
     pads = {
@@ -241,13 +308,30 @@ def floor_fit(width, height, core_w, core_h):
     }
 
 
-def size_variant(rows, cols, base):
-    """Every figure the sizing report states for one rows x cols variant."""
+def size_variant(rows, cols, base, measured=None):
+    """Every figure the sizing report states for one rows x cols variant.
+
+    measured is what load_measured_controller returned for this size when it
+    has a placed-and-routed controller; without one the committed die stands
+    in as an upper bound.
+    """
+    if measured is not None and (measured["rows"], measured["cols"]) != (rows, cols):
+        raise ValueError(
+            f"the measured controller is for {measured['rows']} x {measured['cols']}, "
+            f"not {rows} x {cols}"
+        )
     width, height = array_outline(rows, cols, base)
     bits = rows * cols
     aw = clog2(bits)
     committed = (rows, cols) == (base["rows"], base["cols"])
-    block = block_footprint(width, height, base["ctrl_w"], base["ctrl_h"])
+    if committed:
+        controller = "committed"
+    elif measured is not None:
+        controller = "measured"
+    else:
+        controller = "upper bound"
+    ctrl = measured if measured is not None else base
+    block = block_footprint(width, height, ctrl["ctrl_w"], ctrl["ctrl_h"])
     return {
         "rows": rows,
         "cols": cols,
@@ -259,9 +343,13 @@ def size_variant(rows, cols, base):
         "array_um": [width, height],
         "array_um2": width * height,
         "array_vs_committed": width * height / (base["array_w"] * base["array_h"]),
-        "controller": "committed" if committed else "upper bound",
-        "controller_um": [base["ctrl_w"], base["ctrl_h"]],
-        "controller_um2": base["ctrl_w"] * base["ctrl_h"],
+        "controller": controller,
+        "controller_um": [ctrl["ctrl_w"], ctrl["ctrl_h"]],
+        "controller_um2": ctrl["ctrl_w"] * ctrl["ctrl_h"],
+        "controller_core_um2": ctrl["core_area_um2"],
+        "controller_utilization_pct": ctrl["utilization_pct"],
+        "controller_pins": len(ctrl["pins"]),
+        "controller_source": [f"{ctrl['ctrl_directory']}/{name}" for name in CTRL_FILES],
         "arrangement": block["arrangement"],
         "block_um": [block["width"], block["height"]],
         "block_um2": block["area_um2"],
@@ -300,6 +388,21 @@ def format_markdown(base, variants):
         f"{base['ctrl_w'] * base['ctrl_h'] / 1e6:.4f} mm², core {base['core_area_um2']:.0f} µm², "
         f"{len(base['pins'])} pins (`layout/efuse_otp_ctrl.def`, `layout/pnr-report.json`).",
         "",
+    ]
+    for v in variants:
+        if v["controller"] != "measured":
+            continue
+        placed = v["controller_utilization_pct"]
+        lines.append(
+            f"Measured, {v['rows']} × {v['cols']} (placed and routed): "
+            f"controller {_um(v['controller_um'])} µm = {v['controller_um2'] / 1e6:.4f} mm², "
+            f"core {v['controller_core_um2']:.0f} µm², "
+            + (f"{placed:.1f} % placed, " if placed is not None else "")
+            + f"{v['controller_pins']} pins (`{v['controller_source'][0]}`, "
+            f"`{v['controller_source'][1]}`)."
+        )
+        lines.append("")
+    lines += [
         f"Shuttle floor (read {SLOT['read']}; {SLOT['note']}): {SLOT['name']}, die "
         f"{_um(SLOT['die_um'])} µm including a {SLOT['seal_ring_um']:.0f} µm seal ring per "
         f"edge, core {_um(core)} µm = {core_area:.4f} mm², default ring "
@@ -352,7 +455,18 @@ def main(argv=None):
         "--root",
         type=Path,
         default=Path(__file__).resolve().parents[1],
-        help="repository root holding the three reports (default: this repo)",
+        help="repository root holding the reports (default: this repo)",
+    )
+    ap.add_argument(
+        "--measured-controller",
+        action="append",
+        default=[],
+        metavar="RxC=DIR",
+        help=(
+            "a placed-and-routed RxC controller: DIR (relative to --root) holds its "
+            "efuse_otp_ctrl.def and pnr-report.json, used as that size's measured die "
+            "instead of the upper bound (repeatable; default: none)"
+        ),
     )
     ap.add_argument(
         "--sizes",
@@ -364,7 +478,14 @@ def main(argv=None):
     try:
         base = load_baseline(a.root)
         decompose_pins(base["pins"])
-        variants = [size_variant(r, c, base) for r, c in parse_sizes(a.sizes, base)]
+        directories = parse_measured_controllers(a.measured_controller, base)
+        measured = {
+            size: load_measured_controller(a.root, *size, directory)
+            for size, directory in directories.items()
+        }
+        variants = [
+            size_variant(r, c, base, measured.get((r, c))) for r, c in parse_sizes(a.sizes, base)
+        ]
     except (ValueError, KeyError, OSError, json.JSONDecodeError) as e:
         print(f"{type(e).__name__}: {e}", file=sys.stderr)
         return 1

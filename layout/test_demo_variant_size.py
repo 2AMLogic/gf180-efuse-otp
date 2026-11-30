@@ -72,6 +72,32 @@ def write_fixture(root):
     return root
 
 
+def write_measured_fixture(root, name, rows, cols, die_um=(60.0, 40.0)):
+    """A placed-and-routed rows x cols controller's DEF and report under root/name."""
+    directory = root / name
+    directory.mkdir()
+    (directory / "efuse_otp_ctrl.def").write_text(
+        "VERSION 5.8 ;\nUNITS DISTANCE MICRONS 2000 ;\n"
+        f"DIEAREA ( 0 0 ) ( {int(die_um[0] * 2000)} {int(die_um[1] * 2000)} ) ;\nEND DESIGN\n"
+    )
+    pins = PINS[:11]
+    pins += [f"addr[{i}]" for i in range(dvs.clog2(rows * cols))]
+    pins += [f"row_sel[{i}]" for i in range(rows)]
+    pins += [f"col_sel[{i}]" for i in range(cols)]
+    (directory / "pnr-report.json").write_text(
+        json.dumps(
+            {
+                "hdl_toplevel": "efuse_otp_ctrl",
+                "die_area_um2": die_um[0] * die_um[1],
+                "core_area_um2": 1800.0,
+                "utilization_pct": 38.1778,
+                "pins": [{"name": n, "edge": "north"} for n in pins],
+            }
+        )
+    )
+    return directory
+
+
 class ModelTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -188,6 +214,94 @@ class ModelTests(unittest.TestCase):
         self.assertNotEqual(bad.returncode, 0)
         self.assertIn("ValueError", bad.stderr)
 
+    def test_parse_measured_controllers(self):
+        tokens = ["2x2=variant-2x2", " 1x4 = variant-1x4 "]
+        self.assertEqual(
+            dvs.parse_measured_controllers(tokens, self.base),
+            {(2, 2): "variant-2x2", (1, 4): "variant-1x4"},
+        )
+        self.assertEqual(dvs.parse_measured_controllers([], self.base), {})
+        for bad, msg in [
+            (["2x2"], "RxC=directory"),
+            (["4x4=variant-4x4"], "committed size"),
+            (["2x1=variant-2x1"], "outside"),
+            (["2x2=a", "2x2=b"], "twice"),
+        ]:
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, msg):
+                dvs.parse_measured_controllers(bad, self.base)
+
+    def test_measured_controller_sizes_its_own_row_only(self):
+        root = self.base["root"]
+        write_measured_fixture(root, "variant-2x2", 2, 2)
+        measured = dvs.load_measured_controller(root, 2, 2, "variant-2x2")
+        self.assertEqual((measured["ctrl_w"], measured["ctrl_h"]), (60.0, 40.0))
+        v = dvs.size_variant(2, 2, self.base, measured)
+        self.assertEqual((v["controller"], v["controller_um"]), ("measured", [60.0, 40.0]))
+        self.assertEqual((v["block_um"], v["block_um2"]), ([360.0, 150.0], 54000.0))
+        self.assertEqual(v["controller_core_um2"], 1800.0)
+        self.assertEqual(v["controller_utilization_pct"], 38.1778)
+        self.assertEqual(
+            v["controller_source"],
+            ["variant-2x2/efuse_otp_ctrl.def", "variant-2x2/pnr-report.json"],
+        )
+        with self.assertRaisesRegex(ValueError, "2 x 2"):
+            dvs.size_variant(1, 4, self.base, measured)
+        v = dvs.size_variant(1, 4, self.base)
+        self.assertEqual((v["controller"], v["controller_um"]), ("upper bound", [100.0, 60.0]))
+        self.assertEqual(
+            v["controller_source"], ["layout/efuse_otp_ctrl.def", "layout/pnr-report.json"]
+        )
+
+    def test_measured_controller_must_be_that_size(self):
+        root = self.base["root"]
+        write_measured_fixture(root, "variant-2x2", 2, 2)
+        write_measured_fixture(root, "variant-4x4", 4, 4)
+        three_columns = write_measured_fixture(root, "variant-2x2-3col", 2, 2)
+        report = json.loads((three_columns / "pnr-report.json").read_text())
+        report["pins"].append({"name": "col_sel[2]", "edge": "north"})
+        (three_columns / "pnr-report.json").write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "addr"):
+            dvs.load_measured_controller(root, 2, 2, "variant-4x4")
+        with self.assertRaisesRegex(ValueError, "row_sel"):
+            dvs.load_measured_controller(root, 1, 4, "variant-2x2")
+        with self.assertRaisesRegex(ValueError, "col_sel"):
+            dvs.load_measured_controller(root, 2, 2, "variant-2x2-3col")
+        with self.assertRaises(OSError):
+            dvs.load_measured_controller(root, 2, 2, "nowhere")
+
+    def test_cli_measured_controller(self):
+        root = self.base["root"]
+        write_measured_fixture(root, "variant-2x2", 2, 2)
+        script = ROOT / "layout" / "demo_variant_size.py"
+        cmd = [sys.executable, "-I", str(script), "--root", str(root), "--sizes", "4x4,2x2"]
+        flag = ["--measured-controller", "2x2=variant-2x2"]
+        out = subprocess.run(
+            cmd + flag + ["--format", "json"], capture_output=True, text=True, check=True
+        )
+        report = json.loads(out.stdout)
+        self.assertEqual(report["variants"][0]["controller"], "committed")
+        v = report["variants"][1]
+        self.assertEqual((v["controller"], v["controller_um"]), ("measured", [60.0, 40.0]))
+        self.assertEqual((v["block_um"], v["block_um2"]), ([360.0, 150.0], 54000.0))
+        out = subprocess.run(
+            cmd + flag + ["--format", "markdown"], capture_output=True, text=True, check=True
+        )
+        self.assertIn("| measured | 360.00 × 150.00 | 0.0540 | 11 |", out.stdout)
+        self.assertIn("Measured, 2 × 2", out.stdout)
+        self.assertIn("60.00 × 40.00 µm = 0.0024 mm², core 1800 µm²", out.stdout)
+        self.assertIn(
+            "(`variant-2x2/efuse_otp_ctrl.def`, `variant-2x2/pnr-report.json`)", out.stdout
+        )
+        out = subprocess.run(cmd + ["--format", "json"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout)["variants"][1]["controller"], "upper bound")
+        for bad_flag in (["2x2"], ["2x2=nowhere"], ["1x4=variant-2x2"], ["4x4=variant-4x4"]):
+            bad = subprocess.run(
+                cmd + ["--measured-controller"] + bad_flag, capture_output=True, text=True
+            )
+            self.assertNotEqual(bad.returncode, 0, bad_flag)
+            expected = "FileNotFoundError" if "nowhere" in bad_flag[0] else "ValueError"
+            self.assertIn(expected, bad.stderr)
+
 
 class CommittedReportsTest(unittest.TestCase):
     def test_committed_reports_bind_as_the_report_assumes(self):
@@ -200,6 +314,21 @@ class CommittedReportsTest(unittest.TestCase):
         counted = sum(len(v) for v in d.values())
         self.assertEqual(counted, len(base["pins"]))
         self.assertEqual(len(d["addr"]), dvs.clog2(base["rows"] * base["cols"]))
+
+    def test_committed_variant_controller_binds_as_the_report_assumes(self):
+        base = dvs.load_baseline(ROOT)
+        m = dvs.load_measured_controller(ROOT, 2, 2, "layout/variant-2x2")
+        self.assertEqual((m["ctrl_w"], m["ctrl_h"]), (121.43, 121.43))
+        self.assertAlmostEqual(m["ctrl_w"] * m["ctrl_h"], m["die_area_um2"], delta=0.1)
+        self.assertEqual((m["die_area_um2"], m["core_area_um2"]), (14745.2, 9878.4))
+        self.assertEqual(len(m["pins"]), 17)
+        v = dvs.size_variant(2, 2, base, m)
+        self.assertEqual(v["controller"], "measured")
+        self.assertEqual(v["arrangement"], "beside")
+        self.assertEqual([round(x, 2) for x in v["block_um"]], [411.74, 163.84])
+        self.assertEqual(round(v["block_um2"] / 1e6, 4), 0.0675)
+        self.assertEqual(round(100 * v["slot"]["occupancy"], 1), 3.9)
+        self.assertEqual(v["controller_utilization_pct"], 38.1778)
 
 
 if __name__ == "__main__":
