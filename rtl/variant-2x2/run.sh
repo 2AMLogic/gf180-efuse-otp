@@ -12,10 +12,12 @@
 #                                     from disk (neither is replayed: klt has no
 #                                     --check for them)
 # Each stage publishes into rtl/variant-2x2, layout/variant-2x2,
-# sta/variant-2x2 and verification/variant-2x2 only, after the same gate the
-# 32 x 8 flow asserts (rtl/regen-gl.sh, layout/pnr.sh, sta/run.sh); the 32 x 8
-# flow's own files are never written. Needs yosys, openroad and Icarus 13.0 on
-# PATH and the gf180mcuD PDK (PDK_ROOT, default ~/.ciel).
+# sta/variant-2x2 and verification/variant-2x2 only, through the 32 x 8 flow's
+# own stage scripts pointed at those directories (rtl/regen-gl.sh --dir,
+# layout/pnr.sh --dir, sta/run.sh --request) and verification/run.sh --only,
+# so every gate is the one the 32 x 8 flow asserts; the 32 x 8 flow's own files
+# are never written. Needs yosys, openroad and Icarus 13.0 on PATH and the
+# gf180mcuD PDK (PDK_ROOT, default ~/.ciel).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=../../signoff/klt.sh
@@ -31,98 +33,32 @@ esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# ---- synthesis (rtl/regen-gl.sh's gate, on the 2 x 2 request)
-klt synthesize "$V/synth-request.json" --format json > "$tmp/synth.json"
-python3 -I - "$tmp/synth.json" "$tmp/efuse_otp_ctrl.gl.v" <<'PY'
-import json, shutil, sys
-d = json.load(open(sys.argv[1]))
-assert d["status"] == "ok", d["status"]
-s = d["structural"]
-for k in ("latches", "unexpected_latches", "comb_loops", "multi_driven"):
-    assert s[k] == 0, f"structural.{k} = {s[k]}"
-shutil.copyfile(d["netlist_path"]["path"], sys.argv[2])
-PY
-if grep -qiE 'latch|dlat' "$tmp/efuse_otp_ctrl.gl.v"; then
-  echo "latch cell in mapped netlist" >&2
-  exit 1
-fi
-echo "Number of latches: 0 (mapped netlist)"
+# ---- synthesis: rtl/regen-gl.sh's gate, on the 2 x 2 request
 if [ "$mode" = check ]; then
-  python3 -I rtl/cmp_netlist.py "$tmp/efuse_otp_ctrl.gl.v" "$V/efuse_otp_ctrl.gl.v" || exit 1
-  echo "$V/efuse_otp_ctrl.gl.v is current"
+  rtl/regen-gl.sh --dir "$V" --check
 else
-  cp "$tmp/efuse_otp_ctrl.gl.v" "$V/efuse_otp_ctrl.gl.v"
+  rtl/regen-gl.sh --dir "$V"
 fi
 
-# ---- place and route (layout/pnr.sh's gate, on the 2 x 2 request)
-gds=$L/efuse_otp_ctrl.gds
+# ---- place and route: layout/pnr.sh's gate, on the 2 x 2 request
 if [ "$mode" = check ]; then
-  klt place-and-route --check "$L/pnr-report.json" "$L/pnr-request.json"
-  (cd "$L" && sha256sum -c efuse_otp_ctrl.gds.sha256)
+  layout/pnr.sh --dir "$L" --check
 else
-  out=$(mktemp -d "$L/.pnr.XXXXXXXX")
-  trap 'rm -rf "$tmp" "$out"' EXIT
-  klt place-and-route "$L/pnr-request.json" --format json > "$out/pnr-report.json" \
-    || { cat "$out/pnr-report.json" >&2; exit 1; }
-  python3 -I - "$out/pnr-report.json" "$out" <<'PY'
-import json, shutil, sys
-d = json.load(open(sys.argv[1]))
-assert d["status"] == "ok", d["status"]
-assert d["power"]["pdn"] is True, "power.pdn is not true"
-assert d["stage_reached"] == "route", d["stage_reached"]
-assert d["route_drc_violation_count"] == 0, d["route_drc_violation_count"]
-assert d["antenna_violation_count"] == 0, d["antenna_violation_count"]
-def src(v):
-    return v["path"] if isinstance(v, dict) else v
-shutil.copyfile(src(d["def_path"]), f"{sys.argv[2]}/efuse_otp_ctrl.def")
-shutil.copyfile(src(d["gds_path"]), f"{sys.argv[2]}/intermediate.gds")
-shutil.copyfile(src(d["verilog_path"]), f"{sys.argv[2]}/efuse_otp_ctrl.asbuilt.v")
-PY
-  # Checked final export at the foundry database unit and density fill, as
-  # layout/pnr.sh does for the 32 x 8 stream (layout/README.md).
-  klt_python -I layout/dbu_export.py --pin-markers "$out/intermediate.gds" "$out/routed.gds"
-  klt_python -I layout/fill_partitions.py --input "$out/routed.gds" --output "$out/efuse_otp_ctrl.gds" \
-    --report "$out/fill-ctrl.report.json" --top efuse_otp_ctrl
-  (cd "$out" && sha256sum efuse_otp_ctrl.gds > efuse_otp_ctrl.gds.sha256)
-  mv "$out/pnr-report.json" "$out/efuse_otp_ctrl.def" "$out/efuse_otp_ctrl.asbuilt.v" \
-     "$out/efuse_otp_ctrl.gds" "$out/efuse_otp_ctrl.gds.sha256" "$out/fill-ctrl.report.json" "$L"/
+  layout/pnr.sh --dir "$L"
+  # layout/pnr.sh asserts the published stream's declared dbu only in --check
+  # mode; the variant has no attestation step, so a write run asserts it here.
+  klt_python -I layout/dbu_export.py --assert-dbu "$L/efuse_otp_ctrl.gds"
 fi
-klt_python -I layout/dbu_export.py --assert-dbu "$gds"
 
-# ---- STA (sta/run.sh's 100 ns gate, on the 2 x 2 request)
+# ---- STA: sta/run.sh's 100 ns gate, on the 2 x 2 request
 if [ "$mode" = check ]; then
-  sta_report=$S/sta-100ns.report.json
+  sta/run.sh --request "$S/sta-100ns.json" --report "$S/sta-100ns.report.json" --check \
+    --expect-def "$L/efuse_otp_ctrl.def"
 else
   sta_report=$tmp/sta-100ns.report.json
-  klt sta "$S/sta-100ns.json" --format json > "$sta_report"
+  sta/run.sh --request "$S/sta-100ns.json" --report "$sta_report" --expect-def "$L/efuse_otp_ctrl.def"
+  mv "$sta_report" "$S/sta-100ns.report.json"
 fi
-python3 -I - "$sta_report" "$S/sta-100ns.json" "$L/efuse_otp_ctrl.def" <<'PY'
-import json
-import math
-import sys
-
-report_path, request_path, def_path = sys.argv[1:]
-with open(report_path) as stream:
-    report = json.load(stream)
-with open(request_path) as stream:
-    request = json.load(stream)
-expected = request["pdk"]["corners"]
-corners = report["corners"]
-ok = report["status"] == "ok" and report["geometry_source"] == "routed"
-ok &= report["def_path"]["path"] == def_path
-ok &= sorted(c["corner"] for c in corners) == sorted(expected)
-for corner in corners:
-    setup = corner["worst_slack_ns"]
-    hold = corner["worst_hold_slack_ns"]
-    print(f'sta-100ns {corner["corner"]} {corner["timing_status"]} setup={setup} hold={hold}')
-    ok &= corner["timing_status"] == "constrained"
-    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (setup, hold)):
-        ok = False
-        continue
-    ok &= setup >= 0 and hold >= 0
-sys.exit(0 if ok else 1)
-PY
-[ "$mode" = check ] || mv "$tmp/sta-100ns.report.json" "$S/sta-100ns.report.json"
 
 # ---- functional bench (the 2 x 2 rows of CONFIGS in verification/runner.py)
 if [ "$mode" = check ]; then
