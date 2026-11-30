@@ -128,6 +128,24 @@ class Compare(unittest.TestCase):
                                                  netlist(banner(build=mode, compiler=second)))
                     self.assertEqual(result, (0, None, (first.encode(), second.encode()), ()))
 
+    def test_nul_anywhere_in_banner_requires_whole_file_comparison(self):
+        line1 = banner(compiler=GNU, origin="mirror at main")
+        for field in (b"c++", b"Release", b"mirror"):
+            i = line1.index(field)
+            good = netlist(line1)
+            bad = netlist(line1[:i] + b"\0" + line1[i + 1:])
+            for a, b, side in ((good, bad, "committed"), (bad, good, "regenerated")):
+                with self.subTest(field=field, side=side):
+                    self.assertEqual(cmp_netlist.compare(a, b), (1, (1, i + 1, i + 1), None, (side,)))
+
+    def test_ipv6_origin_is_preserved_across_compilers(self):
+        origin = "ssh://git@[2001:db8::1]/tools/yosys at main"
+        a = netlist(banner(compiler=GNU, origin=origin))
+        b = netlist(banner(compiler=CLANG, origin=origin))
+        self.accepted(a, b)
+        changed = b.replace(b"::1]", b"::2]")
+        self.assertEqual(self.rejected(a, changed, 1), (1, a.index(b"1]") + 1, changed.index(b"2]") + 1))
+
     def test_origin_mismatch_reports_file_offsets(self):
         a = netlist(banner(compiler=GNU, origin="mirror at main"))
         b = netlist(banner(compiler=GNU, origin="mirror at next"))
