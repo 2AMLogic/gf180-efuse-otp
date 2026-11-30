@@ -1,14 +1,18 @@
 # Minimum demo-size variant: sizing
 
-Status: **sizing of a proposed variant**. No variant netlist, layout or
-controller run exists. Every figure below comes from the committed 32 × 8
-artifacts through [`layout/demo_variant_size.py`](../layout/demo_variant_size.py)
-(stdlib only, reads no stream), run 2026-11-29 at `8285ac3`:
+Status: **sizing of a proposed variant**. The 2 × 2 controller has been placed
+and routed (PR #473); the 2 × 2 array has no netlist or layout yet (#466), so
+its outline is still scaled from the committed 32 × 8 one. Every figure below
+comes from the committed artifacts through
+[`layout/demo_variant_size.py`](../layout/demo_variant_size.py) (stdlib only,
+reads no stream): the 32 × 8 reports, plus the `layout/variant-2x2/` DEF and
+report for the measured 2 × 2 controller. Regenerated 2026-11-30 at
+`690447f`, the commit that holds those artifacts (PR #473):
 
 ```sh
-python3 -I layout/demo_variant_size.py               # section 3, as markdown
-python3 -I layout/demo_variant_size.py --format json
-python3 -I layout/demo_variant_size.py --sizes 32x8,2x4,2x2
+python3 -I layout/demo_variant_size.py --measured-controller 2x2=layout/variant-2x2   # section 3
+python3 -I layout/demo_variant_size.py --measured-controller 2x2=layout/variant-2x2 --format json
+python3 -I layout/demo_variant_size.py --sizes 32x8,2x4,2x2                            # upper bounds only
 ```
 
 The variant becomes the target only through decision record
@@ -92,12 +96,16 @@ only have to fit the 1052 × 1647 µm core.
 
 ## 3. Candidates
 
-Output of `python3 -I layout/demo_variant_size.py` at `8285ac3`. "Controller"
-is the committed 32 × 8 die in every row: exact for the first, an upper bound
-for the others (DV1). "Block" abuts array and controller with no gap (DV2).
-"Pads" is 9 + AW, the die-level pad list of section 5.
+Output of
+`python3 -I layout/demo_variant_size.py --measured-controller 2x2=layout/variant-2x2`
+at `690447f`. "Controller" is the committed 32 × 8 die in the first row and
+the placed-and-routed 2 × 2 die in the last (DV1); for every other row it is
+the committed die as an upper bound. "Block" abuts array and controller with
+no gap (DV2). "Pads" is 9 + AW, the die-level pad list of section 5.
 
 Baseline, committed: array 32 × 8 = 1104.57 × 821.44 µm = 0.9073 mm² (`layout/efuse_otp_array.report.json`); controller 165.35 × 165.35 µm = 0.0273 mm², core 20468 µm², 59 pins (`layout/efuse_otp_ctrl.def`, `layout/pnr-report.json`).
+
+Measured, 2 × 2 (placed and routed): controller 121.43 × 121.43 µm = 0.0147 mm², core 9878 µm², 38.2 % placed, 17 pins (`layout/variant-2x2/efuse_otp_ctrl.def`, `layout/variant-2x2/pnr-report.json`).
 
 Shuttle floor (read 2026-11-29; cited, not a measurement of this repo): wafer.space GF180MCU 0.5x0.5 slot, die 1936.00 × 2531.00 µm including a 26 µm seal ring per edge, core 1052.00 × 1647.00 µm = 1.7326 mm², default ring 48 IO + 8 power pads, 75 µm pad cell. Sources:
 
@@ -113,7 +121,7 @@ Shuttle floor (read 2026-11-29; cited, not a measurement of this repo): wafer.sp
 | 8 × 2 | 16 | 4 | 1 of 8 | 1 of 2 | 290.31 × 295.36 | 0.0857 | 9.5 % | upper bound | 290.31 × 460.72 | 0.1338 | 13 | 7.7 % |
 | 4 × 2 | 8 | 3 | 1 of 4 | 1 of 2 | 290.31 × 207.68 | 0.0603 | 6.6 % | upper bound | 455.67 × 207.68 | 0.0946 | 12 | 5.5 % |
 | 2 × 4 | 8 | 3 | 1 of 2 | 1 of 4 | 561.73 × 163.84 | 0.0920 | 10.1 % | upper bound | 727.09 × 165.35 | 0.1202 | 12 | 6.9 % |
-| 2 × 2 | 4 | 2 | 1 of 2 | 1 of 2 | 290.31 × 163.84 | 0.0476 | 5.2 % | upper bound | 455.67 × 165.35 | 0.0753 | 11 | 4.3 % |
+| 2 × 2 | 4 | 2 | 1 of 2 | 1 of 2 | 290.31 × 163.84 | 0.0476 | 5.2 % | measured | 411.74 × 163.84 | 0.0675 | 11 | 3.9 % |
 
 Columns are expensive and rows cheap: 8 × 2 holds 16 bits in less array than
 2 × 4 holds 8. The 0001 fallback 1 × 8 is the largest of the small candidates
@@ -126,10 +134,10 @@ because it keeps all eight column drivers.
 | Bits | 4 (2 rows × 2 columns) | 256 (32 × 8) |
 | Controller parameters | `ROWS` 2, `COLS` 2, `AW` 2 | `ROWS` 32, `COLS` 8, `AW` 8 |
 | Array top | 290.31 × 163.84 µm, 0.0476 mm² | 1104.57 × 821.44 µm, 0.9073 mm² |
-| Controller | 165.355 µm square at most, 0.0273 mm² (DV1) | 165.355 µm square, 0.0273 mm² |
-| Array and controller, no gap | 455.67 × 165.35 µm, 0.0753 mm² | 1269.93 × 821.44 µm, 1.0432 mm² |
+| Controller | 121.43 µm square, 0.0147 mm², measured (DV1) | 165.355 µm square, 0.0273 mm² |
+| Array and controller, no gap | 411.74 × 163.84 µm, 0.0675 mm² | 1269.93 × 821.44 µm, 1.0432 mm² |
 | Die outline | Slot: 1936 × 2531 µm | Slot: 1936 × 2531 µm |
-| Share of the slot core | 4.3 % | 60.2 %, fits only rotated |
+| Share of the slot core | 3.9 % | 60.2 %, fits only rotated |
 | Pads used | 11 | 17 |
 | Pads placed by the default ring | 56 | 56 |
 
@@ -210,9 +218,17 @@ Cut relative to the 256-bit target:
 
 Not in `spec/efuse-otp.md`; working values for this report only.
 
-- **DV1.** The variant's controller die is no larger than the committed
-  165.355 µm square: the same RTL with 2 + 2 select registers and a 2-bit
-  address. It was not placed and routed.
+- **DV1.** The variant's controller die is the measured 2 × 2 place and route
+  of PR #473 (artifacts at `690447f`): the same RTL with 2 + 2 select
+  registers and a 2-bit address, `DIEAREA ( 0 0 ) ( 242860 242860 )` at
+  2000 DBU/µm in `layout/variant-2x2/efuse_otp_ctrl.def`, 121.43 µm square;
+  `die_area_um2` 14745.2 and `core_area_um2` 9878.4 in
+  `layout/variant-2x2/pnr-report.json`. That run lowered `utilization_pct` to
+  30 from the 32 × 8 run's 40, because at 40 % the derived core is too short
+  for the PDN preset's Metal5 strap pair and klt refuses the floorplan
+  (`layout/README.md`); the 121.43 µm die is what that target produced, not a
+  minimum. It replaces the earlier upper bound, the committed 165.355 µm die,
+  which still stands for every other size in section 3.
 - **DV2.** Array and controller abut with no gap. The block figure is a lower
   bound: no power ring (the template draws a 25 µm core ring), keep-out,
   top-level routing, fill or decap is sized.

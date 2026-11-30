@@ -4,6 +4,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-11-30
 
+- **PR #473**: feat: add the 2 x 2 controller variant flow (synth, P&R, STA, bench)
+- **Issue #467** (closed): 2 × 2 demo variant: controller at ROWS 2, COLS 2, AW 2 (synthesis, bench, place and route, STA)
 - **PR #462**: fix: keep frame() inside the extent; reuse it for the poly2 annulus
 - **PR #463**: test(sim): add the corner-verification summarize self-test to check:ci
 - **PR #333**: fix: make the CI record-format check read the committed sim records
