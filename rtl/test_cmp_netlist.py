@@ -104,13 +104,29 @@ class Compare(unittest.TestCase):
             self.accepted(netlist(banner(build="", compiler=first)), netlist(banner(build="", compiler=second)))
 
     def test_malformed_compiler_field_is_whole_file(self):
-        good = banner(compiler=GNU)
-        erased = banner(compiler="")
-        for line1 in (erased, good.replace(b"GNU /usr/bin/c++ 13.3.0", b"GNU"),
-                      good + b" /* provenance (checked) */"):
-            for a, b in ((netlist(line1), netlist(good)), (netlist(good), netlist(line1))):
-                code, _, compilers, _ = cmp_netlist.compare(a, b)
-                self.assertEqual((code, compilers), (1, None))
+        good = netlist()
+        for line1 in (banner(compiler=""), banner(compiler="GNU"),
+                      banner(compiler="GNU /opt/Tool Chain/bin/c++"),
+                      banner(compiler=GNU + ")"), banner(compiler=GNU + "."),
+                      GNU_BANNER.replace(b"Release", b""),
+                      banner(build="", compiler="Clang /opt/a, GNU /bin/c++ 18.1.3"),
+                      GNU_BANNER + b" /* provenance (checked) */"):
+            bad = netlist(line1)
+            byte = next(i for i, (a, b) in enumerate(zip(good, bad), 1) if a != b)
+            for a, b, side in ((good, bad, "committed"), (bad, good, "regenerated")):
+                with self.subTest(line1=line1, side=side):
+                    self.assertEqual(cmp_netlist.compare(a, b), (1, (1, byte, byte), None, (side,)))
+
+    def test_custom_build_mode_is_preserved(self):
+        for first, second in (("Debug ASan", "Release ASan"), ("Debug-ASan", "Release-ASan")):
+            with self.subTest(first=first, second=second):
+                self.rejected(netlist(banner(build=first)), netlist(banner(build=second)), 1)
+        for mode in ("Release ASan", "Release-ASan"):
+            for first, second in ((GNU, CLANG), (CLANG, GNU)):
+                with self.subTest(mode=mode, first=first):
+                    result = cmp_netlist.compare(netlist(banner(build=mode, compiler=first)),
+                                                 netlist(banner(build=mode, compiler=second)))
+                    self.assertEqual(result, (0, None, (first.encode(), second.encode()), ()))
 
     def test_origin_mismatch_reports_file_offsets(self):
         a = netlist(banner(compiler=GNU, origin="mirror at main"))

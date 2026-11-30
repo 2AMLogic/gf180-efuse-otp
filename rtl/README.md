@@ -106,8 +106,10 @@ so a whole-file `cmp` failed on every host whose Yosys build string was not the
 one that produced the committed file. When line 1 of both files is that
 banner, the comparison ignores its compiler field and compares everything else:
 the Yosys version, git sha1 and build mode on line 1, and every byte after it,
-final newline included. When line 1 of either file is missing or is not a Yosys
-banner, the whole files are compared, as `cmp` does. Exit 0 prints
+final newline included. The compiler field must have an ID, a full path, and a
+version. Yosys leaves paths and build modes unquoted, so a comma can occur in
+either. If the compiler boundary is ambiguous, or either banner is missing or
+malformed, the check compares the whole files. Exit 0 prints
 `<file> is current`, preceded by a line naming the two compilers when the
 exception carried it; a non-zero exit names the first difference and is a real
 one. Write mode publishes Yosys's output unchanged, so a netlist regenerated on
