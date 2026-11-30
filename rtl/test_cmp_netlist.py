@@ -99,6 +99,27 @@ class Compare(unittest.TestCase):
                 "Clang /opt/a, b/c++ 18.1.3"):
             self.accepted(netlist(), netlist(banner(compiler=compiler)))
 
+    def test_modeless_build_with_comma_path_in_both_directions(self):
+        for first, second in ((GNU, "Clang /opt/a, b/c++ 18.1.3"), ("Clang /opt/a, b/c++ 18.1.3", GNU)):
+            self.accepted(netlist(banner(build="", compiler=first)), netlist(banner(build="", compiler=second)))
+
+    def test_malformed_compiler_field_is_whole_file(self):
+        good = banner(compiler=GNU)
+        erased = banner(compiler="")
+        for line1 in (erased, good.replace(b"GNU /usr/bin/c++ 13.3.0", b"GNU"),
+                      good + b" /* provenance (checked) */"):
+            for a, b in ((netlist(line1), netlist(good)), (netlist(good), netlist(line1))):
+                code, _, compilers, _ = cmp_netlist.compare(a, b)
+                self.assertEqual((code, compilers), (1, None))
+
+    def test_origin_mismatch_reports_file_offsets(self):
+        a = netlist(banner(compiler=GNU, origin="mirror at main"))
+        b = netlist(banner(compiler=GNU, origin="mirror at next"))
+        c = netlist(banner(compiler=CLANG, origin="mirror at next"))
+        expect = a.index(b"main") + 1
+        self.assertEqual(cmp_netlist.compare(a, b)[1], (1, expect, expect))
+        self.assertEqual(cmp_netlist.compare(a, c)[1], (1, expect, expect + len(CLANG) - len(GNU)))
+
     def test_version_change_fails(self):
         for version in ("0.68", "0.67+12", "0.67", "0.66+post"):
             self.rejected(netlist(), netlist(banner(version=version, compiler=GNU)), 1)
