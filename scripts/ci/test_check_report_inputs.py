@@ -155,8 +155,9 @@ class Test(unittest.TestCase):
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
         # layout/variant-2x2/pnr-report.json (#474) and
-        # layout/erc-array-ties.report.json.
-        self.assertEqual(gated, 26)
+        # layout/erc-array-ties.report.json, plus
+        # layout/lvs-array-fuse-candidate.report.json (this PR).
+        self.assertEqual(gated, 27)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
         # (generator report) plus the three fill-*.report.json files (two under
         # layout/, one under layout/variant-2x2/), whose input is the
