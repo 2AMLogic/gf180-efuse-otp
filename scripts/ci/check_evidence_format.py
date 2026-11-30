@@ -9,7 +9,7 @@ Checks:
 
 The record count is reported, and zero matched records is a failure, not a
 pass: a checkout with committed records and zero matches is the discovery
-defect this check exists to catch (#118). The 12 record directories listed
+defect this check exists to catch (#118). The 14 record directories listed
 in LEGACY_DIRS were committed before the three-field requirement was
 enforced and are append-only, so they are exempt from exactly the two
 fields they never carried; every other record, including a new stamp under
@@ -27,10 +27,13 @@ EVIDENCE_DIRS = ("design", "layout", "measurements", "rtl", "sim", "spec",
 # Align with the fields the first sim record format (#4) specifies.
 REQUIRED_FIELDS = ("pdk_revision", "tool_versions", "corners")
 # Operator ruling on #118 (2026-11-23): keep all three required fields for
-# new records and grandfather the 11 existing record directories by this
+# new records and grandfather the 11 original record directories by this
 # explicit list. A twelfth, sim/sense-margin/records/20261123T140330Z-f6eeac7,
 # was added by the operator ruling on PR #333 (2026-11-29, option a): it post-
-# dates the #118 baseline but carries the same two omissions.
+# dates the #118 baseline but carries the same two omissions. A thirteenth
+# and fourteenth, sim/corner-verification/records/20261123T205019Z-f6eeac7
+# and sim/sense-breakeven/records/20261125T093522Z-f6eeac7, were added on the
+# same terms by the follow-on decision on PR #333 (round 20261126-r21).
 # sim/ records are append-only, so these cannot be edited to
 # comply; the exemption is by exact repo-relative directory and covers only
 # the two fields those records never carried -- pdk_revision and the
@@ -40,6 +43,7 @@ LEGACY_DIRS = frozenset((
     "sim/corner-verification/records/20261030T230649Z-f6eeac7",
     "sim/corner-verification/records/20261108T235750Z-f6eeac7",
     "sim/corner-verification/records/20261108T235928Z-f6eeac7",
+    "sim/corner-verification/records/20261123T205019Z-f6eeac7",
     "sim/pdk-smoke/records/20261017T225702Z-f6eeac7",
     "sim/program-select/records/20261023T174839Z-f6eeac7",
     "sim/sense-margin/records/20261030T223615Z-f6eeac7",
@@ -49,6 +53,7 @@ LEGACY_DIRS = frozenset((
     "sim/sense-margin/records/20261105T083938Z-f6eeac7",
     "sim/sense-margin/records/20261109T002043Z-f6eeac7",
     "sim/sense-margin/records/20261123T140330Z-f6eeac7",
+    "sim/sense-breakeven/records/20261125T093522Z-f6eeac7",
 ))
 
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")

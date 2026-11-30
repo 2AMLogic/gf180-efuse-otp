@@ -10,7 +10,7 @@ import check_evidence_format as cef
 
 GOOD = {"pdk_revision": "abc123", "tool_versions": {"ngspice": "44"},
         "corners": ["tt"], "netlist": "sim/x/netlist.spice"}
-# The payload shape of the 12 grandfathered directories: valid, but without
+# The payload shape of the 14 grandfathered directories: valid, but without
 # the two fields their benches only started emitting after the operator
 # ruling on #118.
 LEGACY_PAYLOAD = {"pdk_revision": "abc123", "netlist": "sim/x/netlist.spice"}
@@ -146,13 +146,13 @@ class Test(unittest.TestCase):
         self.assertIsNotNone(cef.bad_path("C:\\n"))
         self.assertIsNone(cef.bad_path("https://example.org/a"))
 
-    # -- the #118 operator ruling: 12 committed directories are exempt from
+    # -- the #118 operator ruling: 14 committed directories are exempt from
     # exactly the two fields they never carried; everything else is not.
 
     def test_legacy_list_is_well_shaped_and_only_exempts_two_fields(self):
         self.assertEqual(cef.LEGACY_EXEMPT_FIELDS,
                          ("tool_versions", "corners"))
-        self.assertEqual(len(cef.LEGACY_DIRS), 12)
+        self.assertEqual(len(cef.LEGACY_DIRS), 14)
         for d in cef.LEGACY_DIRS:
             self.assertRegex(d, r"^sim/[^/]+/records/[^/]+$")
 
