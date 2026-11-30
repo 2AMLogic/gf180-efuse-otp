@@ -116,6 +116,12 @@ def split(addr):
     return addr // COLS, addr % COLS
 
 
+def addrs_or_all(sampled):
+    """`sampled` for a large array; every address once the array has at most
+    four bits (the 2 x 2 variant), so each bit is programmed and read."""
+    return list(range(NBITS)) if NBITS <= 4 else sampled
+
+
 async def armed_bench(dut):
     b = Bench(dut)
     await b.start()
@@ -233,9 +239,11 @@ async def test_reset_mid_pulse(dut):
 @cocotb.test()
 async def test_pulse_width_and_selects(dut):
     """Strobe is exactly PULSE_N cycles, with selects up one cycle before it and
-    down with it, for first, last and middle addresses."""
+    down with it, for first, last and middle addresses; every address when the
+    array has at most four bits."""
     b = await armed_bench(dut)
-    for addr in sorted({0, NBITS - 1, NBITS // 2 + 1}):
+    addrs = addrs_or_all(sorted({0, NBITS - 1, NBITS // 2 + 1}))
+    for addr in addrs:
         start = len(b.trace)
         await b.pulse("prog_en", addr=addr)
         await b.wait_idle()
@@ -255,7 +263,7 @@ async def test_pulse_width_and_selects(dut):
         # strobe only inside the busy window, after the select setup cycle
         first_busy = next(i for i, s in enumerate(seg) if s["busy"])
         assert not seg[first_busy]["prog"] and seg[first_busy + 1]["prog"]
-    assert b.strobe_runs() == [PULSE_N] * 3
+    assert b.strobe_runs() == [PULSE_N] * len(addrs)
 
 
 @cocotb.test()
@@ -308,26 +316,27 @@ async def test_read_settle_and_sample(dut):
     """sense_en is high for exactly SETTLE_N cycles; dout takes sense_in as
     seen at the last settle edge (not earlier, not later)."""
     b = await armed_bench(dut)
-    for want in (1, 0, 1):
-        start = len(b.trace)
-        addr = 6 % NBITS
-        s = await b.step(rd_en=1, addr=addr)  # sample after the accepting edge
-        k = 0
-        while s["sense_en"]:
-            # Sample k is settle cycle k; the value driven now is captured at
-            # its closing edge.  Present `want` only at the final settle edge,
-            # the complement before.
-            last = (k == SETTLE_N - 1)
-            s = await b.step(rd_en=0, sense_in=(want if last else 1 - want))
-            k += 1
-        await b.step()
-        seg = b.trace[start:]
-        assert sum(x["sense_en"] for x in seg) == SETTLE_N, "settle count"
-        assert seg[-1]["dout"] == want, f"dout {seg[-1]['dout']} want {want}"
-        assert all(x["prog"] == 0 for x in seg), "read produced a program strobe"
-        r, c = split(addr)
-        assert all(x["row"] == onehot(ROWS, r) for x in seg if x["busy"])
-        assert sum(x["busy"] for x in seg) == SETTLE_N
+    for addr in addrs_or_all([6 % NBITS]):
+        for want in (1, 0, 1):
+            start = len(b.trace)
+            s = await b.step(rd_en=1, addr=addr)  # sample after the accepting edge
+            k = 0
+            while s["sense_en"]:
+                # Sample k is settle cycle k; the value driven now is captured at
+                # its closing edge.  Present `want` only at the final settle edge,
+                # the complement before.
+                last = (k == SETTLE_N - 1)
+                s = await b.step(rd_en=0, sense_in=(want if last else 1 - want))
+                k += 1
+            await b.step()
+            seg = b.trace[start:]
+            assert sum(x["sense_en"] for x in seg) == SETTLE_N, "settle count"
+            assert seg[-1]["dout"] == want, f"addr {addr}: dout {seg[-1]['dout']} want {want}"
+            assert all(x["prog"] == 0 for x in seg), "read produced a program strobe"
+            r, c = split(addr)
+            assert all(x["row"] == onehot(ROWS, r) for x in seg if x["busy"]), (addr, "row")
+            assert all(x["col"] == onehot(COLS, c) for x in seg if x["busy"]), (addr, "col")
+            assert sum(x["busy"] for x in seg) == SETTLE_N
 
 
 @cocotb.test()
@@ -347,7 +356,7 @@ async def test_read_works_before_arming(dut):
 async def test_read_has_priority_over_program(dut):
     """prog_en and rd_en rising together: the read runs, the program is dropped."""
     b = await armed_bench(dut)
-    await b.step(prog_en=1, rd_en=1, addr=4)
+    await b.step(prog_en=1, rd_en=1, addr=4 % NBITS)
     await b.step(prog_en=0, rd_en=0)
     for _ in range(PULSE_N + SETTLE_N + 10):
         await b.step()

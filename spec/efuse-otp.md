@@ -85,7 +85,7 @@ not a fact, replaced only by a decision record that cites a source.
 
 | Parameter | Target | Fallback | Stretch | Rationale |
 |---|---|---|---|---|
-| Array | 4 bits, 2 rows × 2 columns | — | 256 bits (32 × 8, laid out), then 1 kbit | Smallest array with both row and column select non-degenerate; its outline is set by the periphery, not the bits. (0009) |
+| Array | 256 bits, 32 rows × 8 columns | 8 bits, 1 × 8 | 1 kbit | Exercises row/column decode and tiling; the fallback keeps program and sense paths testable. (0001) |
 | Fuse cell | PDK geometry per 1.1, no deviation | — | — | Rules are exact-value; the cell is not a design variable. |
 | Program-select device | 5 V/6 V-oxide NMOS (`nfet_06v0`) per cell, in series with the fuse; width set by simulation | 3.3 V NMOS if simulation shows it delivers the current within its rated voltage | — | The model is labeled 6V/(5V); the select device sees the program supply. (0002) |
 | Program supply | external, nominal 5.0 V ±10% (A1) | — | on-die (decision record) | Test vehicle. (0002) |
@@ -134,7 +134,4 @@ replacing an assumption through a decision record.
 ## 4. Decision records
 
 `spec/decisions/`: 0001 array, 0002 program path, 0003 sense topology,
-0004 interface and protection, 0005 PVT set, 0006 controller clock rate,
-0007 DRC tool survey reconciliation (accepted), 0008 vendored tiers doc
-removal (accepted) and 0009 minimum demo-size array (ratified 2026-11-30;
-it supersedes 0001's 256-bit target, and 0001 is not edited).
+0004 interface and protection, 0005 PVT set, 0006 controller clock rate.

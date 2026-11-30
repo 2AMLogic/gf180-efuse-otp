@@ -5,6 +5,7 @@ cocotb + Icarus bench for `rtl/efuse_otp_ctrl.v`.
 ```sh
 verification/run.sh                    # all parameter sets, exit 0 iff every check passes
 verification/run.sh --negative-control # exit 0 only if every deliberately broken variant is caught
+verification/run.sh --only 2x2_nom --reports DIR   # just the named CONFIGS rows, reports in DIR
 ```
 
 `run.sh` checks the tool version (Icarus Verilog 13.0;
@@ -21,10 +22,12 @@ reporting a pass.
 
 ## Parameter sets
 
-32 x 8 and 1 x 8 arrays, each at minimum (1 us), nominal (10 us) and maximum
-(100 us) pulse width at 10 MHz (10, 100, 1000 cycles), plus the 0 us and 500 us
-clamp cases, odd settle counts, and 100 us at 100 MHz (10000 cycles, which
-needs the 64-bit width computation).
+32 x 8, 1 x 8 and 2 x 2 arrays, each at minimum (1 us), nominal (10 us) and
+maximum (100 us) pulse width at 10 MHz (10, 100, 1000 cycles), plus the 0 us
+and 500 us clamp cases, odd settle counts, and 100 us at 100 MHz (10000 cycles,
+which needs the 64-bit width computation). The 2 x 2 rows (`AW` 2) are the
+demo variant of [`spec/demo-variant.md`](../spec/demo-variant.md); its flow
+command is `rtl/variant-2x2/run.sh`, which emits their reports.
 
 ## Checks (`test_efuse_otp_ctrl.py`, 12 per parameter set)
 
@@ -33,10 +36,13 @@ needs the 64-bit width computation).
   is ignored, the third is accepted; enable stuck high never programs;
 - reset mid-pulse drops every program output immediately and re-disarms;
 - program pulse exactly `PULSE_N` cycles, selects match the latched address,
-  `busy` spans select set-up plus pulse, for first/last/middle addresses;
+  `busy` spans select set-up plus pulse, for first/last/middle addresses, and
+  for every address when the array has at most four bits (so at 2 x 2 all four
+  bits are programmed: addr 0/1 → row 0 col 0/1, addr 2/3 → row 1 col 0/1);
 - address change while busy ignored; request while busy dropped; back-to-back
   requests give two full pulses;
-- read: `sense_en` exactly `SETTLE_CYCLES`, `dout` taken at the closing edge;
+- read: `sense_en` exactly `SETTLE_CYCLES`, `dout` taken at the closing edge,
+  row and column selects match the address; every address read at 2 x 2;
   read works before arming; read wins over a simultaneous program request.
 
 ## Negative control
@@ -67,3 +73,12 @@ over the committed files.
 
 `CONFIGS` in `runner.py` is the single table of parameter sets, and each
 set's expected pulse/settle counts reach the bench through the environment.
+
+The three 2 x 2 reports (`2x2_min`, `2x2_nom`, `2x2_max`) are committed apart
+from them, in `verification/variant-2x2/`, written by
+`rtl/variant-2x2/run.sh` through `run.sh --only` under the current pin (klt
+0.9.2, `schema_version: 2`): 12/12 each, and the test list shows every
+check that programs and reads all four addresses. Like the nine, they carry
+per-run `real_time_s` and log pointers, so a fresh run is compared by
+result, not by bytes. They are not cited under `signoff/` while decision
+0009 is proposed.

@@ -1313,18 +1313,18 @@
       "not_applicable": {
         "spec": {
           "file": "signoff/item6-digital-spec.json",
-          "content_hash": "sha256:b1e2bf5d91ab6e24001bf0063b6a7cb191f3cf8f41a4507a602bba54cee64d64",
+          "content_hash": "sha256:6fff8c47d46dddebda6bc9830ce238e0254dafab5ec9e2e56d3b2603594000cd",
           "status": "ratified",
           "row_count": 7
         },
         "statement": {
           "file": "signoff/item6-digital-statement.json",
-          "content_hash": "sha256:e626770caaa592cfc56d5e5e39a2e7603ec199bb3474678aa9be0108a7d23234",
+          "content_hash": "sha256:08bc4b3d2cdb25493ac0009b1607984ef533ffcb3bdd66ad670a95b55dcfe763",
           "rows": [
             {
               "id": "array",
               "class": "structural / addressing (deterministic)",
-              "reason": "Array organization fixes the row and column decode width (2 rows x 2 columns, 2-bit address, decision 0009; the committed 32 x 8 design, 8-bit address, stays as the scale-up evidence). The committed controller decode is exercised by the functional bench at 1x8 and 32x8 (sim/controller-fv); the 2 x 2 parameter set is variant work separate from this record and has no committed bench yet; no row of it is a distribution."
+              "reason": "Array organization fixes the row and column decode width (32 x 8, 8-bit address). The controller decode is exercised by the functional bench at both the 1x8 fallback and the 32x8 target (sim/controller-fv); no row of it is a distribution."
             },
             {
               "id": "pulse-width",
@@ -1608,9 +1608,20 @@
         "**Port accessibility \u2014 PROVISIONAL, not yet in force** (issue #2839; operator ruling 2AMLogic/product#134, amendment text drafted in 2AMLogic/product PR #168 and awaiting the two-key ratification). Every supply the cited `klt erc` spec declares must be published as an **edge-accessible boundary port** and named in a **machine-readable abstract**: (1) a `klt socket-check` envelope whose `power_ports` facts show, for each declared supply, a `POWER`/`GROUND` pin of that name with drawn conductor under its label lying within the edge band of a counted outline edge with a clear approach channel (no other conductor on its layer between it and the edge), on an allowed layer; and (2) a `klt lef-abstract` envelope whose LEF carries a `PIN` of the same name with `USE POWER`/`USE GROUND` matching the port, a drawn `PORT` on the same layer touching the port, and a `SIZE` equal to the outline. Parameters, with their provisional defaults, are set per block in the `klt signoff` manifest's `power_ports` object: the edge band (`edge_band_um`, default `0` \u2014 the port must touch the outline; the draft proposes one minimum metal pitch), the counted edges (all four), and the allowed layers (default: any layer that resolves to a LEF routing layer, the draft's recommendation). Until ratification `klt signoff` grades this clause only for a block that opts in (`power_ports.required: true`, or port evidence cited in item 11's list), after the ERC/LVS rules above are proven, rendering `power_port_unproven`, `no_edge_power_port`, `power_port_interior_only`, `power_port_layer_disallowed`, `lef_power_pin_missing` or `lef_power_pin_mismatch` when it fails \u2014 see `docs/cli/signoff.md` \u2192 \"Item 11 port accessibility\". Not graded yet: one port per declared island of a multi-island supply."
       ],
       "status": "unmet",
-      "reason": "no_evidence",
+      "reason": "lvs_did_not_pass",
       "graded_by_build": true,
-      "citation": null
+      "citation": null,
+      "detail": {
+        "power_delivery": {
+          "supply_nets": [
+            "vdd33",
+            "vprog",
+            "vss"
+          ],
+          "lvs_status": "mismatch",
+          "power_connectivity_status": "unchecked"
+        }
+      }
     },
     {
       "tier": "T1",

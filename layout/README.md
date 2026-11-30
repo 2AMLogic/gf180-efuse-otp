@@ -51,6 +51,26 @@ Needs `openroad` on `PATH` and the gf180mcuD PDK (`PDK_ROOT`, default `~/.ciel`)
 - Only the typical-corner liberty is used for the P&R timing figures; the
   report's `corners` are not a PVT sign-off.
 
+### 2 × 2 demo variant
+
+`layout/variant-2x2/` holds the routed controller at `ROWS` 2, `COLS` 2, `AW`
+2, produced by `rtl/variant-2x2/run.sh` through `layout/pnr.sh`'s gate and
+post-route steps (`spec/demo-variant.md`; decision 0009 is proposed, so none
+of it is cited under `signoff/`). `variant-2x2/pnr-request.json` is
+`pnr-request.json` with one change, `utilization_pct` 30 instead of 40: at
+40 % the 131-cell netlist derives an 87.84 µm core height and klt refuses the
+floorplan, because the `gf180mcu_7t_6M` preset's Metal5 strap pair needs
+94.08 µm (`offset_um` 44.8 plus 49.28 for the stripe pair). At 30 % the core
+is 9878.4 µm² (38.2 % placed) in a 121.43 µm square die (DIEAREA 242860 ×
+242860 DBU at 2000 DBU/µm; the 32 × 8 die is 165.355 µm), with the same PDN
+preset, `power.tapcell.distance_um` 15, seed 1 and I/O layers. Route stage
+reached, 0 route DRC, 0 antenna violations, `power.pdn: true`, 81 tapcells,
+50 endcaps, 413 fillers, 33 single-pin markers and 17 pins (all 15 signal
+pins on the north edge; the 32 × 8 puts its 57 on the south). `pnr-report.json`
+is the verbatim response; `efuse_otp_ctrl.gds` is the 0.001 µm export after
+density fill (`fill-ctrl.report.json`, all seven rules pass), sha256 in the
+sidecar; two consecutive runs on one host produced the same bytes.
+
 ### Analog partition
 
 Analog-partition layout (T1 item 2): `efuse_otp_array.gds`, generated from the
@@ -86,7 +106,7 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `lvs-array-probe.report.json` | Committed pinned-klt top-level `klt lvs` probe of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: mismatch` (separately named probe, not cited for item 4), every discrepancy accounted to the 256 missing fuse instances merging each column's 32 internal `n` nets onto `bl[0..7]` — see "efuse_otp_array LVS probe & PDK runset probe" below. |
 | `lvs-ls.report.json` | Committed `klt lvs` report of the routed `efuse_ls` cell against its `.subckt` in `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: match` — see "efuse_ls LVS" below. |
 | `lvs-comp.report.json`, `lvs-sense.report.json` | Committed `klt lvs` reports of the routed `efuse_comp` and `efuse_sense` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` — see "efuse_comp / efuse_sense LVS" below. |
-| `demo_variant_size.py` | Sizes small-array variants of the array top from the committed reports (stdlib only, reads no stream): scales the committed 32 × 8 bbox by the column and row pitch for 1 ≤ rows ≤ 32 and 2 ≤ cols ≤ 8, adds the committed controller die as an upper bound, the die-level pad list and the fit against the smallest wafer.space slot. [`spec/demo-variant.md`](../spec/demo-variant.md) quotes its output (#447); unit tests in `test_demo_variant_size.py`. |
+| `demo_variant_size.py` | Sizes small-array variants of the array top from the committed reports (stdlib only, reads no stream): scales the committed 32 × 8 bbox by the column and row pitch for 1 ≤ rows ≤ 32 and 2 ≤ cols ≤ 8, adds the committed controller die as an upper bound (or, per `--measured-controller RxC=DIR`, a placed-and-routed variant's own die as a measurement), the die-level pad list and the fit against the smallest wafer.space slot. [`spec/demo-variant.md`](../spec/demo-variant.md) quotes its output (#447); unit tests in `test_demo_variant_size.py`. |
 
 ```sh
 layout/regen-gds.sh           # rewrite the files
@@ -671,7 +691,108 @@ cite the previous result as historical with its measured GDS digest.
 [Stream-bound result and multiport resistances](program-current.json) ·
 [Extraction source and replay](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185378755)
 
+## Array supply ties and physical fault controls
+
+Run `uv run --script layout/check_supply_ties.py` from the repo root. The
+script replays the committed ERC report with the sparse-n-well fix from
+[klayout-tools #7944](https://github.com/2AMLogic/klayout-tools/pull/7944)
+at merge commit `25da22a118053b44429be544e0ff0573250f8170` and KLayout
+0.30.14. The signoff grader still uses `signoff/klt-pin.txt`. Pass
+`--write` to regenerate the intact array report after checking the controls.
+
+| Stream | Physical change | Findings |
+|---|---|---|
+| Committed array | None | Zero. VDD33, VPROG and VSS each form one island. Both n-well ties and the VSS substrate tie are checked. |
+| Flattened copy | Flatten hierarchy | Same result as the committed array. |
+| Substrate tap removal | Remove the 437 `Comp ∩ Pplus` tap footprints outside `Nwell` in the flattened copy. The 3,496 contact cuts and their metal remain. | One `erc.missing_tie` on VSS in `psub_vss`. |
+| VDD33 well contacts | Remove only the 744 contact cuts under the VDD33 taps. | 93 VDD33 missing ties, one at each affected n-well. |
+| VPROG well contacts | Remove only the 832 contact cuts under the VPROG taps. | 104 VPROG missing ties, one at each affected n-well. |
+| VSS substrate contacts | Remove only the 3,496 cuts under the substrate taps. | One VSS missing tie on the substrate body. |
+| Supply short | Add a 1 × 3 µm Metal4 bridge across the 2 µm gap between VPROG and VSS in the original hierarchy. | One `erc.supply_short` between VPROG and VSS through metal. |
+
+All seven runs check the same supply spec and all three tie classes.
+Each tap must include active, the matching implant and a drawn 33/0 cut
+under Metal1. With the original active-and-implant spec, all three
+cut-only faults passed ERC. The
+substrate body is the spec's top extent minus drawn n-wells, which the
+producer discloses under `checked_by_well_assertion` for `psub_vss`.
+The tap footprints come from the drawn active and implant layers.
+Each faulty stream still shows one island per rail. The committed
+`erc-array-ties.report.json` contains 204 checked rules, zero skipped or
+inapplicable entries and an empty `layers_in_stream_without_declaration`.
+The findings-only command omits antenna analysis. The pinned 0.9.2 grader
+pairs this ERC evidence with `lvs-array-probe.report.json` and returns
+`11.analog: unmet` with reason `lvs_did_not_pass`. The routed supply
+ties pass ERC. Full-array LVS correspondence is tracked in #32.
+
+The controller uses the released 0.9.2 producer and a 33/0 contact
+requirement on both ties. `layout/erc.sh --negative-control` also replays
+the pristine and flattened controller. Opening only its 729 n-well contacts
+yields 18 VDD missing ties at the disconnected wells' bounding boxes.
+Opening only its 486 substrate contacts yields one VSS missing tie. Both
+rails have 243 tap footprints. Each faulty run retains one island per rail.
+
 ## efuse_otp_array LVS probe & PDK runset probe
+
+### Fuse-aware source candidate
+
+`uv run --script layout/check_fuse_lvs.py` compares the actual array stream
+against the unmodified xschem SPICE file, then runs two independent failure
+controls. Use `--write` to regenerate the candidate report. The script pins
+klayout-tools commit `25da22a118053b44429be544e0ff0573250f8170` and KLayout
+0.30.14. The released 0.9.2 probe below remains the signoff input of record.
+
+The checker restricts device combination to `nfet` and `pfet`, preserving
+the separate two-terminal fuse devices. With unrestricted combination the
+real eight-bit row and full array both stop at `device.combine_incomplete`.
+The xschem top header is commented, so the SPICE reader's `.TOP` has zero
+formal pins. The checker reads all 47 published names from that header and
+requires their exact electrical correspondences with `hints.same_nets`.
+The hard-pair checks include the 32 row selects, eight column selects,
+CLK, SENSE_EN, PROG_STROBE, SENSE_OUT, VDD33, VPROG and VSS. The
+checker verifies each pair occurs in the final `net_correspondence`.
+On macOS and Linux the 485 correspondence rows have identical names,
+reference IDs and pin flags. Twelve rows use different process-local layout
+net numbers. The replay renumbers those IDs bijectively, preserving which
+rows share an ID, then compares the producer's canonical verdict fields.
+
+| Input | Result |
+|---|---|
+| Intact layout and boundary | All 485 nets and 876 devices match, including 256 eFuses. All 47 boundary pairs match. Zero errors. |
+| One Metal1 bridge over BL and N at (5.0, 3.45)–(7.0, 3.65) µm, placed on the array top | Mismatch. 484 layout / 485 reference nets, 874 of 876 devices paired. The compare identifies the merged `ARR[0]_B[7]_N` and the unmatched eFuse and select transistor in that cell. |
+| Original layout with the SENSE_EN / PROG_STROBE pairings interchanged | Mismatch. Both incorrect hard pairs are rejected. |
+
+The fuse class is compared by topology. Its R is a placeholder, and the
+A/L/P/W geometry parameters are ungraded. The 256-fuse result concerns
+device recognition and terminal wiring. The `subckt-call` reference reports
+`power_connectivity.status: unchecked`. Each of the three actual supplies
+has an explicit name-to-name match in the ordinary comparison.
+
+A scratch manifest citing `lvs-array-fuse-candidate.report.json` for both
+`4.analog` and the LVS member of `11.analog` grades both rows met with
+released 0.9.2. That gives 19/22 met and one N/A on the #425 stack.
+The ordinary manifest continues to grade 17/22 with one N/A. #32 requires
+adoption of a published release carrying the fuse extractor before changing
+the record. The released `klt lvs --check` confirms the layout and
+schematic hashes but reports a different deck hash from this source
+candidate. The exact candidate producer confirms all three hashes.
+
+To reproduce the provisional grade from the repository root, place a
+temporary manifest under `signoff` so its relative evidence paths resolve:
+
+```sh
+probe=$(mktemp -d signoff/.fuse-grade.XXXXXX)
+jq '.evidence["4.analog"] = (.evidence["11.analog"][1] |
+    .file = "layout/lvs-array-fuse-candidate.report.json") |
+    .evidence["11.analog"][1] = .evidence["4.analog"]' \
+    signoff/block-manifest.json > "$probe/manifest.json"
+uvx --from "$(cat signoff/klt-pin.txt)" klt signoff \
+    --manifest "$probe/manifest.json" --format json > "$probe/grade.json"
+# Exit 3 indicates the two item 7 rows are still unmet.
+jq '{t1_met_count, t1_item_count, t1_not_applicable_count}' "$probe/grade.json"
+rm "$probe/grade.json" "$probe/manifest.json"
+rmdir "$probe"
+```
 
 ### Pinned-klt top-level probe (`layout/lvs-array-probe.report.json`)
 
