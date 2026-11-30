@@ -3,6 +3,8 @@
 # pinned klt (never a host-installed one) from rtl/synth-request.json.
 #   rtl/regen-gl.sh           rewrite rtl/efuse_otp_ctrl.gl.v
 #   rtl/regen-gl.sh --check   regenerate to a temp file and fail if it differs
+#                              beyond the compiler field of the Yosys banner
+#                              (rtl/cmp_netlist.py)
 # Needs yosys on PATH and the gf180mcuD PDK (PDK_ROOT, default ~/.ciel). Fails
 # unless the mapped netlist has zero latches (klt's structural count and a
 # scan of the netlist for latch cell types).
@@ -34,7 +36,7 @@ if grep -qiE 'latch|dlat' "$tmp"; then
 fi
 echo "Number of latches: 0 (mapped netlist)"
 if [ "$mode" = check ]; then
-  cmp "$tmp" "$gl" && echo "$gl is current"
+  python3 -I rtl/cmp_netlist.py "$tmp" "$gl" && echo "$gl is current"
 else
   cp "$tmp" "$gl"
 fi
