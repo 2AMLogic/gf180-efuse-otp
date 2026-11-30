@@ -4,13 +4,13 @@
 # all at ROWS 2, COLS 2, AW 2, through the pinned klt (signoff/klt-pin.txt).
 # Decision 0009 is proposed, so nothing here is cited under signoff/ (#469).
 #   rtl/variant-2x2/run.sh           run every stage and publish its outputs
-#   rtl/variant-2x2/run.sh --check   the mapped netlist regenerated and byte-
-#                                     compared, klt --check on the P&R report
-#                                     (input and deck hashes), the GDS sha256
-#                                     and declared dbu, and the committed STA
-#                                     and bench reports re-gated from disk
-#                                     (neither is replayed: klt has no --check
-#                                     for them)
+#   rtl/variant-2x2/run.sh --check   the mapped netlist regenerated and compared
+#                                     as rtl/regen-gl.sh --check does, klt --check
+#                                     on the P&R report (input and deck hashes),
+#                                     the GDS sha256 and declared dbu, and the
+#                                     committed STA and bench reports re-gated
+#                                     from disk (neither is replayed: klt has no
+#                                     --check for them)
 # Each stage publishes into rtl/variant-2x2, layout/variant-2x2,
 # sta/variant-2x2 and verification/variant-2x2 only, after the same gate the
 # 32 x 8 flow asserts (rtl/regen-gl.sh, layout/pnr.sh, sta/run.sh); the 32 x 8
@@ -48,7 +48,7 @@ if grep -qiE 'latch|dlat' "$tmp/efuse_otp_ctrl.gl.v"; then
 fi
 echo "Number of latches: 0 (mapped netlist)"
 if [ "$mode" = check ]; then
-  cmp "$tmp/efuse_otp_ctrl.gl.v" "$V/efuse_otp_ctrl.gl.v" || exit 1
+  python3 -I rtl/cmp_netlist.py "$tmp/efuse_otp_ctrl.gl.v" "$V/efuse_otp_ctrl.gl.v" || exit 1
   echo "$V/efuse_otp_ctrl.gl.v is current"
 else
   cp "$tmp/efuse_otp_ctrl.gl.v" "$V/efuse_otp_ctrl.gl.v"
