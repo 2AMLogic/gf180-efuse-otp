@@ -95,6 +95,26 @@ netlist depends on the klt release and Yosys version, so a pin bump means
 regenerating it and the item-1 attestation (`signoff/README.md`). klt writes
 scratch under `rtl/.klt/` (gitignored).
 
+## 2 × 2 demo variant
+
+The same RTL at `ROWS` 2, `COLS` 2, `AW` 2 (`spec/demo-variant.md`; decision
+0009 is proposed, so nothing here is cited under `signoff/`):
+
+```sh
+rtl/variant-2x2/run.sh           # synth, place and route, STA and bench; publishes into the
+                                 # rtl/, layout/, sta/ and verification/ variant-2x2 directories
+rtl/variant-2x2/run.sh --check   # netlist byte-compared, klt --check on the P&R report, GDS
+                                 # sha256 and dbu, STA and bench reports re-gated (not replayed)
+```
+
+`rtl/variant-2x2/synth-request.json` is `synth-request.json` with those
+parameters and `../efuse_otp_ctrl.v` as its source, through the same gate as
+`regen-gl.sh`. The mapped netlist `rtl/variant-2x2/efuse_otp_ctrl.gl.v` (785
+lines; Yosys 0.67+post, klt 0.9.2) has 131 instances, 20 of them `dffq_1`, and
+33 tie cells; zero latches, byte-identical across two runs. `addr_ok` maps to
+a constant 1: with `AW` 2 the four addresses fill the address space, so the
+out-of-range rejection has nothing to reject at these parameters.
+
 ## Sibling reuse decision
 
 Searched the public gf180 canaries `gf180-trng`, `gf180-sram`, `gf180-riscv-soc`

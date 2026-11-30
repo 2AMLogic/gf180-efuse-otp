@@ -73,3 +73,12 @@ over the committed files.
 
 `CONFIGS` in `runner.py` is the single table of parameter sets, and each
 set's expected pulse/settle counts reach the bench through the environment.
+
+The three 2 x 2 reports (`2x2_min`, `2x2_nom`, `2x2_max`) are committed apart
+from them, in `verification/variant-2x2/`, written by
+`rtl/variant-2x2/run.sh` through `run.sh --only` under the current pin (klt
+0.9.2, `schema_version: 2`): 12/12 each, and the test list shows every
+check that programs and reads all four addresses. Like the nine, they carry
+per-run `real_time_s` and log pointers, so a fresh run is compared by
+result, not by bytes. They are not cited under `signoff/` while decision
+0009 is proposed.
