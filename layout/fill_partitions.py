@@ -131,9 +131,11 @@ def halos(ly, top, dbu, table, fuse):
 
 def frame(ext, halos_r, dbu, keep_um):
     """One strip along each die edge: the widest (FRAME_STEP grid) full-length
-    edge band that lies in free area, clipped by the strips already placed
-    (each earlier strip keeps `keep_um` to the next piece)."""
+    edge band that lies in free area (inside `ext`, clear of `halos_r`),
+    clipped by the strips already placed (each earlier strip keeps `keep_um`
+    to the next piece)."""
     E = ext.bbox()
+    free = ext - halos_r
     fill = kdb.Region()
     blocker = halos_r.dup()
     keep = round(keep_um / dbu)
@@ -149,7 +151,7 @@ def frame(ext, halos_r, dbu, keep_um):
         }
         for side, box in boxes.items():
             rb = kdb.Region(box)
-            if (rb - halos_r).area() == rb.area():
+            if (rb - free).area() == 0:
                 best[side] = rb
         w += FRAME_STEP_UM
     for side in "NSWE":
@@ -166,7 +168,6 @@ def frame(ext, halos_r, dbu, keep_um):
 def lattice_boxes(ext, blocker, dbu, size_um, gap_um):
     """`size_um` squares at `size+gap` pitch, anchored on the rule grid at the
     free area's lower-left; only squares entirely inside free area are kept."""
-    E = ext.bbox()
     free = ext - blocker
     bb = free.bbox()
     out = []
@@ -317,27 +318,7 @@ def main():
     comp_h = halos(ly, top, dbu, COMP_HALOS, fuse)
     poly2_h = halos(ly, top, dbu, POLY2_HALOS, fuse)
     poly2_free = ext - poly2_h
-    E = ext.bbox()
-    poly2_ann = kdb.Region()
-    best = {s: None for s in "NSWE"}
-    w = FRAME_STEP_UM
-    while w <= FRAME_MAX_W_UM:
-        wd = round(w / dbu)
-        boxes = {
-            "N": kdb.Box(E.left, E.top - wd, E.right, E.top),
-            "S": kdb.Box(E.left, E.bottom, E.right, E.bottom + wd),
-            "W": kdb.Box(E.left, E.bottom, E.left + wd, E.top),
-            "E": kdb.Box(E.right - wd, E.bottom, E.right, E.top),
-        }
-        for side, box in boxes.items():
-            rb = kdb.Region(box)
-            if (rb - poly2_free).area() == 0:
-                best[side] = rb
-        w += FRAME_STEP_UM
-    for side in "NSWE":
-        if best[side] is not None:
-            poly2_ann += best[side]
-    poly2_ann.merge()
+    poly2_ann = frame(ext, poly2_h, dbu, 0).merged()
     comp_ann = poly2_ann.sized(-round(POLY2_ANNULUS_MARGIN_UM / dbu)) \
         & (ext - comp_h)
     comp_blocker = comp_h + comp_ann.sized(round(FEOL_GAP / dbu))

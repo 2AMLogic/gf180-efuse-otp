@@ -65,9 +65,12 @@ class DensityTests(unittest.TestCase):
         signoff.mkdir()
         (signoff / "klt.sh").write_text(
             'klt() { cat route.json; }\nklt_python() { "$TEST_PYTHON" "$@"; }\n')
+        route_def = self.root / "route.def"
+        route_def.write_text("DESIGN efuse_otp_ctrl ;\nEND DESIGN\n")
         netlist = self.root / "route.v"
         response = {"status": "ok", "stage_reached": "route", "power": {"pdn": True},
                     "route_drc_violation_count": 0, "antenna_violation_count": 0,
+                    "def_path": {"path": route_def.name, "scope": "repo"},
                     "gds_path": self.route.name, "verilog_path": netlist.name}
         (self.root / "route.json").write_text(json.dumps(response))
         netlist.write_text("module efuse_otp_ctrl; endmodule\n")
@@ -78,10 +81,12 @@ class DensityTests(unittest.TestCase):
         subprocess.run(checksum_cmd, cwd=layout, check=True, capture_output=True)
         published = {name: (layout / name).read_bytes() for name in (
             "pnr-report.json", "fill-ctrl.report.json", "efuse_otp_ctrl.asbuilt.v",
-            "efuse_otp_ctrl.gds", "efuse_otp_ctrl.gds.sha256")}
+            "efuse_otp_ctrl.def", "efuse_otp_ctrl.gds", "efuse_otp_ctrl.gds.sha256")}
+        self.assertEqual(published["efuse_otp_ctrl.def"], route_def.read_bytes())
         files = set(layout.iterdir())
 
         write_stream(self.route, comp=24999)
+        route_def.write_text("DESIGN new_candidate ;\nEND DESIGN\n")
         netlist.write_text("module new_candidate; endmodule\n")
         response["run"] = "new candidate"
         (self.root / "route.json").write_text(json.dumps(response))
@@ -130,6 +135,35 @@ class DensityTests(unittest.TestCase):
         self.assertLess(drawn + two, 0.30 * ext.area())
         self.assertGreaterEqual(drawn + three, 0.30 * ext.area())
         self.assertEqual([len(fp.metal_passes(n)) for n in fp.METALS], [2, 3, 2, 2, 2])
+
+    def test_frame_stays_inside_small_extent(self):
+        """A top cell narrower than FRAME_MAX_W_UM: every edge band stays inside
+        the extent, and the bands close into one ring around the keep-out (#460)."""
+        sys.path.insert(0, str(LAYOUT))
+        import fill_partitions as fp
+        dbu = 0.001
+        # No keep-outs: every band is free, so an unbounded search runs
+        # FRAME_MAX_W_UM past the far edge of a 10 um die and a 10 x 40 um die.
+        for box in (kdb.Box(0, 0, 10000, 10000), kdb.Box(0, 0, 10000, 40000)):
+            with self.subTest(extent=box):
+                ext = kdb.Region(box)
+                fill = fp.frame(ext, kdb.Region(), dbu, fp.METAL_GAP)
+                self.assertTrue((fill - ext).is_empty(), fill.bbox())
+        # A 4 um keep-out block centred in a 10 um die leaves a 3 um band on
+        # every side. With keep 0 (how main() reuses frame() for the poly2
+        # annulus) the four bands merge at the corners into one closed ring
+        # whose only hole is the block.
+        ext = kdb.Region(kdb.Box(0, 0, 10000, 10000))
+        block = kdb.Region(kdb.Box(3000, 3000, 7000, 7000))
+        ann = fp.frame(ext, block, dbu, 0).merged()
+        self.assertTrue((ann - ext).is_empty(), ann.bbox())
+        self.assertTrue((ann & block).is_empty())
+        self.assertEqual(ann.bbox(), ext.bbox())
+        self.assertEqual(ann.area(), ext.area() - block.area())
+        self.assertEqual((ext - ann).bbox(), block.bbox())
+        polys = list(ann.each())
+        self.assertEqual(len(polys), 1)
+        self.assertEqual(polys[0].holes(), 1)
 
 
 if __name__ == "__main__":

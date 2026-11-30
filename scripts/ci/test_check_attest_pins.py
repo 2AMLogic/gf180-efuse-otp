@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 import check_attest_pins as cap
 
@@ -63,6 +65,15 @@ def make_root(case):
 
 
 class Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Bind Git to the fixture's own .git (relative to each subprocess
+        # cwd) so discovery never walks to an enclosing repository, whatever
+        # characters the temp path contains (a ceiling list splits on ':').
+        bound = mock.patch.dict(os.environ, {"GIT_DIR": ".git"})
+        bound.start()
+        cls.addClassCleanup(bound.stop)
+
     def run_check(self, root):
         return cap.check(root)
 
@@ -510,6 +521,18 @@ class Test(unittest.TestCase):
         problems, stats = self.run_check(root)
         self.assertEqual([m for m, _ in problems], [])
         self.assertEqual(stats["envelopes"], 1)
+
+    def test_fixture_git_discovery_does_not_escape_fixture(self):
+        if shutil.which("git") is None:
+            self.skipTest("git not available")
+        self.assertEqual(os.environ.get("GIT_DIR"), ".git")
+        # No .git in the fixture: discovery must fail rather than find an
+        # enclosing repository, even when the temp parent contains ':'.
+        self.assertIsNone(cap.tracked_json(make_root(self)))
+        with tempfile.TemporaryDirectory(prefix="tmp:fixtures") as outer:
+            inner = Path(outer) / "x"
+            inner.mkdir()
+            self.assertIsNone(cap.tracked_json(inner))
 
     # -- clean run output ----------------------------------------------------
 

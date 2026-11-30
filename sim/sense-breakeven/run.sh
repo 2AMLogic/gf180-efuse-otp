@@ -33,5 +33,5 @@ if [[ $dry -eq 1 ]]; then bench_dry_run_exit "${reqs[@]}"; fi
 bench_submit_set "$rec" "${reqs[@]}"
 echo "record: $rec"
 python3 -I "$here/summarize.py" "$rec" --rref "$RREF_OHM" --rfuse "$SWEEP_OHMS" \
-    --t-pre "$T_PRE" --t-out "$T_OUT" --t-edge "$T_EDGE" \
+    --t-pre "$T_PRE" --t-out "$T_OUT" \
     --pdk-rev "$PDK_REVISION" --stamp "$stamp" --klt "$(klt --version)"
