@@ -1,7 +1,8 @@
 # Minimum demo-size variant: sizing
 
-Status: **sizing of a proposed variant**. No variant netlist, layout or
-controller run exists. Every figure below comes from the committed 32 × 8
+Status: **sizing of the variant** (the target set by decision 0009, ratified
+2026-11-30). No variant netlist, layout or controller run existed at the
+sizing revision below. Every figure below comes from the committed 32 × 8
 artifacts through [`layout/demo_variant_size.py`](../layout/demo_variant_size.py)
 (stdlib only, reads no stream), run 2026-11-29 at `8285ac3`:
 
@@ -11,9 +12,9 @@ python3 -I layout/demo_variant_size.py --format json
 python3 -I layout/demo_variant_size.py --sizes 32x8,2x4,2x2
 ```
 
-The variant becomes the target only through decision record
-[0009](decisions/0009-minimum-demo-size.md), which is proposed and changes
-nothing in [`efuse-otp.md`](efuse-otp.md) until ratified.
+The variant became the target through decision record
+[0009](decisions/0009-minimum-demo-size.md), ratified 2026-11-30 at 2 × 2;
+the Array row of [`efuse-otp.md`](efuse-otp.md) carries it.
 
 ## 1. Baseline: the committed 256-bit target, re-verified
 
@@ -230,4 +231,4 @@ Not in `spec/efuse-otp.md`; working values for this report only.
 
 Pad ring, seal ring, ESD, power delivery, top-level assembly, and the
 variant's own DRC, LVS, simulation, bench and place and route. Each follows
-from 0009 if it is ratified.
+from 0009, now ratified.

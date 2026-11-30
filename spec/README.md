@@ -11,6 +11,7 @@
 - [`decisions/`](decisions/) — decision records 0001–0006 (ratified; 0006 is the
   controller clock rate), 0007 (DRC tool survey reconciliation, accepted),
   0008 (vendored tiers doc removal, accepted) and 0009 (minimum demo-size
-  array for the shuttle attempt, proposed, awaiting ratification). Spec
+  array for the shuttle attempt, 2 × 2, ratified 2026-11-30; it supersedes
+  0001's 256-bit target, and 0001 is not edited). Spec
   changes go through a new record; do not edit a ratified value to make a
   result pass.

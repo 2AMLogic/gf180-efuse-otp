@@ -1,10 +1,13 @@
 # 0009 — Minimum demo-size array for the shuttle attempt
 
-Status: **proposed**. Date: 2026-11-29. It takes effect only after the EE and
-market key reviews have run as input and the operator has ratified it, as the
-ruling it records states. Until then it changes nothing in `spec/efuse-otp.md`:
-the 256-bit target, the committed 32 × 8 artifacts and every signoff citation
-stay as they are. Sizing: [`spec/demo-variant.md`](../demo-variant.md).
+Status: **ratified**. Date: 2026-11-29; ratified by the operator ruling of
+2026-11-30 (rjwalters, attended `/fleet:decide` round 20261130-r22, q3, on
+issue #469), which chose 2 × 2 as written. Spec row: "Array" in
+`spec/efuse-otp.md` section 2, linked to issue #469. The spec change lands
+through #469's PR, which is held for the operator: both key reviews (EE,
+market) run first and the operator merges it; the fleet does not. The
+committed 32 × 8 artifacts and their signoff citations stay as they are.
+Sizing: [`spec/demo-variant.md`](../demo-variant.md).
 
 ## Decision
 
@@ -14,8 +17,8 @@ cells unchanged. It replaces 256 bits (32 × 8) as the target. 32 × 8 becomes t
 first scale-up step and keeps its committed layout and evidence; the 1 kbit
 stretch is unchanged.
 
-On ratification this replaces the "Array" row of `spec/efuse-otp.md` section 2
-with:
+On ratification (2026-11-30) this replaced the "Array" row of
+`spec/efuse-otp.md` section 2 with:
 
 ```text
 | Array | 4 bits, 2 rows × 2 columns | — | 256 bits (32 × 8, laid out), then 1 kbit | Smallest array with both row and column select non-degenerate; its outline is set by the periphery, not the bits. (0009) |
@@ -25,7 +28,8 @@ Operator ruling, 2026-11-29 (rjwalters, attended `/fleet:decide` round
 20261126-r21, r21-ws5; comment on #447): the minimum demo size is the plan for
 this repo, not a fallback; it replaces the current size target for the
 wafer.space attempt, and scaling up comes later. The spec revision goes through
-the key reviews and operator ratification as usual.
+the key reviews and operator ratification as usual. Confirmed and ratified
+2026-11-30 at 2 × 2 (round 20261130-r22, q3, issue #469).
 
 ## Reasoning
 
@@ -56,20 +60,22 @@ revision `spec/demo-variant.md` cites.
   smallest slot's core before any assembly and fitting it only rotated, and
   the routed program-path resistance finding of #407 is still open.
 
-Either 2 × 4 or 4 × 4 can be taken at ratification without new sizing: the die,
-the pad ring and the work list below do not change.
+Either 2 × 4 or 4 × 4 could have been taken at ratification without new
+sizing: the die, the pad ring and the work list below do not change. The
+ruling took 2 × 2 as written; the size is not reopened here.
 
 ## Consequences
 
-- No change until ratified. On ratification the Array row changes through the
-  steps 0006's ratification took: re-bind the item 6 digital extract, re-attest
-  item 10, regenerate the signoff record.
+- The Array row changed through the steps 0006's ratification took: re-bind
+  the item 6 digital extract, re-attest item 10, regenerate the signoff
+  record (#469).
 - 0001's target statement is superseded for the shuttle attempt; 0001 itself
   is not edited. A1–A6, the PVT set and every other row are unchanged.
-- Nothing of the variant exists yet. Each of these is a separate issue: the
+- The variant is built under separate issues, not in this record: #466 (the
   array netlist and `route_array.py` `ROWS, COLS` at 2 × 2, with array DRC
-  (curated and native) and LVS probes; controller synthesis, bench, place and
-  route and STA at the new parameters; die-level assembly with the slot's pad
-  ring, including a 5 V program-supply pad (DV3 in the sizing report).
+  (curated and native) and LVS probes), #467 (controller synthesis, bench,
+  place and route and STA at the new parameters) and #468 (die-level assembly
+  with the slot's pad ring, including a 5 V program-supply pad, DV3 in the
+  sizing report).
 - The committed 32 × 8 array, controller, reports and sim records stay as
   evidence of the scale-up design. No signoff item changes.
