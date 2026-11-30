@@ -55,3 +55,29 @@ constraint was changed to hide it. The 1 ns control goes negative at every
 corner, so the check can fail. Every corner is `constrained`, but
 `constraint_completeness` is `incomplete`: the 47 output endpoints carry no
 output delay (none is specified in the spec), so I/O timing is not covered.
+
+## 2 × 2 demo variant
+
+`sta/variant-2x2/sta-100ns.json` is `sta-100ns.json` reading the 2 × 2 routed
+DEF (`../../layout/variant-2x2/efuse_otp_ctrl.def`); `rtl/variant-2x2/run.sh`
+runs it through the 100 ns gate above and writes `sta-100ns.report.json`
+(`spec/demo-variant.md`; decision 0009 is proposed, so it is not cited under
+`signoff/`).
+
+| Corner | 100 ns setup / hold (ns) |
+|---|---|
+| ss_n40C_3v00 | 93.18 / 1.61 |
+| ss_125C_3v00 | 89.80 / 2.31 |
+| tt_025C_3v30 | 95.05 / 1.14 |
+| ff_n40C_3v60 | 97.24 / 0.64 |
+| ff_125C_3v60 | 95.86 / 0.91 |
+
+Every corner `constrained` with non-negative setup and hold: worst setup
+89.80 ns at `ss_125C_3v00`, worst hold 0.64 ns at `ff_n40C_3v60`, the 32 × 8
+controller's two worst corners. OpenROAD `26Q3-1510-g6cb3f2b704` on the
+routed DEF of `layout/variant-2x2` (sha256 `b4b4af51…45ccd0`). The mapping
+gap above applies unchanged, and `constraint_completeness` is `incomplete`
+here too, with 11 unconstrained endpoints: the 8 outputs, which carry no
+output delay, and the D pins of `rd_prev`, `prog_prev` and `released`, which
+the input ports `rst`, `prog_en` and `rd_en` drive through no register (no
+input delay is specified either), so I/O timing is not covered.

@@ -51,6 +51,26 @@ Needs `openroad` on `PATH` and the gf180mcuD PDK (`PDK_ROOT`, default `~/.ciel`)
 - Only the typical-corner liberty is used for the P&R timing figures; the
   report's `corners` are not a PVT sign-off.
 
+### 2 × 2 demo variant
+
+`layout/variant-2x2/` holds the routed controller at `ROWS` 2, `COLS` 2, `AW`
+2, produced by `rtl/variant-2x2/run.sh` through `layout/pnr.sh`'s gate and
+post-route steps (`spec/demo-variant.md`; decision 0009 is proposed, so none
+of it is cited under `signoff/`). `variant-2x2/pnr-request.json` is
+`pnr-request.json` with one change, `utilization_pct` 30 instead of 40: at
+40 % the 131-cell netlist derives an 87.84 µm core height and klt refuses the
+floorplan, because the `gf180mcu_7t_6M` preset's Metal5 strap pair needs
+94.08 µm (`offset_um` 44.8 plus 49.28 for the stripe pair). At 30 % the core
+is 9878.4 µm² (38.2 % placed) in a 121.43 µm square die (DIEAREA 242860 ×
+242860 DBU at 2000 DBU/µm; the 32 × 8 die is 165.355 µm), with the same PDN
+preset, `power.tapcell.distance_um` 15, seed 1 and I/O layers. Route stage
+reached, 0 route DRC, 0 antenna violations, `power.pdn: true`, 81 tapcells,
+50 endcaps, 413 fillers, 33 single-pin markers and 17 pins (all 15 signal
+pins on the north edge; the 32 × 8 puts its 57 on the south). `pnr-report.json`
+is the verbatim response; `efuse_otp_ctrl.gds` is the 0.001 µm export after
+density fill (`fill-ctrl.report.json`, all seven rules pass), sha256 in the
+sidecar; two consecutive runs on one host produced the same bytes.
+
 ### Analog partition
 
 Analog-partition layout (T1 item 2): `efuse_otp_array.gds`, generated from the
