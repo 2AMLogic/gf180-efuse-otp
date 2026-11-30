@@ -4,6 +4,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-11-30
 
+- **PR #483**: docs(spec): cite the committed 2 × 2 controller results in demo-variant sections 6 and 8
+- **PR #481**: feat(layout): size the 2 x 2 variant from its routed controller die instead of the 32 x 8 upper bound
+- **PR #477**: ci: gate layout/variant-2x2 reports in the report-input drift check
+- **Issue #480** (closed): spec/demo-variant.md sections 6 and 8 still say the 2 x 2 controller has no bench run or place and route after #473
+- **Issue #476** (closed): spec/demo-variant.md assumption DV1 is now measured: the 2 x 2 controller was placed and routed at 121.43 um square
+- **Issue #474** (closed): variant-2x2 artifacts have no automated drift gate: check_report_inputs.py's glob does not reach layout/variant-2x2/
 - **PR #473**: feat: add the 2 x 2 controller variant flow (synth, P&R, STA, bench)
 - **Issue #467** (closed): 2 × 2 demo variant: controller at ROWS 2, COLS 2, AW 2 (synthesis, bench, place and route, STA)
 - **PR #462**: fix: keep frame() inside the extent; reuse it for the poly2 annulus
