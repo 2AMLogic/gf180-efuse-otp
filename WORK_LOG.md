@@ -4,11 +4,18 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-11-30
 
+- **PR #462**: fix: keep frame() inside the extent; reuse it for the poly2 annulus
+- **PR #463**: test(sim): add the corner-verification summarize self-test to check:ci
+- **PR #333**: fix: make the CI record-format check read the committed sim records
+- **Issue #460** (closed): Remove duplicate die-edge band search from layout/fill_partitions.py
+- **Issue #461** (closed): sim/corner-verification has no summarize self-test, so its record fields (now including corners) are unverified
+- **Issue #118** (closed): Make the CI record-format check read the committed sim records: its glob matches 0 of 15 and it passes vacuously
 - **PR #458**: chore: remove dead worktree:return npm script
 - **Issue #423** (closed): Remove the broken worktree:return npm script
 
 ### 2026-11-29
 
+- **PR #422**: Widen eFuse program rails and verify the routed high-current path
 - **PR #457**: docs(layout): correct efuse_ls width to the measured 18.29 µm
 - **Issue #452** (closed): layout/README.md states efuse_ls as 18.26 µm wide; the committed stream measures 18.29 µm
 - **PR #455**: docs(layout): correct efuse_comp and efuse_sense cell dimensions
