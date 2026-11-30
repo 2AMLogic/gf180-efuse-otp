@@ -130,6 +130,26 @@ jobs:
           fi
           cmp "$RUNNER_TEMP/regraded.json" signoff/block-manifest.signoff.json
 
+      - name: STA input binding
+        # The klt sta report cited for item 5 (digital) records its DEF at the
+        # gitignored P&R scratch path layout/.klt/place-and-route/, which a
+        # fresh checkout never has, so the re-grade above (and the committed
+        # record it compares) grades that citation input_verified null. This
+        # stages the committed layout/efuse_otp_ctrl.def at the recorded path,
+        # re-grades with the pinned klt into scratch and requires
+        # input_verified true on every sta citation of item 5 (digital). The
+        # row status proves nothing here: it reads met for a substituted DEF
+        # too. The staged copy is removed afterwards; nothing committed is
+        # rewritten.
+        run: signoff/check-sta-input.sh
+
+      - name: STA input binding negative control
+        # Proves the check gates on the grader's input verdict, not the row
+        # status: a DEF with one routed segment moved must read
+        # input_verified false on every sta citation (exit 1 if any still
+        # reads true).
+        run: signoff/check-sta-input.sh --negative-control
+
       - name: Item 10 attestation is current
         run: |
           . signoff/klt.sh

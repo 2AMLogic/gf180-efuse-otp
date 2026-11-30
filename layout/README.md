@@ -15,6 +15,7 @@ analog partition is below.
 | `efuse_otp_ctrl.gds` | Routed GDS (standard-cell GDS views merged in by klt), exported by `dbu_export.py` at 0.001 µm per database unit: 33 odd single-pin markers re-drawn inside their pin metal, the other 357 markers and 2620 named routing paths halved exactly, preserving the routed metal. The final stream also contains the dummy layers from `fill_partitions.py`. Its sha256 is in `efuse_otp_ctrl.gds.sha256`; the sidecar and `pnr.attest.json` are what identify the final stream, the response above the intermediate one. |
 | `efuse_otp_ctrl.asbuilt.v` | `verilog_path` output: the as-built gate-level netlist (CTS buffers, resizes, antenna diodes included). This, not `rtl/efuse_otp_ctrl.gl.v`, is the reference for the controller LVS run. |
 | `attest.sh` | Writes both T1 item 2 envelopes with the pinned klt's own producer, `klt signoff --attest 2 --input <stream>`: `pnr.attest.json` (digital) and `../signoff/item2-analog.attest.json` (analog). `--check` re-attests and fails (exit 3) if either committed envelope has drifted. The digital regeneration claim is a geometry digest, read from `klt stats --format json`'s `geometry_digest`; every field is the producer's. |
+| `efuse_otp_ctrl.def` | Routed controller DEF from the same P&R run. The three standalone STA requests read it directly. [Timing replay and input hash](../sta/README.md) |
 | `pnr.attest.json` | The T1 item 2 (digital) envelope: `klt signoff --attest 2` bound to the routed GDS (readable, non-empty top cell, dbu on grid), with a `layout/pnr.sh` regeneration claim (geometry digest, so GDS write times do not matter). |
 | `lvs.sh` | Runs `klt lvs` with the pinned klt (`signoff/klt-pin.txt`) on `efuse_otp_ctrl.gds` against `efuse_otp_ctrl.asbuilt.v` and keeps the JSON report as found. `--check` re-hashes the stream, the netlist and the deck against the committed report; `--rerun` re-runs the compare — klt's own rerun for the analog parts, and for `lvs-ctrl` a fresh portable regeneration from the same shared request diffed against the committed evidence with the pinned klt's verdict-field rules (its report records `reference_conversion.pdk_root` as the `$PDK_ROOT` token, which pinned klt's own rerun resolves as a cwd-relative path, klayout-tools#7589). Checks leave the committed reports untouched. The gate-level reference resolves each standard cell's pin order from the library's own spice/cdl under `<PDK_ROOT>/gf180mcuD/libs.ref` (`PDK_ROOT`, default `~/.ciel`, passed to klt as `reference.pdk_root` and re-resolved from the environment at replay, so a relocated root verifies too), so CI (which installs no PDK) cannot run it. |
 | `lvs-ctrl.report.json` | Committed `--format json` LVS report (T1 item 4, digital): `status: match`, `power_connectivity.status: match` — see "LVS" below. |
@@ -49,6 +50,26 @@ Needs `openroad` on `PATH` and the gf180mcuD PDK (`PDK_ROOT`, default `~/.ciel`)
   Its 165.355 µm square die accommodates the fill described below.
 - Only the typical-corner liberty is used for the P&R timing figures; the
   report's `corners` are not a PVT sign-off.
+
+### 2 × 2 demo variant
+
+`layout/variant-2x2/` holds the routed controller at `ROWS` 2, `COLS` 2, `AW`
+2, produced by `rtl/variant-2x2/run.sh` through `layout/pnr.sh`'s gate and
+post-route steps (`spec/demo-variant.md`; decision 0009 is proposed, so none
+of it is cited under `signoff/`). `variant-2x2/pnr-request.json` is
+`pnr-request.json` with one change, `utilization_pct` 30 instead of 40: at
+40 % the 131-cell netlist derives an 87.84 µm core height and klt refuses the
+floorplan, because the `gf180mcu_7t_6M` preset's Metal5 strap pair needs
+94.08 µm (`offset_um` 44.8 plus 49.28 for the stripe pair). At 30 % the core
+is 9878.4 µm² (38.2 % placed) in a 121.43 µm square die (DIEAREA 242860 ×
+242860 DBU at 2000 DBU/µm; the 32 × 8 die is 165.355 µm), with the same PDN
+preset, `power.tapcell.distance_um` 15, seed 1 and I/O layers. Route stage
+reached, 0 route DRC, 0 antenna violations, `power.pdn: true`, 81 tapcells,
+50 endcaps, 413 fillers, 33 single-pin markers and 17 pins (all 15 signal
+pins on the north edge; the 32 × 8 puts its 57 on the south). `pnr-report.json`
+is the verbatim response; `efuse_otp_ctrl.gds` is the 0.001 µm export after
+density fill (`fill-ctrl.report.json`, all seven rules pass), sha256 in the
+sidecar; two consecutive runs on one host produced the same bytes.
 
 ### Analog partition
 
@@ -85,6 +106,7 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `lvs-array-probe.report.json` | Committed pinned-klt top-level `klt lvs` probe of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: mismatch` (separately named probe, not cited for item 4), every discrepancy accounted to the 256 missing fuse instances merging each column's 32 internal `n` nets onto `bl[0..7]` — see "efuse_otp_array LVS probe & PDK runset probe" below. |
 | `lvs-ls.report.json` | Committed `klt lvs` report of the routed `efuse_ls` cell against its `.subckt` in `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: match` — see "efuse_ls LVS" below. |
 | `lvs-comp.report.json`, `lvs-sense.report.json` | Committed `klt lvs` reports of the routed `efuse_comp` and `efuse_sense` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` — see "efuse_comp / efuse_sense LVS" below. |
+| `demo_variant_size.py` | Sizes small-array variants of the array top from the committed reports (stdlib only, reads no stream): scales the committed 32 × 8 bbox by the column and row pitch for 1 ≤ rows ≤ 32 and 2 ≤ cols ≤ 8, adds the committed controller die as an upper bound (or, per `--measured-controller RxC=DIR`, a placed-and-routed variant's own die as a measurement), the die-level pad list and the fit against the smallest wafer.space slot. [`spec/demo-variant.md`](../spec/demo-variant.md) quotes its output (#447); unit tests in `test_demo_variant_size.py`. |
 
 ```sh
 layout/regen-gds.sh           # rewrite the files
@@ -205,15 +227,19 @@ not rail continuity or current capability.
 Both cells are drawn by `route_drivers.py` (`rowdrv_cell`, `coldrv_cell`), not
 by `gen-compose` (the `efuse_ls` section above records why).
 
-**`efuse_rowdrv`** is one `efuse_ls` instance (18.26 × 19.92 µm) at the cell
-origin with the five ports landed as M1 labels on the instance's own pads
-(`row_sel` = `in`, `wl` = `out`, `vdd33`, `vprog`, `vss`); there is nothing
-else to draw.
+**`efuse_rowdrv`** is one `efuse_ls` instance (18.29 × 19.92 µm — `efuse_ls`'s
+bounding box in the committed stream, guard rings included,
+`x = −1.20..17.09 µm`, `y = −1.71..18.21 µm`) at the cell origin with the five
+ports landed as M1 labels on the instance's own pads (`row_sel` = `in`,
+`wl` = `out`, `vdd33`, `vprog`, `vss`); there is nothing else to draw.
 
-**`efuse_coldrv`** (131.64 × 29.55 µm): `efuse_ls` at the origin and the twelve
-MOS devices in one row east of it, in netlist order (`Mppa Mppb Mnpa Mnpb`,
-three `Mdrv` units, `Mpra Mprb Mnra Mnrb Mpr Mnr Mrs`), 2 µm between bounding
-boxes. All 13 nets are drawn:
+**`efuse_coldrv`** (133.71 × 29.55 µm — the cell's bounding box in the committed
+stream, guard rings included, `x = −1.91..131.80 µm`, `y = −3.15..26.40 µm`: the
+extent `gen_efuse_otp.py` reads as `cd_w`, the wider term of `max(bit_w, cd_w)`
+against the 23.845 µm bitcell, so it sets the column pitch at `cd_w + GAP_UM` =
+135.71 µm): `efuse_ls` at the origin and the twelve MOS devices in one row east
+of it, in netlist order (`Mppa Mppb Mnpa Mnpb`, three `Mdrv` units, `Mpra Mprb
+Mnra Mnrb Mpr Mnr Mrs`), 2 µm between bounding boxes. All 13 nets are drawn:
 
 - **`Mdrv` as `m=3`.** `leaf()` still reads only `W` and `L`; `coldrv_cell`
   reads the instance's `m` and places that many copies of the one `Mdrv` leaf
@@ -267,31 +293,34 @@ Both cells are drawn by `route_sense.py` (`comp_cell`, `sense_cell`) on one
 floorplan pattern, the same planes and pitches `coldrv_cell` established —
 `gen-compose` is not used (the `efuse_ls` section above records why).
 
-- **`efuse_comp`** (42.16 × 18.51 µm): the seven MOS in netlist order in one
-  row (`XMt XM1 XM2 XMx1 XMx2 XMr1 XMr2`, the PMOS trio west, the NMOS quad
-  east), 2 µm between bounding boxes. Every non-supply pin gets via1, a 0.4 µm
-  M2 pad, via2 and a vertical M3 lane (S lane 0.16 µm west of its pin, G on
-  it, D 0.16 µm east) up to its net's M2 track in the channel above the row:
-  four tracks (`tail`, `outp`, `outn`, `clkn`). Supplies: `XMt`'s source
-  merges into its ring (M1 bridge) and the ring leaves at `TAP_S`, down an M3
-  lane to the `vdd33` rail at y = −2.22 µm; the four NMOS rings tap `vss` at
-  y = −1.5 µm the same way.
+- **`efuse_comp`** (42.16 × 18.56 µm — the cell's bounding box in the committed
+  stream, guard rings included, `x = 0..42.16 µm`, `y = −2.43..16.13 µm`): the
+  seven MOS in netlist order in one row (`XMt XM1 XM2 XMx1 XMx2 XMr1 XMr2`, the
+  PMOS trio west, the NMOS quad east), 2 µm between bounding boxes. Every
+  non-supply pin gets via1, a 0.4 µm M2 pad, via2 and a vertical M3 lane (S lane
+  0.16 µm west of its pin, G on it, D 0.16 µm east) up to its net's M2 track in
+  the channel above the row: four tracks (`tail`, `outp`, `outn`, `clkn`).
+  Supplies: `XMt`'s source merges into its ring (M1 bridge) and the ring leaves
+  at `TAP_S`, down an M3 lane to the `vdd33` rail at y = −2.22 µm; the four NMOS
+  rings tap `vss` at y = −1.5 µm the same way.
 - **Pin exports.** The five signal-pin nets' lanes (`inp`, `inn` on the input
   pair's gates; `clkn`, `outp`, `outn` on their tracks) extend 0.9 µm above
   the channel, out of the cell's routing, so `efuse_sense` can tie into them
   by overlapping M3 without touching `efuse_comp`'s internals.
-- **`efuse_sense`** (173.42 × 31.02 µm): the twenty leaf instances in netlist
-  order in one row (mirror and bias `XMb XRb XMbs XMbp`, legs `XMf XMrf XRref
-  XMsw XMsel`, clock gating `XMpca XMpcb XMnca XMncb`, then the `efuse_comp`
-  instance, then the latch `XMpqa…XMnbb`), same lane/track/rail scheme with
-  sixteen tracks (`vbp nb sref rn1 rn2 mc clkn sbl cp cn mq qb mb sense_en
-  clk sense_out`). `vprog` has one pin (`XMsel`'s gate): an M2 pad and label
-  only, no track. The `efuse_comp` instance sits in the row unshifted in y, so
-  its rails (same two y values) merge with `efuse_sense`'s where the row's
-  rail boxes cross it, and its five exported lanes are extended (overlapping
-  M3) up to their nets' tracks in this cell's channel — the comparator is
-  entered only through shapes it already exposes, the same rule `coldrv_cell`
-  follows for `efuse_ls`.
+- **`efuse_sense`** (173.99 × 31.07 µm — the cell's bounding box in the
+  committed stream, guard rings included, `x = 0..173.99 µm`,
+  `y = −2.43..28.64 µm`): the twenty leaf instances in netlist order in one
+  row (mirror and bias `XMb XRb XMbs XMbp`, legs `XMf XMrf XRref XMsw XMsel`,
+  clock gating `XMpca XMpcb XMnca XMncb`, then the `efuse_comp` instance, then
+  the latch `XMpqa…XMnbb`), same lane/track/rail scheme with sixteen tracks
+  (`vbp nb sref rn1 rn2 mc clkn sbl cp cn mq qb mb sense_en clk sense_out`).
+  `vprog` has one pin (`XMsel`'s gate): an M2 pad and label only, no track.
+  The `efuse_comp` instance sits in the row unshifted in y, so its rails (same
+  two y values) merge with `efuse_sense`'s where the row's rail boxes cross it,
+  and its five exported lanes are extended (overlapping M3) up to their nets'
+  tracks in this cell's channel — the comparator is entered only through
+  shapes it already exposes, the same rule `coldrv_cell` follows for
+  `efuse_ls`.
 - **Via2 landing gate.** Both cells report 0 / 0 (44 via2 in `efuse_comp`,
   177 in `efuse_sense`; the regenerated top reports 1649).
 
@@ -628,15 +657,30 @@ footprints with ideal contact-to-device resistance. [Original address and
 corner sweep](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185144585) · [Executable extraction and bench](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185048631)
 
 The repaired stream includes fifteen contacts along each 10 µm program-MOS
-finger. Counting finite contact resistance on both the MOS and fuse, all
-256 addresses clear 10 mA at the binding stimulus under both interconnect
-corners. At row 31, bit 0, all 135 PVT/fuse points per interconnect corner
-pass. With each selected program PMOS and the select NMOS body tied to
-its own source, the refined minimum is **10.6532 mA nominal and 10.0955 mA
-high**, a high-resistance margin of 0.0955 mA. At the same high-resistance
-point, tying the PMOS bodies to VPROG and the NMOS body to VSS gives
-**10.0296 mA**, a 0.0296 mA margin.
-The original geometry measured 9.27576 and 7.11335 mA respectively with
+finger. **Ideal-supply control:** with the row and column gate drivers
+(`Xrd`, `Xcd`) taking VPROG and VSS directly from the external pins, and
+counting finite contact resistance on both the MOS and fuse, all 256
+addresses clear 10 mA at the binding stimulus under both interconnect
+corners, and all 135 PVT/fuse points at row 31, bit 0 pass per corner. The
+refined minimum at that address is 10.6532 mA nominal and 10.0955 mA high
+with each selected program PMOS and the select NMOS body tied to its own
+source, and 10.0296 mA with the PMOS bodies at VPROG and the NMOS body at VSS.
+These are controls, not the binding result.
+
+**Binding result: shortfall.** The gate drivers' level shifters tap rails that
+also carry program current. With the local supply voltages from the coupled
+solve (row driver 4.44026 V / 0.0332891 V, column driver 4.38195 V /
+0.0596957 V), the word line and column PMOS gate see less drive. The Judge's
+replay on the delivered GDS at SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V, 260 Ω,
+high interconnect gives **10.0433 mA** with source-tied bodies and
+**9.97635 mA** with PMOS bodies at VPROG and NMOS body at VSS, a
+**23.65 µA shortfall** against 10 mA. This is the reviewer's measurement; the
+repository has not yet reproduced it, and the 256-address, 135-point PVT and
+nominal-interconnect sweeps have **not** been rerun with local driver supplies.
+Those claims are open against #407 and no pass is asserted for them.
+CI (`scripts/ci/check_report_inputs.py`) requires `program-current.json` to
+record this local-tap case and rejects a pass label while it is below 10 mA.
+On the ideal-supply control the original geometry measured 9.27576 mA nominal and 7.11335 mA high with
 the same contact model. The 4 µm select negative control gives 1.04492 mA.
 The model adds contacts on both sides of the 260 Ω fuse and uses the
 archived static transistor bench. Fuse-aware LVS (#32) and qualified PEX

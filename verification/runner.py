@@ -4,6 +4,10 @@
   python runner.py --negative-control  run deliberately broken RTL mutants;
                                        exit 0 iff each mutant is caught by the
                                        check named for it
+  python runner.py --only A,B --reports DIR
+                                       run just the named CONFIGS rows (the
+                                       2 x 2 variant flow emits its own three
+                                       this way)
   python runner.py --reports DIR       keep each set's klt report as
                                        DIR/<name>.report.json (this is how the
                                        committed sim/controller-fv/ reports are
@@ -49,6 +53,9 @@ CONFIGS = [
     cfg("1x8_min", 1, 8, 3, 1, 10),
     cfg("1x8_nom", 1, 8, 3, 10, 100),
     cfg("1x8_max", 1, 8, 3, 100, 1000, settle=1),
+    cfg("2x2_min", 2, 2, 2, 1, 10),
+    cfg("2x2_nom", 2, 2, 2, 10, 100),
+    cfg("2x2_max", 2, 2, 2, 100, 1000),
     cfg("32x8_clamp_lo", 32, 8, 8, 0, 10, settle=7),
     cfg("32x8_clamp_hi", 32, 8, 8, 500, 1000),
     cfg("32x8_100MHz_max", 32, 8, 8, 100, 10000, clk=100_000_000),
@@ -126,14 +133,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--negative-control", action="store_true")
     ap.add_argument("--reports", metavar="DIR")
+    ap.add_argument("--only", metavar="NAMES",
+                    help="comma-separated CONFIGS names to run (default: all)")
     args = ap.parse_args()
     BUILD.mkdir(exist_ok=True)
     reqdir = BUILD / "requests"
 
     if not args.negative_control:
         outdir = Path(args.reports).resolve() if args.reports else BUILD
+        configs = CONFIGS
+        if args.only:
+            wanted = set(args.only.split(","))
+            unknown = wanted - {c["name"] for c in CONFIGS}
+            if unknown:
+                ap.error(f"unknown configuration(s): {sorted(unknown)}")
+            configs = [c for c in CONFIGS if c["name"] in wanted]
         bad = 0
-        for c in CONFIGS:
+        for c in configs:
             passed, failed = run_cfg(c, RTL, c["name"], outdir, reqdir)
             status = "PASS" if not failed else "FAIL"
             print(f"[{status}] {c['name']}: {len(passed)} passed, {len(failed)} failed {failed}")

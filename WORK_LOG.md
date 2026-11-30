@@ -2,8 +2,58 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+### 2026-11-30
+
+- **PR #483**: docs(spec): cite the committed 2 × 2 controller results in demo-variant sections 6 and 8
+- **PR #481**: feat(layout): size the 2 x 2 variant from its routed controller die instead of the 32 x 8 upper bound
+- **PR #477**: ci: gate layout/variant-2x2 reports in the report-input drift check
+- **Issue #480** (closed): spec/demo-variant.md sections 6 and 8 still say the 2 x 2 controller has no bench run or place and route after #473
+- **Issue #476** (closed): spec/demo-variant.md assumption DV1 is now measured: the 2 x 2 controller was placed and routed at 121.43 um square
+- **Issue #474** (closed): variant-2x2 artifacts have no automated drift gate: check_report_inputs.py's glob does not reach layout/variant-2x2/
+- **PR #473**: feat: add the 2 x 2 controller variant flow (synth, P&R, STA, bench)
+- **Issue #467** (closed): 2 × 2 demo variant: controller at ROWS 2, COLS 2, AW 2 (synthesis, bench, place and route, STA)
+- **PR #462**: fix: keep frame() inside the extent; reuse it for the poly2 annulus
+- **PR #463**: test(sim): add the corner-verification summarize self-test to check:ci
+- **PR #333**: fix: make the CI record-format check read the committed sim records
+- **Issue #460** (closed): Remove duplicate die-edge band search from layout/fill_partitions.py
+- **Issue #461** (closed): sim/corner-verification has no summarize self-test, so its record fields (now including corners) are unverified
+- **Issue #118** (closed): Make the CI record-format check read the committed sim records: its glob matches 0 of 15 and it passes vacuously
+- **PR #458**: chore: remove dead worktree:return npm script
+- **Issue #423** (closed): Remove the broken worktree:return npm script
+
+### 2026-11-29
+
+- **PR #422**: Widen eFuse program rails and verify the routed high-current path
+- **PR #457**: docs(layout): correct efuse_ls width to the measured 18.29 µm
+- **Issue #452** (closed): layout/README.md states efuse_ls as 18.26 µm wide; the committed stream measures 18.29 µm
+- **PR #455**: docs(layout): correct efuse_comp and efuse_sense cell dimensions
+- **PR #453**: docs(layout): correct efuse_coldrv width to the measured 133.71 µm
+- **PR #450**: feat(layout): size small-array variants from the committed reports
+- **PR #449**: ci: grade the cited STA report's DEF input through klt signoff (check-sta-input.sh)
+- **Issue #454** (closed): layout/README.md states efuse_comp and efuse_sense dimensions that the committed stream contradicts
+- **Issue #451** (closed): layout/README.md states efuse_coldrv as 131.64 µm wide; the committed pitch implies 133.71 µm
+- **Issue #447** (closed): Define the minimum demo-size shuttle variant of the eFuse OTP
+- **Issue #369** (closed): STA citations bind a routed DEF hash that cannot be re-derived from the repo (input_verified: null)
+- **Issue #145** (closed): Stop sta/run.sh gating on the 10 ns headroom case: exit 0 is unreachable on the committed design
+- **PR #94**: spec: ratify 10 MHz controller clock and cite STA + functional reports for item 5 digital
+- **PR #446**: test(ci): isolate Git discovery in attestation-pin test fixtures
+- **Issue #441** (closed): Remove the attestation self-tests’ dependence on the enclosing Git checkout
+- **Issue #35** (closed): T1 item 5 (corner verification, digital): klt sta and klt functional-verification for the controller
+- **PR #444**: chore(sim): remove unused --t-edge from sense-breakeven summarize.py
+- **Issue #442** (closed): Remove unused --t-edge CLI argument from sim/sense-breakeven/summarize.py
+
+### 2026-11-27
+
+- **PR #435**: fix(sim): require finite voltages at every program-select corner
+- **Issue #434** (closed): Remove the skip-missing-voltage shortcut from program-select width selection
+
 ### 2026-11-26
 
+- **PR #420**: docs: clarify when to regenerate and re-attest the analog GDS
+- **PR #418**: Measure ERC supply connectivity on the routed analog array
+- **PR #416**: refactor(layout): split gen_efuse_otp.py into core builder and per-cell routers
+- **Issue #419** (closed): signoff/README.md item-2 re-attest trigger list names only gen_efuse_otp.py after the generator split
+- **Issue #340** (closed): Split layout/gen_efuse_otp.py into core builder and per-cell router modules
 - **PR #415**: fix: share strict finite voltage check across sense summarizers
 - **PR #414**: ci: discover layout unit tests via test_*.py wildcard
 - **PR #412**: refactor: share the sense decision record strings between the two benches
