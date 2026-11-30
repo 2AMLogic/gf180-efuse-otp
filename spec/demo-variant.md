@@ -178,8 +178,11 @@ comparator stay on die.
 ## 6. What it demonstrates, and what it cuts
 
 What the 2 × 2 variant is for, with the pre-silicon claims limited as
-`CLAUDE.md` requires. Nothing here is a result for the variant: it has not been
-laid out, simulated or run.
+`CLAUDE.md` requires. The 2 × 2 controller has been synthesized, run through
+its bench, placed and routed and timed at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473:
+`rtl/variant-2x2/`, `verification/variant-2x2/`, `layout/variant-2x2/`,
+`sta/variant-2x2/`). The 2 × 2 array has no netlist, layout, DRC, LVS or
+simulation yet (#466), so no claim below is a result for the variant's array.
 
 - **Program path.** Select device, column driver, row driver and supply
   routing delivering at least A2 (≥ 10 mA, an assumption with no PDK source)
@@ -193,8 +196,10 @@ laid out, simulated or run.
   `sim/sense-margin` and `sim/sense-mc`, on the assumed ranges A4/A5. The
   sense block is unchanged.
 - **Controller sequencing and protection.** The 12-check bench passes for the
-  32 × 8 and 1 × 8 parameter sets (`sim/controller-fv`); the 2 × 2 set has no
-  run.
+  32 × 8 and 1 × 8 parameter sets (`sim/controller-fv`) and for the 2 × 2 set
+  at minimum, nominal and maximum pulse width: 12 of 12 in each of `2x2_min`,
+  `2x2_nom` and `2x2_max` (`verification/variant-2x2/`), programming and
+  reading all four addresses.
 - **Row and column select.** Four addresses, four distinct word-line and
   bit-line pairs. Each select is one address bit: no decoder combines two
   address bits.
@@ -211,7 +216,11 @@ Cut relative to the 256-bit target:
 - Evidence. Every array-level artifact (top-level route, DRC, LVS probes) and
   every controller result at 32 × 8 (synthesis, bench, place and route, STA)
   is evidence of the scale-up design and is regenerated for the variant's
-  parameters; nothing carries over by assertion.
+  parameters; nothing carries over by assertion. The controller part of that
+  regeneration is committed: `rtl/variant-2x2/run.sh` has run synthesis, the
+  bench, place and route and STA at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473). The
+  array part is not: the 2 × 2 netlist, top-level route, DRC, LVS probes and
+  simulation are still to be generated (#466).
 - The 1 kbit stretch is unchanged and later.
 
 ## 7. Assumptions
@@ -244,6 +253,9 @@ Not in `spec/efuse-otp.md`; working values for this report only.
 
 ## 8. Not sized here
 
-Pad ring, seal ring, ESD, power delivery, top-level assembly, and the
-variant's own DRC, LVS, simulation, bench and place and route. Each follows
+Pad ring, seal ring, ESD, power delivery, top-level assembly, and the 2 × 2
+array's own netlist, layout, DRC, LVS and simulation (#466). Each follows
 from 0009 if it is ratified.
+
+The 2 × 2 controller's synthesis, bench, place and route and STA are committed
+(PR #473, section 6); the array's artifacts above are what remain.
