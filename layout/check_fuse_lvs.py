@@ -185,7 +185,8 @@ def replay(stream, netlist, report, bridge=None, write=False):
     if bridge is not None:
         stem = report.name[:-len(".report.json")]
         replayed += [(report.with_name(f"{stem}.{control}.report.json"), fresh, text)
-                     for control, fresh, text in zip(CONTROLS, (wrong, short), (wrong_output, short_output))]
+                     for control, fresh, text in zip(CONTROLS, (wrong, short), (wrong_output, short_output),
+                                                     strict=True)]
     for path, fresh, text in replayed:
         if write:
             path.write_text(text)
@@ -212,7 +213,7 @@ def main():
     # Both committed streams, in signoff order: the 32 x 8 array (its controls
     # in scratch, as before), then the 2 x 2 demo variant (its controls
     # committed beside its report).
-    replay(STREAM, NETLIST, REPORT)
+    replay(STREAM, NETLIST, REPORT, write=args.write)
     replay(VARIANT / STREAM.name, VARIANT_NETLIST, VARIANT / REPORT.name, VARIANT / BRIDGE, args.write)
 
 
