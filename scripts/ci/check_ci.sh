@@ -35,6 +35,7 @@ run "program-select summarize self-test" python3 -I sim/program-select/test_summ
 run "sense-margin summarize self-test" python3 -I sim/sense-margin/test_summarize.py
 run "sense-breakeven summarize self-test" python3 -I sim/sense-breakeven/test_summarize.py
 run "corner-verification summarize self-test" python3 -I sim/corner-verification/test_summarize.py
+run "2 x 2 array netlist" python3 -I design/variant-2x2/gen_netlist.py --rows 2 --cols 2 -o design/variant-2x2/efuse_otp_array.spice --check
 
 printf -v checks '%s, ' "${ran[@]}"
 echo "check:ci OK -- hermetic checks only: ${checks%, }. This does NOT run the CI steps that need an EDA tool, the PDK or a diff base (verification/run.sh, rtl/synth.sh, the klt signoff steps, check_sim_append_only.py), so a green check:ci is not a prediction that CI will pass."

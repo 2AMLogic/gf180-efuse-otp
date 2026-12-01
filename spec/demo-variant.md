@@ -1,9 +1,9 @@
 # Minimum demo-size variant: sizing
 
 Status: **sizing of a proposed variant**. The 2 × 2 controller has been placed
-and routed (PR #473); the 2 × 2 array has no netlist or layout yet (#466), so
-its outline is still scaled from the committed 32 × 8 one. Every figure below
-comes from the committed artifacts through
+and routed (PR #473); the 2 × 2 array has its netlist, layout, DRC and
+candidate LVS (#466), and the generated top is exactly the outline scaled
+below (section 7, DV4). Every figure below comes from the committed artifacts through
 [`layout/demo_variant_size.py`](../layout/demo_variant_size.py) (stdlib only,
 reads no stream): the 32 × 8 reports, plus the `layout/variant-2x2/` DEF and
 report for the measured 2 × 2 controller. Regenerated 2026-11-30 at
@@ -181,16 +181,17 @@ What the 2 × 2 variant is for, with the pre-silicon claims limited as
 `CLAUDE.md` requires. The 2 × 2 controller has been synthesized, run through
 its bench, placed and routed and timed at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473:
 `rtl/variant-2x2/`, `verification/variant-2x2/`, `layout/variant-2x2/`,
-`sta/variant-2x2/`). The 2 × 2 array has no netlist, layout, DRC, LVS or
-simulation yet (#466), so no claim below is a result for the variant's array.
+`sta/variant-2x2/`). The 2 × 2 array has its netlist, layout, DRC and
+candidate LVS (#466) but no simulation, so no claim below is a result for the
+variant's array.
 
 - **Program path.** Select device, column driver, row driver and supply
   routing delivering at least A2 (≥ 10 mA, an assumption with no PDK source)
   into an intact fuse at the worst PVT corner. The evidence today is the 32 × 8
   schematic corner verification (135 points, minimum 10.8722 mA with an assumed
   20 Ω route resistance; `layout/efuse_otp_array.report.json`). The cells are
-  the same ones, the variant's routed path does not exist yet, and its shorter
-  trunks are not evidence for the 256-bit array (#407).
+  the same ones, the variant's routed path exists (#466) but has not been
+  simulated, and its shorter trunks are not evidence for the 256-bit array (#407).
 - **Sense path.** Clocked comparison against the 400 Ω reference (A6) with
   positive margin over the A4/A5 ranges at every corner, as recorded under
   `sim/sense-margin` and `sim/sense-mc`, on the assumed ranges A4/A5. The
@@ -218,9 +219,9 @@ Cut relative to the 256-bit target:
   is evidence of the scale-up design and is regenerated for the variant's
   parameters; nothing carries over by assertion. The controller part of that
   regeneration is committed: `rtl/variant-2x2/run.sh` has run synthesis, the
-  bench, place and route and STA at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473). The
-  array part is not: the 2 × 2 netlist, top-level route, DRC, LVS probes and
-  simulation are still to be generated (#466).
+  bench, place and route and STA at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473), and
+  the array part's netlist, top-level route, DRC and candidate LVS with its
+  controls are too: `design/variant-2x2/run.sh` (#466). Its simulation is not.
 - The 1 kbit stretch is unchanged and later.
 
 ## 7. Assumptions
@@ -249,13 +250,17 @@ Not in `spec/efuse-otp.md`; working values for this report only.
 - **DV4.** The committed cells and the fixed periphery are reused unchanged at
   2 × 2, and the top-level router's absolute constants (`TOP_BUS_Y`,
   `TOP_SIG_Y`, the column-local trunk positions in `layout/route_array.py`)
-  stay valid at two rows and two columns. Not checked by generating the layout.
+  stay valid at two rows and two columns. Checked by generating the layout
+  (#466): the 2 × 2 top is 290.31 × 163.84 µm, this model's figure exactly,
+  DRC-clean under the curated and native decks, and every cell it shares with
+  the 32 × 8 stream is identical (`layout/README.md`, "2 × 2 demo variant").
 
 ## 8. Not sized here
 
 Pad ring, seal ring, ESD, power delivery, top-level assembly, and the 2 × 2
-array's own netlist, layout, DRC, LVS and simulation (#466). Each follows
-from 0009 if it is ratified.
+array's own simulation (#466 excluded it). Each follows from 0009 if it is
+ratified.
 
 The 2 × 2 controller's synthesis, bench, place and route and STA are committed
-(PR #473, section 6); the array's artifacts above are what remain.
+(PR #473, section 6), and so are the array's netlist, layout, DRC and candidate
+LVS (#466, section 6); the array's simulation is what remains.

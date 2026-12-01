@@ -145,26 +145,30 @@ class Test(unittest.TestCase):
         # An empty tree gates nothing, so main() takes its vacuous-pass
         # branch and check:ci is green with nothing seeded. No gated pair
         # is exercised here -- the real-tree pin lives in
-        # test_real_tree_gates_twentysix_reports.
+        # test_real_tree_gates_thirtytwo_reports.
         rc, out = self.run_main({})
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_twentysix_reports(self):
+    def test_real_tree_gates_thirtytwo_reports(self):
         problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
         # layout/variant-2x2/pnr-report.json (#474) and
         # layout/erc-array-ties.report.json, plus
-        # layout/lvs-array-fuse-candidate.report.json (this PR).
-        self.assertEqual(gated, 27)
+        # layout/lvs-array-fuse-candidate.report.json, plus the 2 x 2 array
+        # variant's five under layout/variant-2x2/ (#466): drc-array{,.native}
+        # and the fuse-aware candidate's intact, swap and bridge reports.
+        self.assertEqual(gated, 32)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
-        # (generator report) plus the three fill-*.report.json files (two under
-        # layout/, one under layout/variant-2x2/), whose input is the
-        # generators' unwritten intermediate -- the root filled streams are
+        # (generator report) plus the fill-*.report.json files, whose input is
+        # the generators' unwritten intermediate -- the root filled streams are
         # gated by regen-gds.sh/pnr.sh byte compares and the drc.sh input
-        # hashes instead (#310), the variant's by rtl/variant-2x2/run.sh --check.
-        self.assertEqual(skipped, 4)
+        # hashes instead (#310), the controller variant's by
+        # rtl/variant-2x2/run.sh --check, the array variant's by
+        # design/variant-2x2/run.sh --check. Four under layout/ at the root or
+        # in variant-2x2/ before #466, plus the array variant's own two.
+        self.assertEqual(skipped, 6)
 
     def test_program_current_is_bound_to_delivered_array(self):
         stream = "layout/efuse_otp_array.gds"
