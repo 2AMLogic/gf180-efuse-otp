@@ -44,8 +44,9 @@ PINS += [f"col_sel[{i}]" for i in range(4)]
 
 
 def write_fixture(root):
-    layout = root / "layout"
-    layout.mkdir()
+    layout = write_measured_fixture(
+        root, "layout", 4, 4, die_um=(100.0, 60.0), core_area_um2=4800.0, utilization_pct=None
+    )
     (layout / "efuse_otp_array.report.json").write_text(
         json.dumps(
             {
@@ -55,24 +56,12 @@ def write_fixture(root):
             }
         )
     )
-    (layout / "efuse_otp_ctrl.def").write_text(
-        "VERSION 5.8 ;\nUNITS DISTANCE MICRONS 2000 ;\n"
-        "DIEAREA ( 0 0 ) ( 200000 120000 ) ;\nEND DESIGN\n"
-    )
-    (layout / "pnr-report.json").write_text(
-        json.dumps(
-            {
-                "hdl_toplevel": "efuse_otp_ctrl",
-                "die_area_um2": 6000.0,
-                "core_area_um2": 4800.0,
-                "pins": [{"name": n, "edge": "south"} for n in PINS],
-            }
-        )
-    )
     return root
 
 
-def write_measured_fixture(root, name, rows, cols, die_um=(60.0, 40.0)):
+def write_measured_fixture(
+    root, name, rows, cols, die_um=(60.0, 40.0), *, core_area_um2=1800.0, utilization_pct=38.1778
+):
     """A placed-and-routed rows x cols controller's DEF and report under root/name."""
     directory = root / name
     directory.mkdir()
@@ -84,17 +73,15 @@ def write_measured_fixture(root, name, rows, cols, die_um=(60.0, 40.0)):
     pins += [f"addr[{i}]" for i in range(dvs.clog2(rows * cols))]
     pins += [f"row_sel[{i}]" for i in range(rows)]
     pins += [f"col_sel[{i}]" for i in range(cols)]
-    (directory / "pnr-report.json").write_text(
-        json.dumps(
-            {
-                "hdl_toplevel": "efuse_otp_ctrl",
-                "die_area_um2": die_um[0] * die_um[1],
-                "core_area_um2": 1800.0,
-                "utilization_pct": 38.1778,
-                "pins": [{"name": n, "edge": "north"} for n in pins],
-            }
-        )
-    )
+    report = {
+        "hdl_toplevel": "efuse_otp_ctrl",
+        "die_area_um2": die_um[0] * die_um[1],
+        "core_area_um2": core_area_um2,
+        "pins": [{"name": n, "edge": "north"} for n in pins],
+    }
+    if utilization_pct is not None:
+        report["utilization_pct"] = utilization_pct
+    (directory / "pnr-report.json").write_text(json.dumps(report))
     return directory
 
 
@@ -111,6 +98,17 @@ class ModelTests(unittest.TestCase):
         self.assertEqual((self.base["ctrl_w"], self.base["ctrl_h"]), (100.0, 60.0))
         self.assertEqual(self.base["core_area_um2"], 4800.0)
         self.assertEqual(self.base["pins"], PINS)
+
+    def test_baseline_rejects_controller_bus_widths_that_disagree_with_array(self):
+        root = self.base["root"]
+        path = root / "layout/efuse_otp_array.report.json"
+        report = json.loads(path.read_text())
+        for rows, cols, bus in [(2, 2, "addr"), (3, 4, "row_sel"), (4, 3, "col_sel")]:
+            with self.subTest(rows=rows, cols=cols):
+                report["array"].update(rows=rows, cols=cols)
+                path.write_text(json.dumps(report))
+                with self.assertRaisesRegex(ValueError, f"4-bit {bus} bus"):
+                    dvs.load_baseline(root)
 
     def test_outline_scales_down_from_the_committed_array(self):
         self.assertEqual(dvs.array_outline(4, 4, self.base), (400.0, 200.0))
