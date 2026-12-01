@@ -145,12 +145,12 @@ class Test(unittest.TestCase):
         # An empty tree gates nothing, so main() takes its vacuous-pass
         # branch and check:ci is green with nothing seeded. No gated pair
         # is exercised here -- the real-tree pin lives in
-        # test_real_tree_gates_thirtytwo_reports.
+        # test_real_tree_gates_thirtyseven_reports.
         rc, out = self.run_main({})
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_thirtytwo_reports(self):
+    def test_real_tree_gates_thirtyseven_reports(self):
         problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
@@ -158,17 +158,20 @@ class Test(unittest.TestCase):
         # layout/erc-array-ties.report.json, plus
         # layout/lvs-array-fuse-candidate.report.json, plus the 2 x 2 array
         # variant's five under layout/variant-2x2/ (#466): drc-array{,.native}
-        # and the fuse-aware candidate's intact, swap and bridge reports.
-        self.assertEqual(gated, 32)
+        # and the fuse-aware candidate's intact, swap and bridge reports, plus
+        # the 2 x 2 die-top's five under layout/ (#468):
+        # drc-die-top.{native,antenna,density} and lvs-die-top{,-ctrl}.
+        self.assertEqual(gated, 37)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
-        # (generator report) plus the fill-*.report.json files, whose input is
-        # the generators' unwritten intermediate -- the root filled streams are
-        # gated by regen-gds.sh/pnr.sh byte compares and the drc.sh input
-        # hashes instead (#310), the controller variant's by
-        # rtl/variant-2x2/run.sh --check, the array variant's by
-        # design/variant-2x2/run.sh --check. Four under layout/ at the root or
-        # in variant-2x2/ before #466, plus the array variant's own two.
-        self.assertEqual(skipped, 6)
+        # (generator report), die_top.report.json (#468 generator report), plus
+        # the fill-*.report.json files, whose input is the generators' unwritten
+        # intermediate -- the root filled streams are gated by
+        # regen-gds.sh/pnr.sh byte compares and the drc.sh input hashes instead
+        # (#310), the controller variant's by rtl/variant-2x2/run.sh --check,
+        # the array variant's by design/variant-2x2/run.sh --check, and the die
+        # top by layout/die-top.sh --check. Six before #468, plus
+        # die_top.report.json.
+        self.assertEqual(skipped, 7)
 
     def test_program_current_is_bound_to_delivered_array(self):
         stream = "layout/efuse_otp_array.gds"
