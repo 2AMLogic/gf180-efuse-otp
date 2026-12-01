@@ -2,8 +2,23 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+## Entries
+
+### 2026-12-01
+
+- **Issue #466** (closed): 2 × 2 demo variant: array netlist, routed layout, DRC and LVS
+- **PR #490**: feat(layout): generate the 2 x 2 array variant through the 32 x 8 flow
+- **Issue #488** (closed): Deduplicate baseline and measured controller loading in layout/demo_variant_size.py
+- **PR #489**: fix(layout): validate baseline controller bus widths when loading reports
+
 ### 2026-11-30
 
+- **Issue #482** (closed): Deduplicate rtl/variant-2x2/run.sh against rtl/regen-gl.sh, layout/pnr.sh, and sta/run.sh
+- **PR #487**: refactor: run the 2 x 2 variant stages through the 32 x 8 stage scripts
+- **PR #426**: Match the routed 256-fuse array against its schematic with all 47 boundary nets fixed
+- **Issue #475** (closed): regen-gl.sh --check and variant-2x2/run.sh --check byte-compare Yosys's header comment, so they fail on any host with a different Yosys build string
+- **PR #484**: fix(rtl): ignore only the Yosys banner's compiler field in --check
+- **PR #425**: Prove the widened array's three supply ties with contact-open and short controls
 - **PR #483**: docs(spec): cite the committed 2 × 2 controller results in demo-variant sections 6 and 8
 - **PR #481**: feat(layout): size the 2 x 2 variant from its routed controller die instead of the 32 x 8 upper bound
 - **PR #477**: ci: gate layout/variant-2x2 reports in the report-input drift check
