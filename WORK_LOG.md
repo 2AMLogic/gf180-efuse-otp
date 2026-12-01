@@ -6,6 +6,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-01
 
+- **PR #494**: feat(layout): assemble 2x2 die top with 0.5x0.5 pad ring, pinmap, and DRC/LVS evidence
+- **Issue #468** (closed): 2 × 2 demo variant: die-level assembly with the slot pad ring and a 5 V program-supply pad
+- **PR #493**: fix(layout): pass --write through to the 32 x 8 LVS report replay
+- **Issue #491** (closed): check_fuse_lvs.py: --write no longer refreshes the 32 x 8 report its docstring promises
 - **Issue #466** (closed): 2 × 2 demo variant: array netlist, routed layout, DRC and LVS
 - **PR #490**: feat(layout): generate the 2 x 2 array variant through the 32 x 8 flow
 - **Issue #488** (closed): Deduplicate baseline and measured controller loading in layout/demo_variant_size.py
