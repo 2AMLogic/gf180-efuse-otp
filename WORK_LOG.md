@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-01
 
+- **PR #498**: fix(loom): retire #399 config-resolver pin, restore upstream v0.20.65 copies
+- **Issue #497** (closed): create-pr.sh and create-issue.sh exit 127: pinned config-resolver.sh lacks loom_resolve_config_checked
 - **PR #494**: feat(layout): assemble 2x2 die top with 0.5x0.5 pad ring, pinmap, and DRC/LVS evidence
 - **Issue #468** (closed): 2 × 2 demo variant: die-level assembly with the slot pad ring and a 5 V program-supply pad
 - **PR #493**: fix(layout): pass --write through to the 32 x 8 LVS report replay
