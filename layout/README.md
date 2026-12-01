@@ -71,6 +71,37 @@ is the verbatim response; `efuse_otp_ctrl.gds` is the 0.001 µm export after
 density fill (`fill-ctrl.report.json`, all seven rules pass), sha256 in the
 sidecar; two consecutive runs on one host produced the same bytes.
 
+The 2 × 2 **array** sits beside it (#466), produced by
+`design/variant-2x2/run.sh` through the 32 × 8 flow's own stage scripts
+pointed at these directories: `design/variant-2x2/gen_netlist.py` derives the
+2 × 2 netlist from the committed 32 × 8 one (`design/README.md`);
+`layout/regen-gds.sh --dir layout/variant-2x2` generates the stream from it
+with the same routers, whose array shape is the netlist's now
+(`gen_efuse_otp.array_shape`; the 32 × 8 stream still regenerates byte for
+byte); `layout/drc.sh --dir` runs the array top through the curated and native
+decks; `layout/check_fuse_lvs.py` replays the fuse-aware candidate and its
+controls. Top cell `efuse_otp_array`, bbox −20.89, −122.00 → 269.42, 41.84 µm:
+**290.31 × 163.84 µm**, `demo_variant_size.py`'s figure for 2 × 2 exactly
+(`spec/demo-variant.md`, DV4: the fixed periphery and the router's absolute
+constants hold at two rows and two columns). All 101 cells the two streams
+share are identical in their own shapes, texts and instances; `efuse_row`
+holds two bitcells instead of eight. Evidence, none of it cited under
+`signoff/`:
+
+| File | Result |
+|---|---|
+| `drc-array.report.json` | Curated deck, array top: `status: clean`, 0 violations, 87 rules checked (the 32 × 8's count). |
+| `drc-array.native.report.json` | Native deck (`gf180mcuC`, `decks=all`): `status: clean`, 0 violations, 763 rules checked, the same 27 `EF.*` rules as the 32 × 8. |
+| `lvs-array-fuse-candidate.report.json` | Intact 2 × 2 against its netlist: **match**, 0 errors, 53 nets and 84 devices paired, 4 layout / 4 reference fuses. Candidate evidence (the producer pinned in `check_fuse_lvs.py`, not the signoff pin). |
+| `lvs-array-fuse-candidate.swap.report.json` | SENSE_EN / PROG_STROBE pairings interchanged: **mismatch**, both swapped pairs rejected. |
+| `one-fuse-bridge.gds`, `lvs-array-fuse-candidate.bridge.report.json` | One Metal1 bridge over BL and N at one fuse, placed on the top: **mismatch**, the unmatched `ARR[0]_B[1]_XF` and its select, and the merged `ARR[0]_B[1]_N`. The bridge stream is committed so its report names a file the tree holds; the replay re-derives it from the intact stream and requires the same bytes. |
+| `efuse_otp_array.report.json`, `fill-array.report.json`, `efuse_otp_array.gds.sha256` | Generator report (its `caveat` and `program_path` texts claim nothing that was recorded for the 32 × 8), the fill (every rule passes) and the stream's sha256. |
+
+```sh
+design/variant-2x2/run.sh           # regenerate every stage
+design/variant-2x2/run.sh --check   # netlist, stream (sha256 too), both DRC reports replayed, three LVS reports replayed
+```
+
 ### Analog partition
 
 Analog-partition layout (T1 item 2): `efuse_otp_array.gds`, generated from the
@@ -90,8 +121,8 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `route_ls.py` | Router module: draws `efuse_ls` (`ls_cell`) — the level-shifter floorplan and its signal, supply and label helpers. |
 | `route_drivers.py` | Router module: draws `efuse_rowdrv` and `efuse_coldrv` (`rowdrv_cell`, `coldrv_cell`) from the routed `efuse_ls` and leaf devices, with the driver-specific tracks, taps and lanes. |
 | `route_sense.py` | Router module: draws `efuse_comp` and `efuse_sense` (`comp_cell`, `sense_cell`) — one row, lanes up, tracks above, rails below, on the coldrv planes and pitches. |
-| `route_array.py` | Router module: draws `efuse_bitcell` and `efuse_row` (`bitcell_cell`, `array_row_cell`, M1–M3) and wires the array top `efuse_otp_array` (`route_array_top`, M2–M5, connecting the 32 rows, 32 row drivers, 8 column drivers and sense block). |
-| `regen-gds.sh` | Reproduce the files below with the pinned klt (`signoff/klt-pin.txt`) and PDK (`sim/pdk.json`); `--check` exits 3 on drift. After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
+| `route_array.py` | Router module: draws `efuse_bitcell` and `efuse_row` (`bitcell_cell`, `array_row_cell`, M1–M3) and wires the array top `efuse_otp_array` (`route_array_top`, M2–M5, connecting the rows, as many row drivers, the column drivers and the sense block). `rows` and `cols` are arguments, the netlist's shape (`gen_efuse_otp.array_shape`): 32 × 8 here, 2 × 2 for the demo variant above. |
+| `regen-gds.sh` | Reproduce the files below with the pinned klt (`signoff/klt-pin.txt`) and PDK (`sim/pdk.json`); `--check` exits 3 on drift and also verifies the sha256 sidecar. `--dir DIR --netlist PATH` generates DIR's stream from another netlist the same way (`design/variant-2x2/run.sh`). After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
 | `fill_partitions.py` | The density-fill generator (#310): adds COMP/Poly2/Metal1–Metal5 dummy shapes (datatype 4, the layers the PDK density rules count) inside the design extent, respecting every dummy keep-out the native deck checks. Refuses (exit 5) when any of the eight density rules would still fail; writes `fill-array.report.json` / `fill-ctrl.report.json`. See "Density fill (#310)" under DRC. |
 | `fill-array.report.json` | The analog fill report: extent, per-layer drawn/fill/total percentages against each rule's bound, shape counts and the keep-out values used. |
 | `efuse_otp_array.gds` | The committed stream, at 0.001 µm per database unit. Top cell `efuse_otp_array`. Every coordinate of the working layout is even (checked), so the 2:1 coarsening preserves the micron geometry exactly; the fuse cell lands back on the PDK stream's own 0.001 µm grid. |
@@ -738,7 +769,9 @@ rails have 243 tap footprints. Each faulty run retains one island per rail.
 
 `uv run --script layout/check_fuse_lvs.py` compares the actual array stream
 against the unmodified xschem SPICE file, then runs two independent failure
-controls. Use `--write` to regenerate the candidate report. The script pins
+controls, then does the same for the 2 × 2 demo variant's stream and netlist,
+whose controls are committed beside its report ("2 × 2 demo variant"). Use
+`--write` to regenerate the candidate reports. The script pins
 klayout-tools commit `25da22a118053b44429be544e0ff0573250f8170` and KLayout
 0.30.14. The released 0.9.2 probe below remains the signoff input of record.
 

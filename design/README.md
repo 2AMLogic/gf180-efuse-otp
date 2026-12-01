@@ -105,3 +105,28 @@ design/regen-netlist.sh --check   # exit 3 = drifted
 
 The netlist embeds the generating checkout's absolute `sch_path`; `klt netlist
 --check` normalises it, so the check holds from any checkout.
+
+
+## 2026-12-01: the 2 × 2 demo variant's netlist
+
+`design/variant-2x2/efuse_otp_array.spice` is the array at 2 rows × 2 columns
+(decision 0009, proposed; `spec/demo-variant.md`), derived by
+`design/variant-2x2/gen_netlist.py` from the committed 32 × 8 netlist above:
+the top's pin list, declarations and instance lists and `efuse_row`'s `bl`
+list and bitcell instances are regenerated at the requested size from that
+file's own index-0 instance forms, and every other cell block is copied byte
+for byte (six blocks; `efuse_row` is the seventh). It is not an xschem
+netlist — `regen-netlist.sh` does not write it — and its first lines say so
+with the template's sha256. The script refuses to run unless 32 × 8
+regenerates the committed netlist statement for statement, and `--check`
+compares the committed variant netlist with a fresh derivation (CI,
+`scripts/ci/check_ci.sh`). The 2 × 2 layout, DRC and LVS that consume it are
+`layout/README.md`, "2 × 2 demo variant".
+
+```sh
+python3 -I design/variant-2x2/gen_netlist.py --rows 2 --cols 2 -o design/variant-2x2/efuse_otp_array.spice
+python3 -I design/variant-2x2/gen_netlist.py --rows 2 --cols 2 -o design/variant-2x2/efuse_otp_array.spice --check   # exit 3 = drifted
+```
+
+Structure only, like the section above: no simulation result is claimed for
+the variant's array (#466 excludes new simulation and margin claims).
