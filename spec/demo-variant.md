@@ -244,9 +244,19 @@ Not in `spec/efuse-otp.md`; working values for this report only.
   top-level routing, fill or decap is sized.
 - **DV3.** `vprog` leaves the die through one of the default ring's four
   analog pads (`gf180mcu_fd_io__asig_5p0`) and that pad carries the program
-  current of A2. Its current rating and its behaviour with 5 V on a 3.3 V ring
-  were not read. The template's alternative for separate IO and core supplies,
-  the community `gf180mcu_ocd_io` pad library, is marked experimental there.
+  current of A2. Checked against `open_pdks f6eeac7` (`layout/die-top.md`,
+  `layout/die_top_pinmap.json`): **fails on a 3.3 V ring** —
+  `gf180mcu_fd_io__asig_5p0` contains ESD clamp diode `D3` (`ASIG5V -> DVDD`,
+  `diode_pd2nw_06v0`, `m=4`, `AREA=150e-12 m²`, `R_s ≈ 0.333 Ω`), which
+  forward-biases by `+0.87` to `+2.53 V` across all supply corners when
+  `vprog = 5.0 V ±10 %` and `DVDD = 3.3 V ±10 %` share one `gf180mcu_fd_io`
+  ring domain. Its 8 parallel core-side Metal2 ports (`20.32 µm` total width
+  in `gf180mcu_fd_io__asig_5p0.lef`) satisfy `13.61 mA > 10 mA` (A2) under
+  GF180 DRM §14.2 DC EM at 125 °C (`.lib` gives no explicit current rating),
+  but carrying external 5 V requires either a separate 5 V ring island
+  (`gf180mcu_fd_io__brk2`/`__brk5`), the dual-domain `gf180mcu_ocd_io`
+  library (marked experimental in the template), or internal generation via
+  `gf180-charge-pump`.
 - **DV4.** The committed cells and the fixed periphery are reused unchanged at
   2 × 2, and the top-level router's absolute constants (`TOP_BUS_Y`,
   `TOP_SIG_Y`, the column-local trunk positions in `layout/route_array.py`)
