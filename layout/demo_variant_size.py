@@ -123,8 +123,6 @@ def load_baseline(root):
     """Read the three committed reports under root into one dict."""
     root = Path(root)
     array = json.loads((root / "layout/efuse_otp_array.report.json").read_text())
-    ctrl_w, ctrl_h = parse_def_die((root / "layout/efuse_otp_ctrl.def").read_text())
-    pnr = json.loads((root / "layout/pnr-report.json").read_text())
     bbox = array["bbox_um"]
     if len(bbox) != 4 or bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
         raise ValueError("efuse_otp_array.report.json: bbox_um is not [left, bottom, right, top]")
@@ -143,13 +141,7 @@ def load_baseline(root):
         "bbox_um": [float(v) for v in bbox],
         "array_w": float(bbox[2] - bbox[0]),
         "array_h": float(bbox[3] - bbox[1]),
-        "ctrl_w": ctrl_w,
-        "ctrl_h": ctrl_h,
-        "ctrl_directory": "layout",
-        "die_area_um2": pnr["die_area_um2"],
-        "core_area_um2": pnr["core_area_um2"],
-        "utilization_pct": pnr.get("utilization_pct"),
-        "pins": [p["name"] for p in pnr["pins"]],
+        **load_measured_controller(root, rows, cols, "layout"),
     }
 
 
@@ -255,9 +247,9 @@ def load_measured_controller(root, rows, cols, directory):
     return {
         "rows": rows,
         "cols": cols,
-        "ctrl_directory": Path(directory).as_posix(),
         "ctrl_w": ctrl_w,
         "ctrl_h": ctrl_h,
+        "ctrl_directory": Path(directory).as_posix(),
         "die_area_um2": pnr["die_area_um2"],
         "core_area_um2": pnr["core_area_um2"],
         "utilization_pct": pnr.get("utilization_pct"),
@@ -477,7 +469,6 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         base = load_baseline(a.root)
-        decompose_pins(base["pins"])
         directories = parse_measured_controllers(a.measured_controller, base)
         measured = {
             size: load_measured_controller(a.root, *size, directory)
