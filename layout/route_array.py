@@ -55,6 +55,7 @@ TOP_SIG_Y = {"prog_strobe": -15.0, "sense_en": -18.0}
 TOP_SA_TAP_Y = {"sense_en": -50.0, "sbl": -44.0}
 TOP_BUS_Y = {"vss": (-90.0, -66.0), "vprog": (-116.0, -92.0), "vdd33": (-122.0, -118.0)}
 
+
 def bitcell_cell(b, subckt):
     """efuse_bitcell: the PDK fuse and the rotated select NFET, routed.
 
