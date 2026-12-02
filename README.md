@@ -100,6 +100,21 @@ counts are tabulated in
 [`layout/README.md`](layout/README.md). Array LVS is still unmet (#32), so the array DRC/LVS-clean rung
 remains open.
 
+## Layout
+
+![Layout overview of the die — work in progress](https://github.com/2AMLogic/gf180-efuse-otp/releases/download/layout-latest/overview.png)
+
+Rendered from [`layout/die_top.gds`](layout/die_top.gds) and republished on
+every push to `main` that changes it (`.github/workflows/layout-preview.yml`).
+**Work in progress**: the die is not yet clean end to end; the verdict of
+record is the repo's own DRC and LVS records —
+[`layout/README.md`](layout/README.md) for the partitions,
+[`layout/die-top.md`](layout/die-top.md) § 5 for the die — not this page. The
+[`layout-latest` release](https://github.com/2AMLogic/gf180-efuse-otp/releases/tag/layout-latest)
+names the commit the image shows and the stream's SHA-256; its DRC line reads
+`not run` because the action's DRC verb runs only the curated deck, which does
+not finish on a stream this size.
+
 ## Reproduce
 
 Every committed result and the command that regenerates it. Run from the repo
