@@ -161,6 +161,16 @@ def _dbu(um):
     return round(um * 1000)
 
 
+def _dbbox_tuple(bb):
+    """Return a dbbox() as (left, bottom, right, top) in um, rounded to 4 dp."""
+    return (
+        round(bb.left, 4),
+        round(bb.bottom, 4),
+        round(bb.right, 4),
+        round(bb.top, 4),
+    )
+
+
 def import_cell_tree(dst_ly, src_ly, src_cell_name, rename_map=None):
     """Copy src_cell_name and its hierarchy into dst_ly with optional renaming."""
     rename_map = rename_map or {}
@@ -219,6 +229,28 @@ def _fill_span(start_dbu, end_dbu, place_fn, cells):
     if rem != 0:
         raise ValueError(f"residual {rem} DBU after filling [{start_dbu}, {end_dbu})")
     return count
+
+
+def _place_ring_edge(
+    entries,
+    span_start,
+    span_end,
+    pad_start,
+    pad_pitch,
+    pad_w_dbu,
+    place_fn,
+    io_cells,
+):
+    """Fill one pad-ring edge: leading fillers, each pad, then trailing fillers."""
+    pos = span_start
+    filler_count = 0
+    for i, entry in enumerate(entries):
+        c0 = _dbu(pad_start + i * pad_pitch)
+        filler_count += _fill_span(pos, c0, place_fn, io_cells)
+        place_fn(c0, pad_w_dbu, io_cells[entry["cell"]].cell_index())
+        pos = c0 + pad_w_dbu
+    filler_count += _fill_span(pos, span_end, place_fn, io_cells)
+    return filler_count
 
 
 def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
@@ -301,118 +333,44 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
     ring_slots = pinmap["ring_slots"]
 
     # South (R0, y = edge_sp, increasing x)
-    pos = h_span_start
-    for i, entry in enumerate(ring_slots["south"]):
-        x0 = _dbu(h_start + i * h_pitch)
-        filler_count += _fill_span(
-            pos,
-            x0,
-            lambda p, w, ci: top.insert(
-                kdb.CellInstArray(ci, kdb.Trans(0, False, kdb.Point(p, _dbu(edge_sp))))
-            ),
-            io_cells,
-        )
+    def place_south(p, w, ci):
         top.insert(
-            kdb.CellInstArray(
-                io_cells[entry["cell"]].cell_index(),
-                kdb.Trans(0, False, kdb.Point(x0, _dbu(edge_sp))),
-            )
-        )
-        pos = x0 + pad_w_dbu
-    filler_count += _fill_span(
-        pos,
-        h_span_end,
-        lambda p, w, ci: top.insert(
             kdb.CellInstArray(ci, kdb.Trans(0, False, kdb.Point(p, _dbu(edge_sp))))
-        ),
-        io_cells,
-    )
+        )
 
     # North (R180, y = ry1, origin at x_left + width)
-    pos = h_span_start
-    for i, entry in enumerate(ring_slots["north"]):
-        x0 = _dbu(h_start + i * h_pitch)
-        filler_count += _fill_span(
-            pos,
-            x0,
-            lambda p, w, ci: top.insert(
-                kdb.CellInstArray(ci, kdb.Trans(2, False, kdb.Point(p + w, _dbu(ry1))))
-            ),
-            io_cells,
-        )
+    def place_north(p, w, ci):
         top.insert(
-            kdb.CellInstArray(
-                io_cells[entry["cell"]].cell_index(),
-                kdb.Trans(2, False, kdb.Point(x0 + pad_w_dbu, _dbu(ry1))),
-            )
-        )
-        pos = x0 + pad_w_dbu
-    filler_count += _fill_span(
-        pos,
-        h_span_end,
-        lambda p, w, ci: top.insert(
             kdb.CellInstArray(ci, kdb.Trans(2, False, kdb.Point(p + w, _dbu(ry1))))
-        ),
-        io_cells,
-    )
+        )
 
     # East (R90, x = rx1, increasing y)
-    pos = v_span_start
-    for i, entry in enumerate(ring_slots["east"]):
-        y0 = _dbu(v_start + i * v_pitch)
-        filler_count += _fill_span(
-            pos,
-            y0,
-            lambda p, w, ci: top.insert(
-                kdb.CellInstArray(ci, kdb.Trans(1, False, kdb.Point(_dbu(rx1), p)))
-            ),
-            io_cells,
-        )
-        top.insert(
-            kdb.CellInstArray(
-                io_cells[entry["cell"]].cell_index(),
-                kdb.Trans(1, False, kdb.Point(_dbu(rx1), y0)),
-            )
-        )
-        pos = y0 + pad_w_dbu
-    filler_count += _fill_span(
-        pos,
-        v_span_end,
-        lambda p, w, ci: top.insert(
-            kdb.CellInstArray(ci, kdb.Trans(1, False, kdb.Point(_dbu(rx1), p)))
-        ),
-        io_cells,
-    )
+    def place_east(p, w, ci):
+        top.insert(kdb.CellInstArray(ci, kdb.Trans(1, False, kdb.Point(_dbu(rx1), p))))
 
     # West (R270, x = edge_sp, origin at y_bottom + width)
-    pos = v_span_start
-    for i, entry in enumerate(ring_slots["west"]):
-        y0 = _dbu(v_start + i * v_pitch)
-        filler_count += _fill_span(
-            pos,
-            y0,
-            lambda p, w, ci: top.insert(
-                kdb.CellInstArray(
-                    ci, kdb.Trans(3, False, kdb.Point(_dbu(edge_sp), p + w))
-                )
-            ),
+    def place_west(p, w, ci):
+        top.insert(
+            kdb.CellInstArray(ci, kdb.Trans(3, False, kdb.Point(_dbu(edge_sp), p + w)))
+        )
+
+    ring_edges = (
+        ("south", h_span_start, h_span_end, h_start, h_pitch, place_south),
+        ("north", h_span_start, h_span_end, h_start, h_pitch, place_north),
+        ("east", v_span_start, v_span_end, v_start, v_pitch, place_east),
+        ("west", v_span_start, v_span_end, v_start, v_pitch, place_west),
+    )
+    for edge, span_start, span_end, pad_start, pad_pitch, place_fn in ring_edges:
+        filler_count += _place_ring_edge(
+            ring_slots[edge],
+            span_start,
+            span_end,
+            pad_start,
+            pad_pitch,
+            pad_w_dbu,
+            place_fn,
             io_cells,
         )
-        top.insert(
-            kdb.CellInstArray(
-                io_cells[entry["cell"]].cell_index(),
-                kdb.Trans(3, False, kdb.Point(_dbu(edge_sp), y0 + pad_w_dbu)),
-            )
-        )
-        pos = y0 + pad_w_dbu
-    filler_count += _fill_span(
-        pos,
-        v_span_end,
-        lambda p, w, ci: top.insert(
-            kdb.CellInstArray(ci, kdb.Trans(3, False, kdb.Point(_dbu(edge_sp), p + w)))
-        ),
-        io_cells,
-    )
 
     # Place core macros strictly inside CORE_AREA and check disjointness
     macros_cfg = pinmap["macros"]
@@ -426,12 +384,7 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
             )
         )
         ibb = inst.dbbox()
-        box = (
-            round(ibb.left, 4),
-            round(ibb.bottom, 4),
-            round(ibb.right, 4),
-            round(ibb.top, 4),
-        )
+        box = _dbbox_tuple(ibb)
         check_box_contained(box, core_area, macro_name)
         macro_boxes.append((macro_name, box))
         placed_macros[macro_name] = {
@@ -442,25 +395,13 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
     check_boxes_disjoint(macro_boxes)
 
     # Validate top-level outline containment across all placed instances
-    top_bb = top.dbbox()
-    top_box = (
-        round(top_bb.left, 4),
-        round(top_bb.bottom, 4),
-        round(top_bb.right, 4),
-        round(top_bb.top, 4),
-    )
+    top_box = _dbbox_tuple(top.dbbox())
     if top_box != die_area:
         raise ValueError(
             f"die_top bbox {top_box} does not match slot outline {die_area}"
         )
     for inst in top.each_inst():
-        ibb = inst.dbbox()
-        box = (
-            round(ibb.left, 4),
-            round(ibb.bottom, 4),
-            round(ibb.right, 4),
-            round(ibb.top, 4),
-        )
+        box = _dbbox_tuple(inst.dbbox())
         check_box_contained(box, die_area, inst.cell.name)
 
     if len(list(ly.top_cells())) != 1:
