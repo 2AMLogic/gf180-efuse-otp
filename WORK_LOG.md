@@ -4,6 +4,15 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-02
+
+- **Issue #500** (closed): Remove dead bus-width constants and deduplicate via-stack / sense-drop helpers in layout/route_array.py
+- **PR #505**: refactor: extract via/drop helpers and drop dead bus-width constants
+- **Issue #496** (closed): Deduplicate the four pad-ring edge loops in layout/gen_die_top.py
+- **PR #504**: refactor: dedupe pad-ring edge loops in gen_die_top.py
+- **Issue #501** (closed): Deduplicate the three analog LVS request heredocs in layout/lvs.sh
+- **PR #503**: refactor(layout): build the analog LVS requests from one analog_request helper
+
 ### 2026-12-01
 
 - **PR #498**: fix(loom): retire #399 config-resolver pin, restore upstream v0.20.65 copies
