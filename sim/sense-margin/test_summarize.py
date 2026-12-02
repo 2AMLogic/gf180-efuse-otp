@@ -9,36 +9,26 @@ this test does not restate them.
 
     python3 -I sim/sense-margin/test_summarize.py
 
-Exit 0 = all cases pass. Run by the local hermetic gate `npm run -s check:ci`,
-alongside sim/program-select/test_summarize.py and sim/lib/test_pdk_env.sh.
-Not run by the GitHub workflow, whose only unittest discovery step is scoped
-to scripts/ci.
+Exit 0 = all cases pass. Run by scripts/ci/check_ci.sh, so it runs both in the
+local hermetic gate `npm run -s check:ci` and in GitHub CI
+(.github/workflows/ci.yml).
 """
 import json
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUMMARIZE = os.path.join(HERE, "summarize.py")
 RECORDS = os.path.join(HERE, "records")
 
-
-def load_json(path):
-    with open(path) as f:
-        return json.load(f)
-
-
-def newest_record():
-    """The newest records/<stamp>-<rev> directory holding a record.json."""
-    stamps = sorted(d for d in os.listdir(RECORDS)
-                    if os.path.isfile(os.path.join(RECORDS, d, "record.json")))
-    if not stamps:
-        raise unittest.SkipTest("no committed record under %s" % RECORDS)
-    return os.path.join(RECORDS, stamps[-1])
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from summarize_fixture import (  # noqa: E402  (needs the path insert above under python3 -I)
+    empty_corners_and_count,
+    load_json,
+    newest_record,
+    run_summarize_case,
+)
 
 
 # record.json also carries blocks of fixed prose: what the DUT is, the PVT grid,
@@ -59,7 +49,7 @@ def loaded(rec):
 class Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.src = newest_record()
+        cls.src = newest_record(RECORDS)
         with open(os.path.join(cls.src, "record.json"), "rb") as f:
             cls.committed_bytes = f.read()
         cls.committed = json.loads(cls.committed_bytes.decode())
@@ -106,30 +96,9 @@ class Test(unittest.TestCase):
 
         Returns (completed process, raw record.json bytes or None).
         """
-        rec = tempfile.mkdtemp(prefix="sense-margin-test-")
-        self.addCleanup(shutil.rmtree, rec, True)
-        for stem in self.stems:
-            if stem in drop:
-                continue
-            dst = os.path.join(rec, "sets", stem)
-            os.makedirs(dst)
-            shutil.copyfile(os.path.join(self.src, "sets", stem, "report.json"),
-                            os.path.join(dst, "report.json"))
-        if edit is not None:
-            stem, mutate = edit
-            path = os.path.join(rec, "sets", stem, "report.json")
-            rep = load_json(path)
-            mutate(rep)
-            with open(path, "w") as f:
-                json.dump(rep, f)
-        p = subprocess.run([sys.executable, "-I", SUMMARIZE, rec]
-                           + (self.args if args is None else args),
-                           capture_output=True, text=True)
-        out = os.path.join(rec, "record.json")
-        if not os.path.isfile(out):
-            return p, None
-        with open(out, "rb") as f:
-            return p, f.read()
+        return run_summarize_case(self, SUMMARIZE, self.src, self.stems, self.args,
+                                  prefix="sense-margin-test-", drop=drop,
+                                  edit=edit, args=args, raw=True)
 
     def test_a_complete_set_reproduces_the_committed_record(self):
         """The named load must regenerate the committed record's data unchanged."""
@@ -199,12 +168,9 @@ class Test(unittest.TestCase):
 
     def test_e_a_present_but_corner_less_report_is_refused(self):
         """Present is not populated: a report that graded nothing is not evidence."""
-        def empty_corners(rep):
-            rep["corners"] = []
-            rep["corner_count"] = 0
         for stem in (self.bench_stems[0], self.control_stems[0]):
             with self.subTest(stem=stem):
-                p, raw = self.run_case(edit=(stem, empty_corners))
+                p, raw = self.run_case(edit=(stem, empty_corners_and_count))
                 self.assertEqual(p.returncode, 4, p.stdout + p.stderr)
                 self.assertIsNone(raw, "a report with no corners must not be recorded")
                 self.assertIn(stem, p.stderr)
