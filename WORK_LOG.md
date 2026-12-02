@@ -7,7 +7,6 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 ### 2026-12-02
 
 - **PR #509**: ci: publish a rolling layout overview and link it from the README
-- **Issue #506** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
 - **Issue #500** (closed): Remove dead bus-width constants and deduplicate via-stack / sense-drop helpers in layout/route_array.py
 - **PR #505**: refactor: extract via/drop helpers and drop dead bus-width constants
 - **Issue #496** (closed): Deduplicate the four pad-ring edge loops in layout/gen_die_top.py
