@@ -42,8 +42,6 @@ TOP_VIA_PITCH = 0.64  # 0.38 um space >= 0.36 um (V2/V3/V4.2b for >=4x4 arrays)
 TOP_M4_SIG_W = 0.50  # M4 signal bus width (>= 0.28 M4.1; >= 0.12 via enclosure)
 TOP_M5_SIG_W = 0.80  # M5 signal drop width (>= 0.44 9K MT.1; >= 0.5625 um^2 MT.4)
 TOP_TRUNK_W = 10.0  # per-column vertical M5 trunks (bl, vss, vprog; <= 10 um avoids MT.2b)
-TOP_BUS_W = 24.0  # south horizontal main M4 supply buses (vss, vprog; < 30 um MSLOT.1)
-TOP_VDD_BUS_W = 4.0  # south horizontal main M4 vdd33 bus
 TOP_RD_RAIL_W = 2.0  # west vertical M4/M5 supply rails over efuse_rowdrv
 TOP_BL_BAR_W = 4.0  # per-column horizontal M4 bl jumper over efuse_coldrv
 TOP_VPROG_BAR_W = 1.60  # per-column horizontal M4 vprog jumper over efuse_coldrv
@@ -53,6 +51,7 @@ TOP_VPROG_COL_X = (60.0, 70.0)  # column-local M5 vprog feeder x span
 TOP_VDD_COL_X = 110.0  # column-local M5 vdd33 feeder centre x (M3-free over coldrv & sense)
 TOP_SIG_Y = {"prog_strobe": -15.0, "sense_en": -18.0}
 TOP_SA_TAP_Y = {"sense_en": -50.0, "sbl": -44.0}
+# south horizontal main M4 supply buses (24 um vss/vprog, 4 um vdd33; < 30 um MSLOT.1)
 TOP_BUS_Y = {"vss": (-90.0, -66.0), "vprog": (-116.0, -92.0), "vdd33": (-122.0, -118.0)}
 
 
@@ -125,9 +124,7 @@ def bitcell_cell(b, subckt):
     fx = [gs(pout.right * DBU_UM + dx) for dx in BC_N_FUSE_CUT_DX]
     dxs = [gs(d[0] + dx) for dx in BC_N_SEL_CUT_DX]
     fys = _via_center_span(BC_PAD_Y, 3)
-    for x in fx:
-        for y in fys:
-            b._cut(cell, LS_VIA1, x, y)
+    _via_grid(b, cell, LS_VIA1, fx, fys)
     b._box(cell, LS_M2, fx[0] - 0.21, fys[0] - 0.21,
               fx[-1] + 0.21, fys[-1] + 0.21)
     _via_grid(b, cell, LS_VIA1, dxs, [d[1]])
@@ -214,16 +211,32 @@ def _via_center_span(xc, n):
     return _via_span(xc - (n - 1) * TOP_VIA_PITCH / 2, n)
 
 
-def _m2_to_m5_strip(b, cell, xs, y):
-    """Horizontal row of stacked via2 + M3 pad + via3 + M4 pad + via4 on an
-    existing M2 rail at y, landing into an overlying M5 trunk."""
+def _m2_to_m4_strip(b, cell, xs, y):
+    """Horizontal row of stacked via2 + M3 pad + via3 on an M2 rail at y."""
     _via_grid(b, cell, LS_VIA2, xs, [y])
     b._box(cell, LS_M3, xs[0] - LS_W3 / 2, y - LS_W3 / 2,
            xs[-1] + LS_W3 / 2, y + LS_W3 / 2)
     _via_grid(b, cell, TOP_VIA3, xs, [y])
+
+
+def _m2_to_m5_strip(b, cell, xs, y):
+    """Horizontal row of stacked via2 + M3 pad + via3 + M4 pad + via4 on an
+    existing M2 rail at y, landing into an overlying M5 trunk."""
+    _m2_to_m4_strip(b, cell, xs, y)
     b._box(cell, TOP_M4, xs[0] - LS_W3 / 2, y - LS_W3 / 2,
            xs[-1] + LS_W3 / 2, y + LS_W3 / 2)
     _via_grid(b, cell, TOP_VIA4, xs, [y])
+
+
+def _sense_m5_drop(b, cell, x, y_tap, y_bus):
+    """Vertical M5 drop from M4 bus at y_bus to efuse_sense M3 at (x, y_tap)."""
+    b._cut(cell, TOP_VIA3, x, y_tap)
+    b._box(cell, TOP_M4, x - TOP_M4_SIG_W / 2, y_tap - TOP_M4_SIG_W / 2,
+           x + TOP_M4_SIG_W / 2, y_tap + TOP_M4_SIG_W / 2)
+    b._cut(cell, TOP_VIA4, x, y_tap)
+    b._cut(cell, TOP_VIA4, x, y_bus)
+    b._box(cell, TOP_M5, x - TOP_M5_SIG_W / 2, y_tap - TOP_M5_SIG_W / 2,
+           x + TOP_M5_SIG_W / 2, y_bus + TOP_M5_SIG_W / 2)
 
 
 def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, cols):
@@ -292,10 +305,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
         rd_rail_x[net] = xc
         for r in range(rows):
             yc = gs(dy_rd + r * step_y + y_loc)
-            b._cut(cell, LS_VIA2, xc, yc)
-            b._box(cell, LS_M3, xc - LS_W3 / 2, yc - LS_W3 / 2,
-                   xc + LS_W3 / 2, yc + LS_W3 / 2)
-            b._cut(cell, TOP_VIA3, xc, yc)
+            _m2_to_m4_strip(b, cell, [xc], yc)
         y_top = gs(dy_rd + (rows - 1) * step_y + y_loc + LS_W3 / 2)
         b._box(cell, TOP_M4, xc - TOP_RD_RAIL_W / 2, -4.00,
                xc + TOP_RD_RAIL_W / 2, y_top)
@@ -333,11 +343,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
             _via_grid(b, cell, TOP_VIA4, xs, ys)
         # Tap efuse_coldrv[k]'s bl M2 track beside all three Mdrv drains
         for mx in mdrv_dx:
-            cxs = _via_span(x_cd + mx + 1.20, 4)
-            _via_grid(b, cell, LS_VIA2, cxs, [y_bl_track])
-            b._box(cell, LS_M3, cxs[0] - LS_W3 / 2, y_bl_track - LS_W3 / 2,
-                   cxs[-1] + LS_W3 / 2, y_bl_track + LS_W3 / 2)
-            _via_grid(b, cell, TOP_VIA3, cxs, [y_bl_track])
+            _m2_to_m4_strip(b, cell, _via_span(x_cd + mx + 1.20, 4), y_bl_track)
         x_bar1 = gs(x_cd + mdrv_dx[-1] + 1.20 + 3 * TOP_VIA_PITCH + LS_W3 / 2 + 0.20)
         b._box(cell, TOP_M4, x_col, y_bl_bar0, x_bar1, y_bl_bar1)
         _via_grid(b, cell, TOP_VIA4, _via_span(x_col + 1.50, 5),
@@ -366,14 +372,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
            y_se + TOP_M4_SIG_W / 2)
     for k in range(cols):
         b._cut(cell, TOP_VIA3, gs(dx_cd + k * step_x + se_cd_x), y_se)
-    y_sa_se = TOP_SA_TAP_Y["sense_en"]
-    b._cut(cell, TOP_VIA3, sa_se_x, y_sa_se)
-    b._box(cell, TOP_M4, sa_se_x - TOP_M4_SIG_W / 2, y_sa_se - TOP_M4_SIG_W / 2,
-           sa_se_x + TOP_M4_SIG_W / 2, y_sa_se + TOP_M4_SIG_W / 2)
-    b._cut(cell, TOP_VIA4, sa_se_x, y_sa_se)
-    b._cut(cell, TOP_VIA4, sa_se_x, y_se)
-    b._box(cell, TOP_M5, sa_se_x - TOP_M5_SIG_W / 2, y_sa_se - TOP_M5_SIG_W / 2,
-           sa_se_x + TOP_M5_SIG_W / 2, y_se + TOP_M5_SIG_W / 2)
+    _sense_m5_drop(b, cell, sa_se_x, TOP_SA_TAP_Y["sense_en"], y_se)
 
     sbl_cd_x = gs(cd_pins["sbl"][0][0] + 0.08)  # centre of Mrs.S M2 pad
     y_sbl = gs(dy_cd + cd_pins["sbl"][0][1])
@@ -383,18 +382,8 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
            y_sbl + TOP_M4_SIG_W / 2)
     for k in range(cols):
         xc = gs(dx_cd + k * step_x + sbl_cd_x)
-        b._cut(cell, LS_VIA2, xc, y_sbl)
-        b._box(cell, LS_M3, xc - LS_W3 / 2, y_sbl - LS_W3 / 2,
-               xc + LS_W3 / 2, y_sbl + LS_W3 / 2)
-        b._cut(cell, TOP_VIA3, xc, y_sbl)
-    y_sa_sbl = TOP_SA_TAP_Y["sbl"]
-    b._cut(cell, TOP_VIA3, sa_sbl_x, y_sa_sbl)
-    b._box(cell, TOP_M4, sa_sbl_x - TOP_M4_SIG_W / 2, y_sa_sbl - TOP_M4_SIG_W / 2,
-           sa_sbl_x + TOP_M4_SIG_W / 2, y_sa_sbl + TOP_M4_SIG_W / 2)
-    b._cut(cell, TOP_VIA4, sa_sbl_x, y_sa_sbl)
-    b._cut(cell, TOP_VIA4, sa_sbl_x, y_sbl)
-    b._box(cell, TOP_M5, sa_sbl_x - TOP_M5_SIG_W / 2, y_sa_sbl - TOP_M5_SIG_W / 2,
-           sa_sbl_x + TOP_M5_SIG_W / 2, y_sbl + TOP_M5_SIG_W / 2)
+        _m2_to_m4_strip(b, cell, [xc], y_sbl)
+    _sense_m5_drop(b, cell, sa_sbl_x, TOP_SA_TAP_Y["sbl"], y_sbl)
 
     # 5. Per-column supply trunks (M5) and south horizontal main buses (M4):
     #    vss (10 um M5 per column beside every bitcell's vss exit, 24 um M4 bus),
@@ -447,11 +436,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
         b._box(cell, TOP_M5, px0, vp_by0, px1, y_cd_vp + TOP_VPROG_BAR_W / 2)
         for start_x in (mdrv_vp_x[0] + 1.20, mdrv_vp_x[1] - 5.00,
                         mdrv_vp_x[1] + 1.20, mdrv_vp_x[2] - 4.40):
-            cxs = _via_span(x_cd + start_x, 6)
-            _via_grid(b, cell, LS_VIA2, cxs, [y_cd_vp])
-            b._box(cell, LS_M3, cxs[0] - LS_W3 / 2, y_cd_vp - LS_W3 / 2,
-                   cxs[-1] + LS_W3 / 2, y_cd_vp + LS_W3 / 2)
-            _via_grid(b, cell, TOP_VIA3, cxs, [y_cd_vp])
+            _m2_to_m4_strip(b, cell, _via_span(x_cd + start_x, 6), y_cd_vp)
         b._box(cell, TOP_M4, gs(x_cd + mdrv_vp_x[0] + 0.99),
                y_cd_vp - TOP_VPROG_BAR_W / 2,
                gs(x_cd + mdrv_vp_x[2] - 0.99),
