@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-02
 
+- **Issue #510** (closed): Deduplicate the committed-record test harness across the three sim/*/test_summarize.py self-tests
+- **PR #512**: test(sim): dedupe the committed-record harness into sim/lib/summarize_fixture.py
 - **PR #509**: ci: publish a rolling layout overview and link it from the README
 - **Issue #500** (closed): Remove dead bus-width constants and deduplicate via-stack / sense-drop helpers in layout/route_array.py
 - **PR #505**: refactor: extract via/drop helpers and drop dead bus-width constants
