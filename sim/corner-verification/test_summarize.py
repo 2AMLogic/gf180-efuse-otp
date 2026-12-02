@@ -10,23 +10,27 @@ so this test does not restate them.
 
     python3 -I sim/corner-verification/test_summarize.py
 
-Exit 0 = all cases pass. Run by the local hermetic gate `npm run -s check:ci`,
-alongside the program-select, sense-margin and sense-breakeven self-tests.
-Not run by the GitHub workflow, whose only unittest discovery step is scoped
-to scripts/ci.
+Exit 0 = all cases pass. Run by scripts/ci/check_ci.sh, so it runs both in the
+local hermetic gate `npm run -s check:ci` and in GitHub CI
+(.github/workflows/ci.yml).
 """
-import json
 import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUMMARIZE = os.path.join(HERE, "summarize.py")
 RECORDS = os.path.join(HERE, "records")
+
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from summarize_fixture import (  # noqa: E402  (needs the path insert above under python3 -I)
+    empty_corners,
+    empty_corners_and_count,
+    load_json,
+    newest_record,
+    run_summarize_case,
+)
 
 # What a regenerated record cannot share with a committed one. `tool_versions`
 # (#118) and `corners` (#333) the committed records predate; both are asserted
@@ -39,24 +43,6 @@ REGENERATED = ("tool_versions", "corners", "row_sense_margin")
 # reproduce an older record. The durable regression test is over the fields
 # the loading path itself determines.
 PROSE = ("dut", "assumptions", "verdict")
-
-
-def reject_constant(token):
-    raise ValueError(f"invalid JSON number: {token}")
-
-
-def load_json(path):
-    with open(path) as f:
-        return json.load(f, parse_constant=reject_constant)
-
-
-def newest_record():
-    """The newest records/<stamp>-<rev> directory holding a record.json."""
-    stamps = sorted(d for d in os.listdir(RECORDS)
-                    if os.path.isfile(os.path.join(RECORDS, d, "record.json")))
-    if not stamps:
-        raise unittest.SkipTest("no committed record under %s" % RECORDS)
-    return os.path.join(RECORDS, stamps[-1])
 
 
 def axes(report):
@@ -89,18 +75,6 @@ def data(rec):
     return {k: v for k, v in rec.items() if k not in REGENERATED + PROSE}
 
 
-def empty_corners(rep):
-    """A report that came back present but measured nothing, while klt's own
-    `corner_count` still says otherwise: the report contradicts itself."""
-    rep["corners"] = []
-
-
-def empty_corners_and_count(rep):
-    """The same, self-consistently: no corners and none declared."""
-    rep["corners"] = []
-    rep["corner_count"] = 0
-
-
 def truncate(rep):
     """Fewer corners than klt declared: a short set that still grades something."""
     rep["corners"] = rep["corners"][:-1]
@@ -116,7 +90,7 @@ def only_first_process(rep):
 class Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.src = newest_record()
+        cls.src = newest_record(RECORDS)
         cls.committed = load_json(os.path.join(cls.src, "record.json"))
         # The request set, read out of the record rather than restated: one
         # program-current request per fuse value the record grades, plus the
@@ -149,28 +123,9 @@ class Test(unittest.TestCase):
 
         Returns (completed process, record dict or None).
         """
-        rec = tempfile.mkdtemp(prefix="corner-verification-test-")
-        self.addCleanup(shutil.rmtree, rec, True)
-        copies = [(s, s) for s in self.stems if s not in drop]
-        mutations = list(edits)
-        if extra is not None:
-            copies.append(extra[:2])
-            mutations.append(extra[1:])
-        for src, dst in copies:
-            os.makedirs(os.path.join(rec, "sets", dst))
-            shutil.copyfile(os.path.join(self.src, "sets", src, "report.json"),
-                            os.path.join(rec, "sets", dst, "report.json"))
-        for stem, mutate in mutations:
-            path = os.path.join(rec, "sets", stem, "report.json")
-            rep = load_json(path)
-            mutate(rep)
-            with open(path, "w") as f:
-                json.dump(rep, f)
-        p = subprocess.run([sys.executable, "-I", SUMMARIZE, rec]
-                           + (self.args if args is None else args),
-                           capture_output=True, text=True)
-        out = os.path.join(rec, "record.json")
-        return p, (load_json(out) if os.path.isfile(out) else None)
+        return run_summarize_case(self, SUMMARIZE, self.src, self.stems, self.args,
+                                  prefix="corner-verification-test-", drop=drop,
+                                  edits=edits, extra=extra, args=args)
 
     def fixture_grid(self):
         """The PVT axes the named reports ran, and the corners each of them holds."""

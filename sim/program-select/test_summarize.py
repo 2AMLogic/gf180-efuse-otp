@@ -10,45 +10,26 @@ test does not restate them.
 
     python3 -I sim/program-select/test_summarize.py
 
-Exit 0 = all cases pass. Run by the local hermetic gate `npm run -s check:ci`,
-alongside sim/lib/test_pdk_env.sh. Not run by the GitHub workflow, whose only
-unittest discovery step is scoped to scripts/ci.
+Exit 0 = all cases pass. Run by scripts/ci/check_ci.sh, so it runs both in the
+local hermetic gate `npm run -s check:ci` and in GitHub CI
+(.github/workflows/ci.yml).
 """
-import json
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUMMARIZE = os.path.join(HERE, "summarize.py")
 RECORDS = os.path.join(HERE, "records")
 
-
-def reject_constant(token):
-    raise ValueError(f"invalid JSON number: {token}")
-
-
-def load_json(path):
-    with open(path) as f:
-        return json.load(f, parse_constant=reject_constant)
-
-
-def empty_corners(rep):
-    """A report that came back present but measured nothing.
-
-    `corner_count` is left as klt declared it, so the report contradicts
-    itself -- the shape the summarizer's cross-check is aimed at.
-    """
-    rep["corners"] = []
-
-
-def empty_corners_and_count(rep):
-    """The same, self-consistently: no corners and none declared."""
-    rep["corners"] = []
-    rep["corner_count"] = 0
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from summarize_fixture import (  # noqa: E402  (needs the path insert above under python3 -I)
+    empty_corners,
+    empty_corners_and_count,
+    load_json,
+    newest_record,
+    run_summarize_case,
+)
 
 
 def drop_engine_version(rep):
@@ -60,19 +41,10 @@ def drop_engine_version(rep):
     rep.get("environment", {}).pop("engine_version", None)
 
 
-def newest_record():
-    """The newest records/<stamp>-<rev> directory holding a record.json."""
-    stamps = sorted(d for d in os.listdir(RECORDS)
-                    if os.path.isfile(os.path.join(RECORDS, d, "record.json")))
-    if not stamps:
-        raise unittest.SkipTest("no committed record under %s" % RECORDS)
-    return os.path.join(RECORDS, stamps[-1])
-
-
 class Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.src = newest_record()
+        cls.src = newest_record(RECORDS)
         cls.committed = load_json(os.path.join(cls.src, "record.json"))
         cls.fuse_ohms = [int(r) for r in cls.committed["pvt"]["fuse_ohm"]]
         cls.widths_um = [int(w["w_um"]) for w in cls.committed["widths"]]
@@ -95,26 +67,9 @@ class Test(unittest.TestCase):
         `edit` is a single (stem, mutate) pair; `edits` an iterable of them.
         Returns (completed process, record dict or None).
         """
-        rec = tempfile.mkdtemp(prefix="program-select-test-")
-        self.addCleanup(shutil.rmtree, rec, True)
-        for stem in self.stems:
-            if stem in drop:
-                continue
-            dst = os.path.join(rec, "sets", stem)
-            os.makedirs(dst)
-            shutil.copyfile(os.path.join(self.src, "sets", stem, "report.json"),
-                            os.path.join(dst, "report.json"))
-        for stem, mutate in (list(edits) + ([edit] if edit is not None else [])):
-            path = os.path.join(rec, "sets", stem, "report.json")
-            rep = load_json(path)
-            mutate(rep)
-            with open(path, "w") as f:
-                json.dump(rep, f)
-        p = subprocess.run([sys.executable, "-I", SUMMARIZE, rec]
-                           + (self.args if args is None else args),
-                           capture_output=True, text=True)
-        out = os.path.join(rec, "record.json")
-        return p, (load_json(out) if os.path.isfile(out) else None)
+        return run_summarize_case(self, SUMMARIZE, self.src, self.stems, self.args,
+                                  prefix="program-select-test-", drop=drop,
+                                  edit=edit, edits=edits, args=args)
 
     def test_a_complete_set_describes_the_whole_grid(self):
         p, rec = self.run_case()
