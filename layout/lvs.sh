@@ -80,6 +80,49 @@ ctrl_request() {
 REQ
 }
 
+# The analog request, shared by ls, comp, rowdrv, coldrv, sense, bitcell, row
+# and array-probe: each is a top of the one analog stream
+# layout/efuse_otp_array.gds against its .subckt in
+# design/efuse_otp_array.spice. PART selects the reference top and deck and
+# the options; TOP is the cell's name in the stream and the netlist.
+analog_request() {
+  local part=$1 top=$2
+  local ref_top=$top ref_deck='' r_compare=''
+  local opts='{ "anchor_top_level_pins": true }'
+  case "$part" in
+    array-probe)
+      # Top-level probe: xschem writes the top header as commented
+      # `**.subckt efuse_otp_array` / `**.ends`, so KLayout's SPICE reader places
+      # the 73 top-level instances (32 rows, 32 row drivers, 8 column drivers,
+      # 1 sense block) into its implicit `.TOP` circuit with 0 declared pins
+      # (klayout-tools#7918). Compare with reference.top=".TOP", flattened and
+      # combined, plus ppolyf_u R comparison (same as sense). Separately named
+      # from any future item-4 analog match report (#32).
+      ref_top=.TOP ;;
+  esac
+  case "$part" in
+    array-probe|sense)
+      ref_deck=$'\n                 "deck": "gf180mcu",'
+      r_compare=$',\n               "compare_parameters": { "ppolyf_u": ["R"] }' ;;
+  esac
+  case "$part" in
+    rowdrv|coldrv|bitcell|row|array-probe|sense)
+      opts="{ \"anchor_top_level_pins\": true,
+               \"flatten_reference\": [\"$ref_top\"],
+               \"combine_devices\": true$r_compare }" ;;
+  esac
+  cat <<REQ
+{
+  "layout": { "file": "layout/efuse_otp_array.gds", "top": "$top", "deck": "gf180mcu" },
+  "reference": { "netlist": "design/efuse_otp_array.spice",
+                 "form": "subckt-call",$ref_deck
+                 "top": "$ref_top" },
+  "options": $opts,
+  "portable_paths": true
+}
+REQ
+}
+
 # One-line verdict summary of a klt lvs report; LABEL names the run (the
 # committed report for a record, the committed name again for a replay).
 summarize() {
@@ -160,61 +203,8 @@ PY
   # geometry-derived R.
   if [ "$part" = ctrl ]; then
     req="$(ctrl_request)"
-  elif [ "$part" = array-probe ]; then
-    # Top-level probe: xschem writes the top header as commented
-    # `**.subckt efuse_otp_array` / `**.ends`, so KLayout's SPICE reader places
-    # the 73 top-level instances (32 rows, 32 row drivers, 8 column drivers,
-    # 1 sense block) into its implicit `.TOP` circuit with 0 declared pins
-    # (klayout-tools#7918). Compare with reference.top=".TOP", flattened and
-    # combined, plus ppolyf_u R comparison (same as sense). Separately named
-    # from any future item-4 analog match report (#32).
-    req=$(cat <<REQ
-{
-  "layout": { "file": "layout/efuse_otp_array.gds", "top": "$top", "deck": "gf180mcu" },
-  "reference": { "netlist": "design/efuse_otp_array.spice",
-                 "form": "subckt-call",
-                 "deck": "gf180mcu",
-                 "top": ".TOP" },
-  "options": { "anchor_top_level_pins": true,
-               "flatten_reference": [".TOP"],
-               "combine_devices": true,
-               "compare_parameters": { "ppolyf_u": ["R"] } },
-  "portable_paths": true
-}
-REQ
-)
-  elif [ "$part" = sense ]; then
-    req=$(cat <<REQ
-{
-  "layout": { "file": "layout/efuse_otp_array.gds", "top": "$top", "deck": "gf180mcu" },
-  "reference": { "netlist": "design/efuse_otp_array.spice",
-                 "form": "subckt-call",
-                 "deck": "gf180mcu",
-                 "top": "$top" },
-  "options": { "anchor_top_level_pins": true,
-               "flatten_reference": ["$top"],
-               "combine_devices": true,
-               "compare_parameters": { "ppolyf_u": ["R"] } },
-  "portable_paths": true
-}
-REQ
-)
   else
-    opts='{ "anchor_top_level_pins": true }'
-    case "$part" in
-      rowdrv|coldrv|bitcell|row) opts="{ \"anchor_top_level_pins\": true, \"flatten_reference\": [\"$top\"], \"combine_devices\": true }" ;;
-    esac
-    req=$(cat <<REQ
-{
-  "layout": { "file": "layout/efuse_otp_array.gds", "top": "$top", "deck": "gf180mcu" },
-  "reference": { "netlist": "design/efuse_otp_array.spice",
-                 "form": "subckt-call",
-                 "top": "$top" },
-  "options": $opts,
-  "portable_paths": true
-}
-REQ
-)
+    req="$(analog_request "$part" "$top")"
   fi
   rc=0
   klt lvs - --format json > "$tmp/report.json" <<< "$req" || rc=$?

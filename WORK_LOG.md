@@ -2,8 +2,38 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+## Entries
+
+### 2026-12-02
+
+- **Issue #500** (closed): Remove dead bus-width constants and deduplicate via-stack / sense-drop helpers in layout/route_array.py
+- **PR #505**: refactor: extract via/drop helpers and drop dead bus-width constants
+- **Issue #496** (closed): Deduplicate the four pad-ring edge loops in layout/gen_die_top.py
+- **PR #504**: refactor: dedupe pad-ring edge loops in gen_die_top.py
+- **Issue #501** (closed): Deduplicate the three analog LVS request heredocs in layout/lvs.sh
+- **PR #503**: refactor(layout): build the analog LVS requests from one analog_request helper
+
+### 2026-12-01
+
+- **PR #498**: fix(loom): retire #399 config-resolver pin, restore upstream v0.20.65 copies
+- **Issue #497** (closed): create-pr.sh and create-issue.sh exit 127: pinned config-resolver.sh lacks loom_resolve_config_checked
+- **PR #494**: feat(layout): assemble 2x2 die top with 0.5x0.5 pad ring, pinmap, and DRC/LVS evidence
+- **Issue #468** (closed): 2 × 2 demo variant: die-level assembly with the slot pad ring and a 5 V program-supply pad
+- **PR #493**: fix(layout): pass --write through to the 32 x 8 LVS report replay
+- **Issue #491** (closed): check_fuse_lvs.py: --write no longer refreshes the 32 x 8 report its docstring promises
+- **Issue #466** (closed): 2 × 2 demo variant: array netlist, routed layout, DRC and LVS
+- **PR #490**: feat(layout): generate the 2 x 2 array variant through the 32 x 8 flow
+- **Issue #488** (closed): Deduplicate baseline and measured controller loading in layout/demo_variant_size.py
+- **PR #489**: fix(layout): validate baseline controller bus widths when loading reports
+
 ### 2026-11-30
 
+- **Issue #482** (closed): Deduplicate rtl/variant-2x2/run.sh against rtl/regen-gl.sh, layout/pnr.sh, and sta/run.sh
+- **PR #487**: refactor: run the 2 x 2 variant stages through the 32 x 8 stage scripts
+- **PR #426**: Match the routed 256-fuse array against its schematic with all 47 boundary nets fixed
+- **Issue #475** (closed): regen-gl.sh --check and variant-2x2/run.sh --check byte-compare Yosys's header comment, so they fail on any host with a different Yosys build string
+- **PR #484**: fix(rtl): ignore only the Yosys banner's compiler field in --check
+- **PR #425**: Prove the widened array's three supply ties with contact-open and short controls
 - **PR #483**: docs(spec): cite the committed 2 × 2 controller results in demo-variant sections 6 and 8
 - **PR #481**: feat(layout): size the 2 x 2 variant from its routed controller die instead of the 32 x 8 upper bound
 - **PR #477**: ci: gate layout/variant-2x2 reports in the report-input drift check

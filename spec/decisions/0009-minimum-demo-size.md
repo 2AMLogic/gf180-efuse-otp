@@ -42,7 +42,7 @@ variant unchanged (A1–A6, the PVT set, interface, protection, clock).
 | Controller parameters | `ROWS` 2, `COLS` 2, `AW` 2 | Same RTL as 32 × 8 (`ROWS` 32, `COLS` 8, `AW` 8) |
 | Peripheral cells | committed bitcell, `efuse_coldrv`, row driver, sense, unchanged | Same cells as the 32 × 8 design |
 | Program current | A2 (≥ 10 mA) applies unchanged; **not shown** for the variant | See "Program-current shortfall" below |
-| Functional evidence | controller bench at 2 × 2 committed; array evidence owed | See "Evidence for the variant" below |
+| Functional evidence | 2 × 2 controller bench committed; extracted array simulation owed | See "Evidence for the variant" below |
 
 ## Evidence for the variant
 
@@ -56,15 +56,16 @@ claimed.
   `layout/variant-2x2/`, `sta/variant-2x2/`). Address decode is deterministic:
   row is `addr / COLS` and column `addr % COLS`, so addresses 0–3 select four
   distinct row and column pairs.
-- **Owed, array (#466, open):** the 2 × 2 array netlist and routed layout, array
-  DRC (curated and native), LVS probes, and a simulation that exercises the
-  program and sense paths on the variant's own extracted routing. The
-  committed array netlist still exposes 32 row selects and eight column
-  selects; until #466 lands there is no array-level result for the variant.
-  The EE key's request for a reproducible check of the expected one-hot row and
-  column pair per address belongs here, at array level.
-- **Owed, die (#468, open):** die-level assembly with the slot's pad ring and a
-  5 V program-supply pad.
+- **Array (#466, closed by PR #490).** The 2 × 2 netlist and routed layout are
+  committed. Both DRC decks pass. Candidate LVS matches the intact array and
+  detects the boundary swap and fuse bridge. See [the array reports](../../layout/variant-2x2/).
+  The program and sense paths still need simulation on the variant's own
+  extracted routing, including the EE key's requested check of the one-hot row
+  and column pair at each of the four addresses.
+- **Die (#468, closed by PR #494).** The die top places the array, controller
+  and slot pad ring. The intended 5 V program pad forward-biases its ESD
+  diode on the 3.3 V ring. The 5 V path and core-to-pad routing remain open.
+  See [the assembly and pad findings](../../layout/die-top.md).
 
 ## Conservatism: how the variant ties to the committed 32 × 8 evidence
 
@@ -80,7 +81,7 @@ tie to the 32 × 8 evidence is a bound on one term, not a transfer of results.
   current. Current through the drivers, fuse, contacts and vias, and the
   local driver-supply model, do not follow from trunk length alone. The
   committed 32 × 8 results are therefore evidence of the scale-up design and
-  are regenerated for the variant (`spec/demo-variant.md` section 6); nothing
+  must be regenerated for the variant (`spec/demo-variant.md` section 6); nothing
   carries over by assertion.
 - **The controller part is regenerated, not inherited:** see the 2 × 2 bench
   above.
@@ -100,7 +101,7 @@ issue #407, open).
 - For the variant it is **neither inherited nor dismissed**. Shorter trunks
   reduce one term (above) but are not a result. The variant carries its own
   obligation: the program path on the 2 × 2 array's extracted routing must be
-  simulated at the worst corner against A2 under #466, and a shortfall there
+  simulated at the worst corner against A2, and a shortfall there
   would be a finding for the variant, filed the same way as #407.
 - Until that run exists the variant makes no program-current claim. The pre-silicon
   claim limit of `CLAUDE.md` applies: delivered current at the worst corner and
@@ -152,7 +153,7 @@ ruling took 2 × 2 as written; the size is not reopened here.
 - The variant is built under separate issues, not in this record: #466 (array
   netlist, `route_array.py` `ROWS, COLS` at 2 × 2, array DRC and LVS probes),
   #467 (controller at the new parameters, closed by PR #473) and #468
-  (die-level assembly with the slot's pad ring, including a 5 V program-supply
-  pad, DV3 in the sizing report).
+  (die-level assembly with the slot's pad ring and the 5 V program-pad check,
+  DV3 in the sizing report).
 - The committed 32 × 8 array, controller, reports and sim records stay as the
   evidence of the product design. No signoff item changes.

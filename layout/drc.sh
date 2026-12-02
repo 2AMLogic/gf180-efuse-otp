@@ -2,10 +2,20 @@
 # layout/drc.sh                  regenerate the curated and native DRC reports
 # layout/drc.sh --check          verify their input and deck hashes
 # layout/drc.sh --check --rerun  also reproduce their verdicts
+# Every mode takes --dir DIR first (default layout): the array top of
+# DIR/efuse_otp_array.gds only, curated and native, published as
+# DIR/drc-array{,.native}.report.json. design/variant-2x2/run.sh runs the
+# 2 x 2 stream through it this way; the per-cell reports and the controller
+# stay with the committed 32 x 8 stream.
 # Native runs need the pinned Ciel tree (CIEL_ROOT, default ~/.ciel) and KLayout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
+dir=layout
+if [[ ${1:-} == --dir ]]; then
+  [[ -n ${2:-} ]] || { echo "usage: layout/drc.sh [--dir DIR] [--check [--rerun]]" >&2; exit 2; }
+  dir=$2; shift 2
+fi
 # shellcheck source=../signoff/klt.sh
 . signoff/klt.sh
 check=false
@@ -36,9 +46,10 @@ parts=(array:efuse_otp_array ctrl:efuse_otp_ctrl ls:efuse_ls:efuse_otp_array
        rowdrv:efuse_rowdrv:efuse_otp_array coldrv:efuse_coldrv:efuse_otp_array
        comp:efuse_comp:efuse_otp_array sense:efuse_sense:efuse_otp_array
        bitcell:efuse_bitcell:efuse_otp_array row:efuse_row:efuse_otp_array)
+[[ $dir == layout ]] || parts=(array:efuse_otp_array)
 for p in "${parts[@]}"; do
   IFS=: read -r part top file <<< "$p"
-  report="layout/drc-$part.report.json"
+  report="$dir/drc-$part.report.json"
   if "$check"; then
     if [ -n "${file:-}" ]; then
       # Per-cell report. klt's own --rerun is top-less (klayout-tools#7000:
@@ -50,13 +61,13 @@ for p in "${parts[@]}"; do
       # same contract the native loop below already uses.
       klt drc --check "$report"
       "$rerun" || continue
-      run_drc --deck gf180mcu --top "$top" "layout/$file.gds"
+      run_drc --deck gf180mcu --top "$top" "$dir/$file.gds"
       cmp "$tmp/report.json" "$report" || exit 3
     else
       klt drc --check "$report" "$@"
     fi
   else
-    run_drc --deck gf180mcu --top "$top" "layout/${file:-$top}.gds"
+    run_drc --deck gf180mcu --top "$top" "$dir/${file:-$top}.gds"
     cp "$tmp/report.json" "$report"
     jq -r --arg file "$report" '"\($file): status=\(.status) violations=\(.violation_count) deck=\(.provenance.deck.content_hash)"' "$report"
   fi
@@ -70,11 +81,12 @@ ctrl_variant=$(jq -er .provenance.pdk.name layout/pnr-report.json)
 cd "$tmp"
 ln -s "$PDK_ROOT" pdk
 for part in array ctrl; do
+  [[ $dir == layout || $part == array ]] || continue
   variant=$array_variant
   if [[ $part == ctrl ]]; then variant=$ctrl_variant; fi
   top=efuse_otp_$part
-  gds="$root/layout/$top.gds"
-  report="$root/layout/drc-$part.native.report.json"
+  gds="$root/$dir/$top.gds"
+  report="$root/$dir/drc-$part.native.report.json"
   if "$check"; then
     klt drc --check "$report" "${native_check_args[@]}"
     "$rerun" || continue
@@ -106,6 +118,6 @@ for part in array ctrl; do
   else
     cp "$tmp/report.json" "$report"
   fi
-  jq -r --arg file "layout/drc-$part.native.report.json" \
+  jq -r --arg file "$dir/drc-$part.native.report.json" \
     '"\($file): status=\(.status) violations=\(.violation_count) EF rules checked=\([.coverage.rules_checked[] | select(startswith("EF."))] | length)"' "$report"
 done

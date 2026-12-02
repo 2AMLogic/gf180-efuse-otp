@@ -11,22 +11,40 @@
 #   layout/pnr.sh --check   cheap klt --check (input/deck hashes), the
 #                           committed GDS sha256, and its declared dbu
 #   layout/pnr.sh --check --rerun   full klt --check (re-runs the flow)
+#   Every mode takes --dir DIR (default layout) to run on DIR/pnr-request.json
+#                           and publish into DIR instead: rtl/variant-2x2/run.sh
+#                           runs the 2 x 2 request through it.
 # Needs openroad on PATH and the gf180mcuD PDK (PDK_ROOT, default ~/.ciel).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PDK="${PDK:-gf180mcuD}" PDK_ROOT="${PDK_ROOT:-$HOME/.ciel}"
 # shellcheck source=../signoff/klt.sh
 . signoff/klt.sh
-req=layout/pnr-request.json report=layout/pnr-report.json
-gds=layout/efuse_otp_ctrl.gds
-if [ "${1:-}" = "--check" ]; then
-  shift
-  klt place-and-route --check "$report" "$@" "$req"
-  (cd layout && sha256sum -c efuse_otp_ctrl.gds.sha256)
+usage() {
+  echo "usage: layout/pnr.sh [--dir DIR] [--check [--rerun]]" >&2
+  exit 2
+}
+dir=layout mode="write" rerun=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dir) [ -n "${2:-}" ] || usage; dir=$2; shift 2 ;;
+    --check) mode=check; shift ;;
+    --rerun) rerun=1; shift ;;
+    *) usage ;;
+  esac
+done
+[ "$mode" = check ] || [ "$rerun" = 0 ] || usage
+req="$dir/pnr-request.json" report="$dir/pnr-report.json"
+gds="$dir/efuse_otp_ctrl.gds"
+if [ "$mode" = check ]; then
+  check_args=("$report")
+  [ "$rerun" = 0 ] || check_args+=(--rerun)
+  klt place-and-route --check "${check_args[@]}" "$req"
+  (cd "$dir" && sha256sum -c efuse_otp_ctrl.gds.sha256)
   klt_python -I layout/dbu_export.py --assert-dbu "$gds"
   exit 0
 fi
-out=$(mktemp -d layout/.pnr.XXXXXXXX)
+out=$(mktemp -d "$dir/.pnr.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 klt place-and-route "$req" --format json > "$out/pnr-report.json" || { cat "$out/pnr-report.json" >&2; exit 1; }
 python3 -I - "$out/pnr-report.json" "$out" <<'PY'
@@ -56,4 +74,4 @@ klt_python -I layout/fill_partitions.py --input "$out/routed.gds" --output "$out
 
 # All producer checks passed. Each staged file is on the destination filesystem.
 mv "$out/pnr-report.json" "$out/efuse_otp_ctrl.def" "$out/efuse_otp_ctrl.asbuilt.v" "$out/efuse_otp_ctrl.gds" \
-   "$out/efuse_otp_ctrl.gds.sha256" "$out/fill-ctrl.report.json" layout/
+   "$out/efuse_otp_ctrl.gds.sha256" "$out/fill-ctrl.report.json" "$dir"/

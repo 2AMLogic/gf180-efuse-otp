@@ -1,0 +1,499 @@
+{
+  "schema_version": 1,
+  "top_cell": "die_top",
+  "variant": "2x2",
+  "template": {
+    "repository": "wafer-space/gf180mcu-project-template",
+    "revision": "01a69b1d2581e11bb1fa3cdd433ccd70d85929be",
+    "slot": "0p5x0p5",
+    "slot_file": "librelane/slots/slot_0p5x0p5.yaml",
+    "pad_library": "gf180mcu_fd_io"
+  },
+  "geometry_um": {
+    "dbu_um": 0.001,
+    "die_area": [0.0, 0.0, 1936.0, 2531.0],
+    "core_area": [442.0, 442.0, 1494.0, 2089.0],
+    "pad_edge_spacing": 26.0,
+    "corner_size": [355.0, 355.0],
+    "pad_size": [75.0, 350.0],
+    "horizontal_pad_start": 410.5,
+    "horizontal_pad_pitch": 104.0,
+    "vertical_pad_start": 412.0,
+    "vertical_pad_pitch": 102.0
+  },
+  "macros": {
+    "efuse_otp_array": {
+      "source_gds": "layout/variant-2x2/efuse_otp_array.gds",
+      "origin_um": [820.0, 1360.0],
+      "expected_size_um": [290.31, 163.84],
+      "expected_bbox_um": [799.11, 1238.0, 1089.42, 1401.84]
+    },
+    "efuse_otp_ctrl": {
+      "source_gds": "layout/variant-2x2/efuse_otp_ctrl.gds",
+      "origin_um": [880.0, 1060.0],
+      "expected_size_um": [121.43, 121.43],
+      "expected_bbox_um": [880.0, 1060.0, 1001.43, 1181.43]
+    }
+  },
+  "assigned_pads": [
+    {
+      "net": "clk",
+      "group": "control",
+      "direction": "input",
+      "ring_slot": "clk_pad",
+      "edge": "south",
+      "edge_index": 0,
+      "pad_cell": "gf180mcu_fd_io__in_s",
+      "pad_pin": "PAD",
+      "core_pin": "Y",
+      "core_targets": ["efuse_otp_ctrl/clk", "efuse_otp_array/clk"],
+      "tie_offs": {"PU": "VSS", "PD": "VSS"},
+      "notes": "10 MHz clock (decision 0006), Schmitt-trigger input pad."
+    },
+    {
+      "net": "rst",
+      "group": "control",
+      "direction": "input",
+      "ring_slot": "rst_n_pad",
+      "edge": "south",
+      "edge_index": 1,
+      "pad_cell": "gf180mcu_fd_io__in_c",
+      "pad_pin": "PAD",
+      "core_pin": "Y",
+      "core_targets": ["efuse_otp_ctrl/rst"],
+      "tie_offs": {"PU": "VSS", "PD": "VSS"},
+      "notes": "Synchronous active-high reset in rtl/efuse_otp_ctrl.v. Template slot is named rst_n_pad; no inverter is inserted on die."
+    },
+    {
+      "net": "vss",
+      "group": "supply",
+      "direction": "inout",
+      "ring_slot": "dvss_pads[0].pad",
+      "edge": "south",
+      "edge_index": 2,
+      "pad_cell": "gf180mcu_fd_io__dvss",
+      "pad_pin": "DVSS",
+      "core_pin": "DVSS",
+      "core_targets": ["efuse_otp_ctrl/VSS", "efuse_otp_array/vss"],
+      "shared_ring_slots": ["dvss_pads[1].pad", "dvss_pads[2].pad", "vss_pads[0].pad"],
+      "notes": "Common ground return; continuous across all 4 ring ground pads via abutted fillers and corners (gf180mcu_fd_io shorts VSS and DVSS)."
+    },
+    {
+      "net": "vdd33",
+      "group": "supply",
+      "direction": "inout",
+      "ring_slot": "dvdd_pads[0].pad",
+      "edge": "south",
+      "edge_index": 3,
+      "pad_cell": "gf180mcu_fd_io__dvdd",
+      "pad_pin": "DVDD",
+      "core_pin": "DVDD",
+      "core_targets": ["efuse_otp_ctrl/VDD", "efuse_otp_array/vdd33"],
+      "shared_ring_slots": ["dvdd_pads[1].pad", "dvdd_pads[2].pad", "vdd_pads[0].pad"],
+      "notes": "3.3 V +/-10% logic and sense supply (spec/efuse-otp.md section 2). gf180mcu_fd_io shorts VDD and DVDD in one domain across all 4 ring supply pads."
+    },
+    {
+      "net": "dout",
+      "group": "output",
+      "direction": "output",
+      "ring_slot": "bidir[0].pad",
+      "edge": "south",
+      "edge_index": 4,
+      "pad_cell": "gf180mcu_fd_io__bi_24t",
+      "pad_pin": "PAD",
+      "core_pin": "A",
+      "core_targets": ["efuse_otp_ctrl/dout"],
+      "tie_offs": {"OE": "VDD", "IE": "VSS", "CS": "VSS", "SL": "VSS", "PU": "VSS", "PD": "VSS"},
+      "notes": "Last sampled read result, driven out through bidirectional pad configured as output-only."
+    },
+    {
+      "net": "busy",
+      "group": "output",
+      "direction": "output",
+      "ring_slot": "bidir[1].pad",
+      "edge": "south",
+      "edge_index": 5,
+      "pad_cell": "gf180mcu_fd_io__bi_24t",
+      "pad_pin": "PAD",
+      "core_pin": "A",
+      "core_targets": ["efuse_otp_ctrl/busy"],
+      "tie_offs": {"OE": "VDD", "IE": "VSS", "CS": "VSS", "SL": "VSS", "PU": "VSS", "PD": "VSS"},
+      "notes": "Controller operation-in-progress indicator, configured as output-only."
+    },
+    {
+      "net": "vprog",
+      "group": "supply",
+      "direction": "inout",
+      "ring_slot": "analog[0].pad",
+      "edge": "north",
+      "edge_index": 5,
+      "pad_cell": "gf180mcu_fd_io__asig_5p0",
+      "pad_pin": "ASIG5V",
+      "core_pin": "ASIG5V",
+      "core_targets": ["efuse_otp_array/vprog"],
+      "notes": "5.0 V +/-10% program supply (A1, A2 >= 10 mA, DV3). BLOCKING FINDING: gf180mcu_fd_io__asig_5p0 contains ESD diode D3 (ASIG5V -> DVDD), which forward-biases into a 3.3 V DVDD ring. See vprog_path_analysis."
+    },
+    {
+      "net": "rd_en",
+      "group": "control",
+      "direction": "input",
+      "ring_slot": "inputs[3].pad",
+      "edge": "west",
+      "edge_index": 11,
+      "pad_cell": "gf180mcu_fd_io__in_c",
+      "pad_pin": "PAD",
+      "core_pin": "Y",
+      "core_targets": ["efuse_otp_ctrl/rd_en"],
+      "tie_offs": {"PU": "VSS", "PD": "VSS"},
+      "notes": "Rising-edge read request."
+    },
+    {
+      "net": "prog_en",
+      "group": "control",
+      "direction": "input",
+      "ring_slot": "inputs[2].pad",
+      "edge": "west",
+      "edge_index": 12,
+      "pad_cell": "gf180mcu_fd_io__in_c",
+      "pad_pin": "PAD",
+      "core_pin": "Y",
+      "core_targets": ["efuse_otp_ctrl/prog_en"],
+      "tie_offs": {"PU": "VSS", "PD": "VSS"},
+      "notes": "Rising-edge program request."
+    },
+    {
+      "net": "addr[1]",
+      "group": "address",
+      "direction": "input",
+      "ring_slot": "inputs[1].pad",
+      "edge": "west",
+      "edge_index": 15,
+      "pad_cell": "gf180mcu_fd_io__in_c",
+      "pad_pin": "PAD",
+      "core_pin": "Y",
+      "core_targets": ["efuse_otp_ctrl/addr[1]"],
+      "tie_offs": {"PU": "VSS", "PD": "VSS"},
+      "notes": "Row select bit (addr / COLS for 2x2)."
+    },
+    {
+      "net": "addr[0]",
+      "group": "address",
+      "direction": "input",
+      "ring_slot": "inputs[0].pad",
+      "edge": "west",
+      "edge_index": 16,
+      "pad_cell": "gf180mcu_fd_io__in_c",
+      "pad_pin": "PAD",
+      "core_pin": "Y",
+      "core_targets": ["efuse_otp_ctrl/addr[0]"],
+      "tie_offs": {"PU": "VSS", "PD": "VSS"},
+      "notes": "Column select bit (addr % COLS for 2x2)."
+    }
+  ],
+  "ring_slots": {
+    "south": [
+      {"slot": "clk_pad", "cell": "gf180mcu_fd_io__in_s"},
+      {"slot": "rst_n_pad", "cell": "gf180mcu_fd_io__in_c"},
+      {"slot": "dvss_pads[0].pad", "cell": "gf180mcu_fd_io__dvss"},
+      {"slot": "dvdd_pads[0].pad", "cell": "gf180mcu_fd_io__dvdd"},
+      {"slot": "bidir[0].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[1].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[2].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[3].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[4].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[5].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[6].pad", "cell": "gf180mcu_fd_io__bi_24t"}
+    ],
+    "east": [
+      {"slot": "bidir[7].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[8].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[9].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[10].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[11].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[12].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[13].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[14].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "dvss_pads[1].pad", "cell": "gf180mcu_fd_io__dvss"},
+      {"slot": "dvdd_pads[1].pad", "cell": "gf180mcu_fd_io__dvdd"},
+      {"slot": "bidir[15].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[16].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[17].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[18].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[19].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[20].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[21].pad", "cell": "gf180mcu_fd_io__bi_24t"}
+    ],
+    "north": [
+      {"slot": "analog[3].pad", "cell": "gf180mcu_fd_io__asig_5p0"},
+      {"slot": "analog[2].pad", "cell": "gf180mcu_fd_io__asig_5p0"},
+      {"slot": "dvss_pads[2].pad", "cell": "gf180mcu_fd_io__dvss"},
+      {"slot": "dvdd_pads[2].pad", "cell": "gf180mcu_fd_io__dvdd"},
+      {"slot": "analog[1].pad", "cell": "gf180mcu_fd_io__asig_5p0"},
+      {"slot": "analog[0].pad", "cell": "gf180mcu_fd_io__asig_5p0"},
+      {"slot": "bidir[26].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[25].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[24].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[23].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[22].pad", "cell": "gf180mcu_fd_io__bi_24t"}
+    ],
+    "west": [
+      {"slot": "bidir[37].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[36].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[35].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[34].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[33].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[32].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[31].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[30].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[29].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[28].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "bidir[27].pad", "cell": "gf180mcu_fd_io__bi_24t"},
+      {"slot": "inputs[3].pad", "cell": "gf180mcu_fd_io__in_c"},
+      {"slot": "inputs[2].pad", "cell": "gf180mcu_fd_io__in_c"},
+      {"slot": "vss_pads[0].pad", "cell": "gf180mcu_fd_io__dvss"},
+      {"slot": "vdd_pads[0].pad", "cell": "gf180mcu_fd_io__dvdd"},
+      {"slot": "inputs[1].pad", "cell": "gf180mcu_fd_io__in_c"},
+      {"slot": "inputs[0].pad", "cell": "gf180mcu_fd_io__in_c"}
+    ]
+  },
+  "vprog_path_analysis": {
+    "assumption_id": "DV3",
+    "pad_cell": "gf180mcu_fd_io__asig_5p0",
+    "ring_slot": "analog[0].pad",
+    "program_voltage": {
+      "nominal_v": 5.0,
+      "min_v": 4.5,
+      "max_v": 5.5,
+      "status": "assumption",
+      "source": "spec/efuse-otp.md section 2, assumption A1 (5.0 V +/-10%, no PDK fuse-blow spec)"
+    },
+    "program_current": {
+      "min_ma": 10.0,
+      "pulse_width_us": [1.0, 100.0],
+      "status": "assumption",
+      "source": "spec/efuse-otp.md section 2, assumptions A2 (>= 10 mA) and A3 (1-100 us), no PDK source"
+    },
+    "voltage_domain_check": {
+      "verdict": "FAIL_ON_3V3_RING",
+      "summary": "gf180mcu_fd_io__asig_5p0 cannot carry 5.0 V +/-10% on a 3.3 V DVDD ring because ESD clamp diode D3 (ASIG5V -> DVDD) forward-biases by 0.87 to 2.53 V across the supply corners.",
+      "pdk_subcircuit": {
+        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.ref/gf180mcu_fd_io/cdl/gf180mcu_fd_io.cdl and spice/gf180mcu_fd_io.spice",
+        "diodes": [
+          {
+            "name": "D2",
+            "anode": "DVSS",
+            "cathode": "ASIG5V",
+            "model": "diode_nd2ps_06v0",
+            "m": 4.0,
+            "area_m2": 1.5e-10,
+            "pj_m": 1.06e-4
+          },
+          {
+            "name": "D3",
+            "anode": "ASIG5V",
+            "cathode": "DVDD",
+            "model": "diode_pd2nw_06v0",
+            "m": 4.0,
+            "area_m2": 1.5e-10,
+            "pj_m": 1.06e-4
+          }
+        ]
+      },
+      "diode_model": {
+        "model": "diode_pd2nw_06v0",
+        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.tech/ngspice/sm141064.ngspice",
+        "bv_v": 10.5,
+        "pb_v": 0.76836,
+        "n": 1.0058,
+        "rs_ohm_m2": 2.0e-10,
+        "effective_rs_ohm_at_m4": 0.3333
+      },
+      "ring_coupling": {
+        "source": "wafer-space/gf180mcu-project-template @ 01a69b1d: src/chip_top.sv (assign VDD = DVDD; assign VSS = DVSS)",
+        "vdd33_range_v": [2.97, 3.63],
+        "forward_bias_vprog_minus_dvdd_v": [0.87, 2.53],
+        "behavior": "Even at the least-severe supply corner (vprog=4.5 V, DVDD=3.63 V), V(ASIG5V) - V(DVDD) = +0.87 V exceeds D3 turn-on (~0.70-0.80 V). At nominal (5.0 V vs 3.3 V, delta +1.70 V) and worst-case (5.5 V vs 2.97 V, delta +2.53 V), D3 conducts heavily with ~0.33 ohm series resistance, clamping ASIG5V near DVDD + 0.8 V and injecting program current into the 3.3 V DVDD/VDD supply rail."
+      },
+      "separate_domain_required": true,
+      "resolution_options": [
+        "Isolated 5 V IO domain island on the pad ring flanked by gf180mcu_fd_io__brk2 / gf180mcu_fd_io__brk5 breaker cells (breaks DVDD/VDD buses while keeping VSS continuous; requires deviating from the default single-domain wafer.space CoB ring).",
+        "Dual-domain IO pad library (gf180mcu_ocd_io) with DVDD = 5.0 V and core VDD = 3.3 V (DVDD >= VDD), keeping D3 reverse-biased (bv = 10.5 V); marked experimental in template README and requires 5 V-compatible external IO levels.",
+        "On-chip charge pump (sibling gf180-charge-pump) generating vprog internally from 3.3 V vdd33 so 5 V never enters through a 3.3 V-clamped asig_5p0 pad.",
+        "Running vdd33 at 5.0 V is NOT valid because efuse_otp_array uses 3.3 V thin-oxide devices (pfet_03v3, nfet_03v3) in efuse_ls, efuse_coldrv, efuse_comp, and efuse_sense."
+      ]
+    },
+    "current_rating_check": {
+      "verdict": "METAL_EM_PASS_BUT_UNRATED_IN_LIB",
+      "lib_rating": {
+        "drive_current": 0,
+        "status": "undocumented_in_pdk_lib",
+        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.ref/gf180mcu_fd_io/lib/gf180mcu_fd_io__tt_025C_3v30.lib (passive analog pad; no DC current limit stated in .lib or .lef)"
+      },
+      "lef_and_gds_geometry": {
+        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.ref/gf180mcu_fd_io/lef/gf180mcu_fd_io__asig_5p0.lef and gds/gf180mcu_fd_io.gds",
+        "bondpad_m5_um": [60.0, 60.0],
+        "core_m2_strip_count": 8,
+        "core_m2_strip_width_um": 2.54,
+        "core_m2_total_width_um": 20.32,
+        "vias_under_bondpad": {"via4": 4872, "via3": 4872, "via2": 9744}
+      },
+      "em_limits_125c": {
+        "source": "GF180MCU DRM section 14.2 tables 14.3-14.4 (cited in layout/variant-2x2/efuse_otp_array.report.json)",
+        "m1_to_m4_ma_per_um": 0.67,
+        "m5_9k_ma_per_um": 1.21,
+        "via_0p26_ma_each": 0.18,
+        "core_m2_dc_limit_ma": 13.6144,
+        "bondpad_m5_dc_limit_ma": 72.6,
+        "comparison_vs_a2": "13.61 mA continuous DC EM limit on the 8 parallel Metal2 core-side ports exceeds A2 (10 mA, assumption) even at 100% duty cycle; programming is a pulsed event (A3 = 1-100 us). Peak/ESD-rail current rating beyond DRM 14.2 steady-state EM is undocumented in the open PDK and treated as unverified."
+      }
+    },
+    "on_die_devices": [
+      {
+        "instance": "efuse_coldrv__Mdrv",
+        "device": "pfet_06v0",
+        "sizing": "W=100 um x m=3 (300 um), L=0.55 um",
+        "voltage_rating_v": 6.0,
+        "rating_ok_for_a1": true,
+        "source": "layout/variant-2x2/efuse_otp_array.report.json; sm141064.ngspice 6.0 V thick-oxide family"
+      },
+      {
+        "instance": "efuse_bitcell__Xsel",
+        "device": "nfet_06v0",
+        "sizing": "W=60 um (6 fingers x 10 um), L=0.70 um",
+        "voltage_rating_v": 6.0,
+        "rating_ok_for_a1": true,
+        "source": "layout/variant-2x2/efuse_otp_array.report.json; sm141064.ngspice 6.0 V thick-oxide family"
+      },
+      {
+        "instance": "efuse_ls (high-voltage stage)",
+        "device": "nfet_06v0 / pfet_06v0",
+        "sizing": "Mn1/Mn2 W=4 um L=0.7 um; Mp1/Mp2 W=1 um L=0.55 um",
+        "voltage_rating_v": 6.0,
+        "rating_ok_for_a1": true,
+        "source": "layout/variant-2x2/efuse_otp_array.report.json"
+      },
+      {
+        "instance": "efuse_coldrv__Mrs, efuse_sense__Msw, efuse_sense__Msel",
+        "device": "nfet_06v0",
+        "sizing": "Mrs/Msw W=4 um L=0.7 um; Msel W=60 um L=0.7 um",
+        "voltage_rating_v": 6.0,
+        "rating_ok_for_a1": true,
+        "source": "layout/variant-2x2/efuse_otp_array.report.json (6.0 V isolation between 5 V bitline and 3.3 V sense)"
+      },
+      {
+        "instance": "efuse_bitcell__Xf",
+        "device": "efuse (PDK primitive)",
+        "sizing": "PLFUSE 0.18 x 1.26 um under EFUSE_MK",
+        "voltage_rating_v": null,
+        "rating_ok_for_a1": null,
+        "status": "assumption",
+        "source": "PDK efuse.gds; no PDK compact programming model or blow-current spec (CLAUDE.md; A1/A2/A3 are assumptions)"
+      }
+    ]
+  },
+  "section8_status": {
+    "source": "spec/demo-variant.md section 8",
+    "pad_ring": {
+      "status": "handled",
+      "detail": "56 foundry pads, 4 corners, and abutted ring fillers placed from gf180mcu_fd_io at wafer-space/gf180mcu-project-template @ 01a69b1d slot_0p5x0p5.yaml; all 56 bondpad openings match mask_0p5x0p5.gds with XOR=0. vprog voltage-domain conflict (DV3) remains an open finding."
+    },
+    "seal_ring": {
+      "status": "not handled",
+      "detail": "26 um perimeter keepout margin is reserved inside [0, 0, 1936, 2531] um, but seal-ring geometry and GUARD_RING_MK (167/5) are not inserted."
+    },
+    "esd": {
+      "status": "not handled",
+      "detail": "Foundry gf180mcu_fd_io pad cells include cell-internal ESD diodes and power clamps, but die-level ESD verification, secondary core-clamp routing, and isolated 5 V vprog ESD architecture (resolving the asig_5p0 D3 clamp conflict) are not handled."
+    },
+    "power_ring": {
+      "status": "not handled",
+      "detail": "Pad-ring DVDD/DVSS/VDD/VSS rails are abutted through corners and fillers, but the template 25 um Metal3/Metal4 core power ring (PDN_CORE_RING), pad-to-core supply straps, and vprog trunk routing are not drawn."
+    }
+  },
+  "precheck_checklist": [
+    {
+      "id": "top_level_cell",
+      "requirement": "Single top-level cell matching --top argument (precheck scripts/klayout/check_top.py)",
+      "status": "met",
+      "evidence": "die_top.gds has exactly 1 top cell named 'die_top'."
+    },
+    {
+      "id": "origin_and_dbu",
+      "requirement": "Layout origin at (0, 0) and DBU = 0.001 um (precheck scripts/klayout/check_size.py)",
+      "status": "met",
+      "evidence": "PR_bndry and top bbox start at (0.0, 0.0) with dbu = 0.001 um."
+    },
+    {
+      "id": "slot_dimensions",
+      "requirement": "Die outline matches slot 0p5x0p5: 1936.0 x 2531.0 um (precheck scripts/klayout/check_size.py)",
+      "status": "met",
+      "evidence": "Top bbox is (0.0, 0.0) -> (1936.0, 2531.0) um; all cells contained inside."
+    },
+    {
+      "id": "forbidden_layers",
+      "requirement": "Max metal Metal5; no Via5 (82/0), MetalTop (53/0), ESD (24/0), or FuseWindow_D/POLYFUSE (96/0) (precheck scripts/klayout/check_size.py)",
+      "status": "met",
+      "evidence": "All four forbidden layers have 0 shapes in die_top.gds (eFuse uses PLFUSE 80/5 and EFUSE_MK 125/5; IO pads use ESD_MK 24/5)."
+    },
+    {
+      "id": "seal_ring_guard_ring_mk",
+      "requirement": "Seal ring present with required GUARD_RING_MK (167/5) layer (precheck scripts/klayout/check_size.py)",
+      "status": "not met",
+      "evidence": "GUARD_RING_MK (167/5) shape count is 0; 26 um seal-ring keepout is reserved around all 4 edges (spec/demo-variant.md section 8)."
+    },
+    {
+      "id": "cob_id_and_marker_cells",
+      "requirement": "CoB ID/marker cells present at template coordinates: gf180mcu_ws_ip__qrcode_id, __shuttle_id, __project_id, __marker (precheck scripts/klayout/generate_id.py --cob)",
+      "status": "not met",
+      "evidence": "None of the four wafer.space ID/marker IP cells are instantiated yet."
+    },
+    {
+      "id": "cob_pad_mask",
+      "requirement": "Pad openings (37/0) match golden mask_0p5x0p5.gds (precheck scripts/klayout/check_mask.drc)",
+      "status": "not met",
+      "evidence": "All 56 bondpad openings match mask_0p5x0p5.gds with XOR=0, but the seal-ring perimeter glass opening (3.0, 3.0; 1933.0, 2528.0) is absent until the seal ring is inserted."
+    },
+    {
+      "id": "zero_area_polygons",
+      "requirement": "Zero polygons with area == 0.0 across all layers (precheck scripts/klayout/zero_area.drc)",
+      "status": "met",
+      "evidence": "zero_area.drc reports 0 violations on die_top.gds."
+    },
+    {
+      "id": "klayout_drc",
+      "requirement": "KLayout DRC clean under gf180mcu.drc excluding density/antenna/cup, including all 27 EF.* rules (precheck KLayout.DRC)",
+      "status": "met",
+      "evidence": "layout/drc-die-top.native.report.json: status=clean, 0 violations, all 27 EF.* rules checked."
+    },
+    {
+      "id": "klayout_antenna",
+      "requirement": "KLayout antenna deck clean (precheck KLayout.Antenna)",
+      "status": "met",
+      "evidence": "layout/drc-die-top.antenna.report.json: status=clean, 0 violations."
+    },
+    {
+      "id": "klayout_density",
+      "requirement": "KLayout density deck clean across full die (precheck KLayout.Density)",
+      "status": "not met",
+      "evidence": "layout/drc-die-top.density.report.json: 3 violations (M1.4, M2.4, PL.8) because die-level dummy fill across the empty slot core is not yet inserted."
+    },
+    {
+      "id": "magic_drc",
+      "requirement": "Magic DRC pass (precheck Magic.DRC, advisory with ERROR_ON_MAGIC_DRC=False)",
+      "status": "not checked",
+      "evidence": "Magic DRC is not run by this repo's klt flow."
+    },
+    {
+      "id": "pdk_variant_gf180mcuD",
+      "requirement": "Precheck enforces PDK=gf180mcuD (precheck.py)",
+      "status": "not checked",
+      "evidence": "Native DRC/LVS ran against sim/pdk.json pinned variant gf180mcuC at open_pdks f6eeac7 (same 5LM metal stack and gf180mcu_fd_io cells as gf180mcuD); full wafer.space precheck.py under gf180mcuD has not been executed."
+    },
+    {
+      "id": "top_level_routing_and_pdn",
+      "requirement": "Core-to-pad signal routing, core power ring (PDN_CORE_RING), and resolved 5 V vprog domain (DV3)",
+      "status": "not met",
+      "evidence": "die_top.gds is a placement assembly only; core-to-pad interconnect, core power ring, and the vprog 3.3 V-ring D3 clamp conflict remain to be implemented."
+    }
+  ]
+}

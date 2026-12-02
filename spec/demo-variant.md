@@ -2,9 +2,9 @@
 
 Status: **sizing of the shuttle demonstrator variant** (2 × 2, four bits; not the
 product target, see decision 0009). The 2 × 2 controller has been placed
-and routed (PR #473); the 2 × 2 array has no netlist or layout yet (#466), so
-its outline is still scaled from the committed 32 × 8 one. Every figure below
-comes from the committed artifacts through
+and routed (PR #473); the 2 × 2 array has its netlist, layout, DRC and
+candidate LVS (#466), and the generated top is exactly the outline scaled
+below (section 7, DV4). Every figure below comes from the committed artifacts through
 [`layout/demo_variant_size.py`](../layout/demo_variant_size.py) (stdlib only,
 reads no stream): the 32 × 8 reports, plus the `layout/variant-2x2/` DEF and
 report for the measured 2 × 2 controller. Regenerated 2026-11-30 at
@@ -32,7 +32,7 @@ shortfall against A2 (#407) are in that record.
 | Array top `efuse_otp_array`, 32 rows × 8 columns | bbox −20.89, −122.00 → 1083.68, 699.44 µm: 1104.57 × 821.44 µm, 0.9073 mm² | `layout/efuse_otp_array.report.json` |
 | Column pitch, row pitch | 135.71 µm, 21.92 µm | same |
 | Controller `efuse_otp_ctrl` (`ROWS` 32, `COLS` 8, `AW` 8) | DIEAREA 330710 × 330710 DBU at 2000 DBU/µm: 165.355 µm square, 0.0273 mm²; core 20468 µm²; 59 pins | `layout/efuse_otp_ctrl.def`, `layout/pnr-report.json` |
-| Die-level pads | None recorded: the repo has no die-level integration top (`layout/README.md`). The committed design would need 17 (9 + 8 address bits). | — |
+| Die-level pads | The 32 × 8 design would need 17 (9 + 8 address bits). The committed die assembly is for the 2 × 2 demonstrator (#468). | — |
 
 These reproduce the issue's 0.907 mm² and 0.0273 mm².
 
@@ -154,8 +154,8 @@ row is excluded because it has no row select, one column symmetrically has no
 column select, and 0001 lists "a single row only" among its rejected
 alternatives. The variant uses the committed bitcell, row driver, column
 driver, sense block and controller RTL unchanged; only `ROWS`, `COLS`, `AW`
-and the netlist's instance counts change. It uses 9 of the ring's 48 IO pads
-(eight signals and `vprog` on an analog pad) and 2 of its 8 power pads. Area
+and the netlist's instance counts change. Its pin map allocates 9 of the ring's
+48 IO pads (eight signals and `vprog`) and 2 of its 8 power pads. Area
 does not separate it from 2 × 4 or 4 × 4 (6.9 % and 8.7 % of the same core on
 the same die), so those stay open: each
 adds a 2-to-4 column decoder (4 × 4 on both axes) for 2 to 4 more percentage
@@ -170,7 +170,7 @@ Die-level pads of the 2 × 2 variant, from the controller's external pins
 | Pads | Count | Note |
 |---|---|---|
 | `vdd33`, `vss` | 2 | 3.3 V logic and sense supply and return (spec section 2). The controller's `VDD` and the array's `vdd33` are treated as one domain. |
-| `vprog` | 1 | 5.0 V ±10 % program supply (A1). The default ring has no supply pad for a second domain; one of its four analog pads would carry it (DV3). |
+| `vprog` | 1 | 5.0 V ±10 % program supply (A1). The assigned analog pad forward-biases its ESD diode on the default 3.3 V ring (DV3). |
 | `clk`, `rst` | 2 | 10 MHz clock (0006) and synchronous reset |
 | `prog_en`, `rd_en` | 2 | Rising-edge requests |
 | `addr[1:0]` | 2 | row = `addr / COLS` = `addr[1]`; column = `addr % COLS` = `addr[0]` |
@@ -187,16 +187,17 @@ What the 2 × 2 variant is for, with the pre-silicon claims limited as
 `CLAUDE.md` requires. The 2 × 2 controller has been synthesized, run through
 its bench, placed and routed and timed at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473:
 `rtl/variant-2x2/`, `verification/variant-2x2/`, `layout/variant-2x2/`,
-`sta/variant-2x2/`). The 2 × 2 array has no netlist, layout, DRC, LVS or
-simulation yet (#466), so no claim below is a result for the variant's array.
+`sta/variant-2x2/`). The 2 × 2 array has its netlist, layout, DRC and
+candidate LVS (#466) but no simulation, so no claim below is a result for the
+variant's array.
 
 - **Program path.** Select device, column driver, row driver and supply
   routing delivering at least A2 (≥ 10 mA, an assumption with no PDK source)
   into an intact fuse at the worst PVT corner. The evidence today is the 32 × 8
   schematic corner verification (135 points, minimum 10.8722 mA with an assumed
   20 Ω route resistance; `layout/efuse_otp_array.report.json`). The cells are
-  the same ones, the variant's routed path does not exist yet, and its shorter
-  trunks are not evidence for the 256-bit array (#407).
+  the same ones, the variant's routed path exists (#466) but has not been
+  simulated, and its shorter trunks are not evidence for the 256-bit array (#407).
 - **Sense path.** Clocked comparison against the 400 Ω reference (A6) with
   positive margin over the A4/A5 ranges at every corner, as recorded under
   `sim/sense-margin` and `sim/sense-mc`, on the assumed ranges A4/A5. The
@@ -224,9 +225,9 @@ Cut relative to the 256-bit target:
   is evidence of the scale-up design and is regenerated for the variant's
   parameters; nothing carries over by assertion. The controller part of that
   regeneration is committed: `rtl/variant-2x2/run.sh` has run synthesis, the
-  bench, place and route and STA at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473). The
-  array part is not: the 2 × 2 netlist, top-level route, DRC, LVS probes and
-  simulation are still to be generated (#466).
+  bench, place and route and STA at `ROWS` 2, `COLS` 2, `AW` 2 (PR #473), and
+  the array part's netlist, top-level route, DRC and candidate LVS with its
+  controls are too: `design/variant-2x2/run.sh` (#466). Its simulation is not.
 - The 1 kbit stretch is unchanged and later.
 
 ## 7. Assumptions
@@ -249,19 +250,34 @@ Not in `spec/efuse-otp.md`; working values for this report only.
   top-level routing, fill or decap is sized.
 - **DV3.** `vprog` leaves the die through one of the default ring's four
   analog pads (`gf180mcu_fd_io__asig_5p0`) and that pad carries the program
-  current of A2. Its current rating and its behaviour with 5 V on a 3.3 V ring
-  were not read. The template's alternative for separate IO and core supplies,
-  the community `gf180mcu_ocd_io` pad library, is marked experimental there.
+  current of A2. Checked against `open_pdks f6eeac7` (`layout/die-top.md`,
+  `layout/die_top_pinmap.json`): **fails on a 3.3 V ring** —
+  `gf180mcu_fd_io__asig_5p0` contains ESD clamp diode `D3` (`ASIG5V -> DVDD`,
+  `diode_pd2nw_06v0`, `m=4`, `AREA=150e-12 m²`, `R_s ≈ 0.333 Ω`), which
+  forward-biases by `+0.87` to `+2.53 V` across all supply corners when
+  `vprog = 5.0 V ±10 %` and `DVDD = 3.3 V ±10 %` share one `gf180mcu_fd_io`
+  ring domain. Its 8 parallel core-side Metal2 ports (`20.32 µm` total width
+  in `gf180mcu_fd_io__asig_5p0.lef`) satisfy `13.61 mA > 10 mA` (A2) under
+  GF180 DRM §14.2 DC EM at 125 °C (`.lib` gives no explicit current rating),
+  but carrying external 5 V requires either a separate 5 V ring island
+  (`gf180mcu_fd_io__brk2`/`__brk5`), the dual-domain `gf180mcu_ocd_io`
+  library (marked experimental in the template), or internal generation via
+  `gf180-charge-pump`.
 - **DV4.** The committed cells and the fixed periphery are reused unchanged at
   2 × 2, and the top-level router's absolute constants (`TOP_BUS_Y`,
   `TOP_SIG_Y`, the column-local trunk positions in `layout/route_array.py`)
-  stay valid at two rows and two columns. Not checked by generating the layout.
+  stay valid at two rows and two columns. Checked by generating the layout
+  (#466): the 2 × 2 top is 290.31 × 163.84 µm, this model's figure exactly,
+  DRC-clean under the curated and native decks, and every cell it shares with
+  the 32 × 8 stream is identical (`layout/README.md`, "2 × 2 demo variant").
 
 ## 8. Not sized here
 
 Pad ring, seal ring, ESD, power delivery, top-level assembly, and the 2 × 2
-array's own netlist, layout, DRC, LVS and simulation (#466). Each follows
-from 0009 as a variant record.
+array's own simulation (#466 excluded it). See decision 0009 for the variant
+record and the [die assembly report](../layout/die-top.md) for the pad ring,
+placement and outstanding integration work.
 
 The 2 × 2 controller's synthesis, bench, place and route and STA are committed
-(PR #473, section 6); the array's artifacts above are what remain.
+(PR #473, section 6), and so are the array's netlist, layout, DRC and candidate
+LVS (#466, section 6); the array's simulation is what remains.

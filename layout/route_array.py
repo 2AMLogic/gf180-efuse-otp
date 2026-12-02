@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """efuse_bitcell / efuse_row / efuse_otp_array routing.
 
-bitcell_cell, the eight-bit array_row_cell and the M2-M5 route_array_top,
+bitcell_cell, the array_row_cell (one bitcell per column) and the M2-M5
+route_array_top (rows x cols, both from the netlist),
 with their local floorplan constants and top-level via-array helpers (see
 layout/README.md, "efuse_bitcell / efuse_row routing" and "efuse_otp_array
 top-level routing"). The top router taps the other cells' rails at the
@@ -41,8 +42,6 @@ TOP_VIA_PITCH = 0.64  # 0.38 um space >= 0.36 um (V2/V3/V4.2b for >=4x4 arrays)
 TOP_M4_SIG_W = 0.50  # M4 signal bus width (>= 0.28 M4.1; >= 0.12 via enclosure)
 TOP_M5_SIG_W = 0.80  # M5 signal drop width (>= 0.44 9K MT.1; >= 0.5625 um^2 MT.4)
 TOP_TRUNK_W = 10.0  # per-column vertical M5 trunks (bl, vss, vprog; <= 10 um avoids MT.2b)
-TOP_BUS_W = 24.0  # south horizontal main M4 supply buses (vss, vprog; < 30 um MSLOT.1)
-TOP_VDD_BUS_W = 4.0  # south horizontal main M4 vdd33 bus
 TOP_RD_RAIL_W = 2.0  # west vertical M4/M5 supply rails over efuse_rowdrv
 TOP_BL_BAR_W = 4.0  # per-column horizontal M4 bl jumper over efuse_coldrv
 TOP_VPROG_BAR_W = 1.60  # per-column horizontal M4 vprog jumper over efuse_coldrv
@@ -52,10 +51,8 @@ TOP_VPROG_COL_X = (60.0, 70.0)  # column-local M5 vprog feeder x span
 TOP_VDD_COL_X = 110.0  # column-local M5 vdd33 feeder centre x (M3-free over coldrv & sense)
 TOP_SIG_Y = {"prog_strobe": -15.0, "sense_en": -18.0}
 TOP_SA_TAP_Y = {"sense_en": -50.0, "sbl": -44.0}
+# south horizontal main M4 supply buses (24 um vss/vprog, 4 um vdd33; < 30 um MSLOT.1)
 TOP_BUS_Y = {"vss": (-90.0, -66.0), "vprog": (-116.0, -92.0), "vdd33": (-122.0, -118.0)}
-
-# Expected shape of the array top, asserted against the netlist.
-ROWS, COLS = 32, 8
 
 
 def bitcell_cell(b, subckt):
@@ -127,9 +124,7 @@ def bitcell_cell(b, subckt):
     fx = [gs(pout.right * DBU_UM + dx) for dx in BC_N_FUSE_CUT_DX]
     dxs = [gs(d[0] + dx) for dx in BC_N_SEL_CUT_DX]
     fys = _via_center_span(BC_PAD_Y, 3)
-    for x in fx:
-        for y in fys:
-            b._cut(cell, LS_VIA1, x, y)
+    _via_grid(b, cell, LS_VIA1, fx, fys)
     b._box(cell, LS_M2, fx[0] - 0.21, fys[0] - 0.21,
               fx[-1] + 0.21, fys[-1] + 0.21)
     _via_grid(b, cell, LS_VIA1, dxs, [d[1]])
@@ -168,15 +163,16 @@ def bitcell_cell(b, subckt):
     return cell
 
 
-def array_row_cell(b, pitch_x):
-    """efuse_row: 8 bitcells at the column pitch plus the shared rails.
+def array_row_cell(b, pitch_x, cols):
+    """efuse_row: cols bitcells at the column pitch plus the shared rails.
 
     One M2 wl rail below the bitcells (each gate stub drops into it) and
     one M2 vss rail through the select row (each bitcell's ring-east
-    via1s land on it); both span the full row and exit west. The eight
+    via1s land on it); both span the full row and exit west. The cols
     bl lanes are the bitcells' own M3 lanes, one per column, already
-    crossing the wl rail on M3; bl[7] is the west-most column, matching
-    the .subckt pin order (bl[7] first). Labels sit on M1 pads of the
+    crossing the wl rail on M3; bl[cols-1] is the west-most column,
+    matching the .subckt pin order (bl[cols-1] first). Labels sit on M1
+    pads of the
     first bitcell's instances (wl, vss) and on each column's fuse in
     pad (bl[i]).
     """
@@ -188,15 +184,15 @@ def array_row_cell(b, pitch_x):
     # the instances must not be shifted to a different origin.
     bb = bit.bbox()
     assert bb.left == 0, f"efuse_bitcell bbox left {bb.left} != 0"
-    b.place(cell, bit, bb.left * DBU_UM, bb.bottom * DBU_UM, 1, COLS, pitch_x)
-    w = gs((COLS - 1) * pitch_x + b.size(bit)[0])
+    b.place(cell, bit, bb.left * DBU_UM, bb.bottom * DBU_UM, 1, cols, pitch_x)
+    w = gs((cols - 1) * pitch_x + b.size(bit)[0])
     b._box(cell, LS_M2, 0.0, ROW_WL_RAIL_Y[0], w, ROW_WL_RAIL_Y[1])
     b._box(cell, LS_M2, 0.0, ROW_VSS_RAIL_Y[0], w, ROW_VSS_RAIL_Y[1])
     bp = b.bc_ports
     b._label(cell, "wl", bp["wl"][0], bp["wl"][1])
     b._label(cell, "vss", bp["vss"][0], bp["vss"][1])
-    for k in range(COLS):
-        b._label(cell, f"bl[{COLS - 1 - k}]", gs(bp["bl"][0] + k * pitch_x), bp["bl"][1])
+    for k in range(cols):
+        b._label(cell, f"bl[{cols - 1 - k}]", gs(bp["bl"][0] + k * pitch_x), bp["bl"][1])
     b.cells["efuse_row"] = cell
     return cell
 
@@ -215,20 +211,36 @@ def _via_center_span(xc, n):
     return _via_span(xc - (n - 1) * TOP_VIA_PITCH / 2, n)
 
 
-def _m2_to_m5_strip(b, cell, xs, y):
-    """Horizontal row of stacked via2 + M3 pad + via3 + M4 pad + via4 on an
-    existing M2 rail at y, landing into an overlying M5 trunk."""
+def _m2_to_m4_strip(b, cell, xs, y):
+    """Horizontal row of stacked via2 + M3 pad + via3 on an M2 rail at y."""
     _via_grid(b, cell, LS_VIA2, xs, [y])
     b._box(cell, LS_M3, xs[0] - LS_W3 / 2, y - LS_W3 / 2,
            xs[-1] + LS_W3 / 2, y + LS_W3 / 2)
     _via_grid(b, cell, TOP_VIA3, xs, [y])
+
+
+def _m2_to_m5_strip(b, cell, xs, y):
+    """Horizontal row of stacked via2 + M3 pad + via3 + M4 pad + via4 on an
+    existing M2 rail at y, landing into an overlying M5 trunk."""
+    _m2_to_m4_strip(b, cell, xs, y)
     b._box(cell, TOP_M4, xs[0] - LS_W3 / 2, y - LS_W3 / 2,
            xs[-1] + LS_W3 / 2, y + LS_W3 / 2)
     _via_grid(b, cell, TOP_VIA4, xs, [y])
 
 
-def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
-    """Wire the 32 rows, 32 row drivers, 8 column drivers and sense block.
+def _sense_m5_drop(b, cell, x, y_tap, y_bus):
+    """Vertical M5 drop from M4 bus at y_bus to efuse_sense M3 at (x, y_tap)."""
+    b._cut(cell, TOP_VIA3, x, y_tap)
+    b._box(cell, TOP_M4, x - TOP_M4_SIG_W / 2, y_tap - TOP_M4_SIG_W / 2,
+           x + TOP_M4_SIG_W / 2, y_tap + TOP_M4_SIG_W / 2)
+    b._cut(cell, TOP_VIA4, x, y_tap)
+    b._cut(cell, TOP_VIA4, x, y_bus)
+    b._box(cell, TOP_M5, x - TOP_M5_SIG_W / 2, y_tap - TOP_M5_SIG_W / 2,
+           x + TOP_M5_SIG_W / 2, y_bus + TOP_M5_SIG_W / 2)
+
+
+def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, cols):
+    """Wire the rows rows, rows row drivers, cols column drivers and sense block.
 
     Planes (no constituent cell is modified; every subcell uses M1-M3):
       * M2: 32 short L-shaped wl[r] bridges across the rowdrv-to-row gap.
@@ -242,8 +254,11 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
         bl[c] and vss, 10 um vprog feeder, 1.2 um vdd33 feeder), west
         row-driver supply drops, and 0.8 um sense_en / sbl drops to
         efuse_sense.
-    Column k (0..7 west to east) carries index c = COLS - 1 - k (7..0),
-    matching efuse_row's pin order and Xcd[c] / Xarr[r] in the netlist.
+    Column k (0..cols-1 west to east) carries index c = cols - 1 - k,
+    matching efuse_row's pin order and Xcd[c] / Xarr[r] in the netlist;
+    row r (south to north) is Xrd[r] / Xarr[r]. rows and cols are the
+    netlist's (gen_efuse_otp.array_shape): 32 x 8 for the committed
+    stream, 2 x 2 for the demo variant.
     """
     for pair in (TOP_VIA3, TOP_M4, TOP_VIA4, TOP_M5):
         b.layout.layer(*pair)
@@ -258,11 +273,11 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
         b.cd_ports["track_y"], b.cd_ports["rail_x"])
     sa_pins, sa_lbl = b.sa_ports["net_pins"], b.sa_ports["label_at"]
 
-    # 1. Word lines wl[0..31] (M2 L-bridges in the rowdrv-to-row gap) and
-    #    row_sel[0..31] top-level M1 pin labels.
+    # 1. Word lines wl[0..rows-1] (M2 L-bridges in the rowdrv-to-row gap) and
+    #    row_sel[0..rows-1] top-level M1 pin labels.
     x_jog = -1.00
     rd_wl_x = gs(dx_rd + lp["XMn2"]["U0_D"][0])
-    for r in range(ROWS):
+    for r in range(rows):
         y_rd_wl = gs(dy_rd + r * step_y + lp["XMn2"]["U0_D"][1])
         y_row_wl = gs(dy_row + r * step_y + sum(ROW_WL_RAIL_Y) / 2)
         b._box(cell, LS_M2, rd_wl_x, y_rd_wl - LS_W2 / 2,
@@ -277,7 +292,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
         b._label(cell, f"row_sel[{r}]", gs(dx_rd + lp["XMni"]["U0_G"][0]),
                  gs(dy_rd + r * step_y + lp["XMni"]["U0_G"][1]))
 
-    # 2. Row-driver vertical supply rails (M4 over the 32 row drivers,
+    # 2. Row-driver vertical supply rails (M4 over the rows row drivers,
     #    transitioning to M5 at y=-4..-2 down to the south M4 supply buses).
     rd_rails = (
         ("vdd33", -0.80, lp["XMpi"]["TAP_W"][1]),
@@ -288,13 +303,10 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
     for net, x_loc, y_loc in rd_rails:
         xc = gs(dx_rd + x_loc)
         rd_rail_x[net] = xc
-        for r in range(ROWS):
+        for r in range(rows):
             yc = gs(dy_rd + r * step_y + y_loc)
-            b._cut(cell, LS_VIA2, xc, yc)
-            b._box(cell, LS_M3, xc - LS_W3 / 2, yc - LS_W3 / 2,
-                   xc + LS_W3 / 2, yc + LS_W3 / 2)
-            b._cut(cell, TOP_VIA3, xc, yc)
-        y_top = gs(dy_rd + (ROWS - 1) * step_y + y_loc + LS_W3 / 2)
+            _m2_to_m4_strip(b, cell, [xc], yc)
+        y_top = gs(dy_rd + (rows - 1) * step_y + y_loc + LS_W3 / 2)
         b._box(cell, TOP_M4, xc - TOP_RD_RAIL_W / 2, -4.00,
                xc + TOP_RD_RAIL_W / 2, y_top)
         vxs = _via_center_span(xc, 2)
@@ -310,18 +322,18 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
     y_bl_track = gs(dy_cd + cd_ty["bl"])
     y_bl_bar0 = gs(y_bl_track - TOP_BL_BAR_W / 2)
     y_bl_bar1 = gs(y_bl_track + TOP_BL_BAR_W / 2)
-    y_bl_top = gs(dy_row + (ROWS - 1) * step_y + BC_PAD_Y + 0.21)
+    y_bl_top = gs(dy_row + (rows - 1) * step_y + BC_PAD_Y + 0.21)
     mdrv_dx = [p[0] for p in cd_pins["bl"][:3]]
     assert len(mdrv_dx) == 3, f"expected 3 Mdrv drain lanes, got {mdrv_dx}"
     bl_cut_x = [gs(x) for x in BC_BL_CUT_X]
-    for k in range(COLS):
-        c = COLS - 1 - k
+    for k in range(cols):
+        c = cols - 1 - k
         x_col = gs(dx_row + k * step_x)
         x_cd = gs(dx_cd + k * step_x)
-        # M5 trunk covering all 32 rows' bl M3 lanes
+        # M5 trunk covering all rows' bl M3 lanes
         b._box(cell, TOP_M5, x_col, y_bl_bar0,
                x_col + TOP_TRUNK_W, y_bl_top)
-        for r in range(ROWS):
+        for r in range(rows):
             ys = [gs(dy_row + r * step_y + BC_BL_LANE_Y0 + 0.60 + j * TOP_VIA_PITCH)
                   for j in range(4)]
             xs = [gs(x_col + x) for x in bl_cut_x]
@@ -331,11 +343,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
             _via_grid(b, cell, TOP_VIA4, xs, ys)
         # Tap efuse_coldrv[k]'s bl M2 track beside all three Mdrv drains
         for mx in mdrv_dx:
-            cxs = _via_span(x_cd + mx + 1.20, 4)
-            _via_grid(b, cell, LS_VIA2, cxs, [y_bl_track])
-            b._box(cell, LS_M3, cxs[0] - LS_W3 / 2, y_bl_track - LS_W3 / 2,
-                   cxs[-1] + LS_W3 / 2, y_bl_track + LS_W3 / 2)
-            _via_grid(b, cell, TOP_VIA3, cxs, [y_bl_track])
+            _m2_to_m4_strip(b, cell, _via_span(x_cd + mx + 1.20, 4), y_bl_track)
         x_bar1 = gs(x_cd + mdrv_dx[-1] + 1.20 + 3 * TOP_VIA_PITCH + LS_W3 / 2 + 0.20)
         b._box(cell, TOP_M4, x_col, y_bl_bar0, x_bar1, y_bl_bar1)
         _via_grid(b, cell, TOP_VIA4, _via_span(x_col + 1.50, 5),
@@ -346,59 +354,42 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
                  gs(dy_cd + cd_lbl["col_sel"][1]))
 
     # 4. Shared control & sense buses: prog_strobe, sense_en, sbl (M4
-    #    horizontal across all 8 column drivers; M5 drops to efuse_sense).
+    #    horizontal across all cols column drivers; M5 drops to efuse_sense).
     ps_x = cd_pins["prog_strobe"][0][0]
     y_ps = TOP_SIG_Y["prog_strobe"]
     b._box(cell, TOP_M4, gs(dx_cd + ps_x - TOP_M4_SIG_W / 2),
            y_ps - TOP_M4_SIG_W / 2,
-           gs(dx_cd + (COLS - 1) * step_x + ps_x + TOP_M4_SIG_W / 2),
+           gs(dx_cd + (cols - 1) * step_x + ps_x + TOP_M4_SIG_W / 2),
            y_ps + TOP_M4_SIG_W / 2)
-    for k in range(COLS):
+    for k in range(cols):
         b._cut(cell, TOP_VIA3, gs(dx_cd + k * step_x + ps_x), y_ps)
 
     se_cd_x = cd_pins["sense_en"][0][0]
     sa_se_x = gs(dx_sa + sa_pins["sense_en"][0][0])
     y_se = TOP_SIG_Y["sense_en"]
     b._box(cell, TOP_M4, sa_se_x - TOP_M4_SIG_W / 2, y_se - TOP_M4_SIG_W / 2,
-           gs(dx_cd + (COLS - 1) * step_x + se_cd_x + TOP_M4_SIG_W / 2),
+           gs(dx_cd + (cols - 1) * step_x + se_cd_x + TOP_M4_SIG_W / 2),
            y_se + TOP_M4_SIG_W / 2)
-    for k in range(COLS):
+    for k in range(cols):
         b._cut(cell, TOP_VIA3, gs(dx_cd + k * step_x + se_cd_x), y_se)
-    y_sa_se = TOP_SA_TAP_Y["sense_en"]
-    b._cut(cell, TOP_VIA3, sa_se_x, y_sa_se)
-    b._box(cell, TOP_M4, sa_se_x - TOP_M4_SIG_W / 2, y_sa_se - TOP_M4_SIG_W / 2,
-           sa_se_x + TOP_M4_SIG_W / 2, y_sa_se + TOP_M4_SIG_W / 2)
-    b._cut(cell, TOP_VIA4, sa_se_x, y_sa_se)
-    b._cut(cell, TOP_VIA4, sa_se_x, y_se)
-    b._box(cell, TOP_M5, sa_se_x - TOP_M5_SIG_W / 2, y_sa_se - TOP_M5_SIG_W / 2,
-           sa_se_x + TOP_M5_SIG_W / 2, y_se + TOP_M5_SIG_W / 2)
+    _sense_m5_drop(b, cell, sa_se_x, TOP_SA_TAP_Y["sense_en"], y_se)
 
     sbl_cd_x = gs(cd_pins["sbl"][0][0] + 0.08)  # centre of Mrs.S M2 pad
     y_sbl = gs(dy_cd + cd_pins["sbl"][0][1])
     sa_sbl_x = gs(dx_sa + sa_pins["sbl"][-1][0])  # comparator-side M3 lane
     b._box(cell, TOP_M4, sa_sbl_x - TOP_M4_SIG_W / 2, y_sbl - TOP_M4_SIG_W / 2,
-           gs(dx_cd + (COLS - 1) * step_x + sbl_cd_x + TOP_M4_SIG_W / 2),
+           gs(dx_cd + (cols - 1) * step_x + sbl_cd_x + TOP_M4_SIG_W / 2),
            y_sbl + TOP_M4_SIG_W / 2)
-    for k in range(COLS):
+    for k in range(cols):
         xc = gs(dx_cd + k * step_x + sbl_cd_x)
-        b._cut(cell, LS_VIA2, xc, y_sbl)
-        b._box(cell, LS_M3, xc - LS_W3 / 2, y_sbl - LS_W3 / 2,
-               xc + LS_W3 / 2, y_sbl + LS_W3 / 2)
-        b._cut(cell, TOP_VIA3, xc, y_sbl)
-    y_sa_sbl = TOP_SA_TAP_Y["sbl"]
-    b._cut(cell, TOP_VIA3, sa_sbl_x, y_sa_sbl)
-    b._box(cell, TOP_M4, sa_sbl_x - TOP_M4_SIG_W / 2, y_sa_sbl - TOP_M4_SIG_W / 2,
-           sa_sbl_x + TOP_M4_SIG_W / 2, y_sa_sbl + TOP_M4_SIG_W / 2)
-    b._cut(cell, TOP_VIA4, sa_sbl_x, y_sa_sbl)
-    b._cut(cell, TOP_VIA4, sa_sbl_x, y_sbl)
-    b._box(cell, TOP_M5, sa_sbl_x - TOP_M5_SIG_W / 2, y_sa_sbl - TOP_M5_SIG_W / 2,
-           sa_sbl_x + TOP_M5_SIG_W / 2, y_sbl + TOP_M5_SIG_W / 2)
+        _m2_to_m4_strip(b, cell, [xc], y_sbl)
+    _sense_m5_drop(b, cell, sa_sbl_x, TOP_SA_TAP_Y["sbl"], y_sbl)
 
     # 5. Per-column supply trunks (M5) and south horizontal main buses (M4):
     #    vss (10 um M5 per column beside every bitcell's vss exit, 24 um M4 bus),
     #    vprog (10 um M5 per column into all 3 Mdrv taps, 24 um M4 bus),
     #    vdd33 (1.2 um M5 per column, 4 um M4 bus).
-    y_vss_top = gs(dy_row + (ROWS - 1) * step_y + b.bc_ports["source"][1] + 0.40)
+    y_vss_top = gs(dy_row + (rows - 1) * step_y + b.bc_ports["source"][1] + 0.40)
     y_cd_vss = gs(dy_cd + CD_RAIL_Y["vss"])
     y_cd_vdd = gs(dy_cd + CD_RAIL_Y["vdd33"])
     y_cd_vp = gs(dy_cd + CD_RAIL_Y["vprog"])
@@ -407,7 +398,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
     vss_by0, vss_by1 = TOP_BUS_Y["vss"]
     vp_by0, vp_by1 = TOP_BUS_Y["vprog"]
     vdd_by0, vdd_by1 = TOP_BUS_Y["vdd33"]
-    for k in range(COLS):
+    for k in range(cols):
         x_col = gs(dx_row + k * step_x)
         x_cd = gs(dx_cd + k * step_x)
 
@@ -416,11 +407,12 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
         b._box(cell, TOP_M5, vx0, vss_by0, vx1, y_vss_top)
         row_vss_xs = _via_span(x_col + 24.50, 8)
         row_east = gs(dx_row + b.size(b.cells["efuse_row"])[0])
-        for r in range(ROWS):
+        for r in range(rows):
             y_r_vss = gs(dy_row + r * step_y + sum(ROW_VSS_RAIL_Y) / 2)
-            if k == COLS - 1:
-                # efuse_row's vss rail ends at bitcell 7's east edge (973.815);
-                # extend it east on M2 under column 7's vss trunk so all 8 via2s land.
+            if k == cols - 1:
+                # efuse_row's vss rail ends at the last bitcell's east edge
+                # (973.815 um at 8 columns); extend it east on M2 under the
+                # east-most column's vss trunk so all 8 via2s land.
                 b._box(cell, LS_M2, row_east - 0.50,
                        gs(dy_row + r * step_y + ROW_VSS_RAIL_Y[0]),
                           vx1, gs(dy_row + r * step_y + ROW_VSS_RAIL_Y[1]))
@@ -444,11 +436,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
         b._box(cell, TOP_M5, px0, vp_by0, px1, y_cd_vp + TOP_VPROG_BAR_W / 2)
         for start_x in (mdrv_vp_x[0] + 1.20, mdrv_vp_x[1] - 5.00,
                         mdrv_vp_x[1] + 1.20, mdrv_vp_x[2] - 4.40):
-            cxs = _via_span(x_cd + start_x, 6)
-            _via_grid(b, cell, LS_VIA2, cxs, [y_cd_vp])
-            b._box(cell, LS_M3, cxs[0] - LS_W3 / 2, y_cd_vp - LS_W3 / 2,
-                   cxs[-1] + LS_W3 / 2, y_cd_vp + LS_W3 / 2)
-            _via_grid(b, cell, TOP_VIA3, cxs, [y_cd_vp])
+            _m2_to_m4_strip(b, cell, _via_span(x_cd + start_x, 6), y_cd_vp)
         b._box(cell, TOP_M4, gs(x_cd + mdrv_vp_x[0] + 0.99),
                y_cd_vp - TOP_VPROG_BAR_W / 2,
                gs(x_cd + mdrv_vp_x[2] - 0.99),
@@ -529,11 +517,11 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y):
 
     # Three south horizontal main M4 supply buses tying all columns & west rails
     b._box(cell, TOP_M4, rd_rail_x["vss"] - TOP_RD_RAIL_W / 2, vss_by0,
-           gs(dx_row + (COLS - 1) * step_x + TOP_VSS_COL_X[1]), vss_by1)
+           gs(dx_row + (cols - 1) * step_x + TOP_VSS_COL_X[1]), vss_by1)
     b._box(cell, TOP_M4, rd_rail_x["vprog"] - TOP_RD_RAIL_W / 2, vp_by0,
-           gs(dx_row + (COLS - 1) * step_x + TOP_VPROG_COL_X[1]), vp_by1)
+           gs(dx_row + (cols - 1) * step_x + TOP_VPROG_COL_X[1]), vp_by1)
     b._box(cell, TOP_M4, rd_rail_x["vdd33"] - TOP_RD_RAIL_W / 2, vdd_by0,
-           gs(dx_row + (COLS - 1) * step_x + TOP_VDD_COL_X + TOP_VDD_FEED_W / 2),
+           gs(dx_row + (cols - 1) * step_x + TOP_VDD_COL_X + TOP_VDD_FEED_W / 2),
            vdd_by1)
 
     # 6. Top-level port labels on M1 label layer (34/10).
