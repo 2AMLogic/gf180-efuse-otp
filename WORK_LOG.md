@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-03
 
+- **Issue #520** (closed): Put vprog on a separate 5 V ring island with foundry breaker cells (operator ruling)
+- **PR #527**: fix(layout): isolate the 5 V program bond and ground its clamp
 - **Issue #518** (closed): Deduplicate synthetic sense-corner fixtures and consolidate sense_decision tests across sim/lib/test_sense_decision.py and sim/sense-breakeven/test_summarize.py
 - **PR #519**: test(sim): dedupe sense-corner fixtures, move Decide tests
 - **PR #517**: ci: render the layout preview without text labels
