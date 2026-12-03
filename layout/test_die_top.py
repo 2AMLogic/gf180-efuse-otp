@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for layout/gen_die_top.py and layout/die_top_pinmap.json.
 
-Synthetic in-memory/temp-directory fixtures only: no PDK, no OpenROAD, no
-committed GDS required. Pins the 11-pad assignment, 56-slot ring table,
+Uses IO cell trees from the committed die stream and both committed macro
+streams. Runs without the PDK installation or OpenROAD. Pins the 11-pad assignment, 56-slot ring table,
 vprog/DV3 rating analysis, precheck checklist schema, outline containment,
 density_fill collision disambiguation, and byte-identical GDS output.
 
@@ -24,121 +24,6 @@ import order_gds
 
 ROOT = Path(__file__).resolve().parents[1]
 PINMAP_PATH = ROOT / "layout" / "die_top_pinmap.json"
-
-
-def _make_synthetic_gds_set(tmpdir: Path):
-    """Build minimal synthetic IO, 2x2 array, and 2x2 controller GDS streams."""
-    io_path = tmpdir / "io.gds"
-    io_ly = kdb.Layout()
-    io_ly.dbu = 0.001
-    l_pr = io_ly.layer(0, 0)
-    l_pad = io_ly.layer(37, 0)
-    l_m5 = io_ly.layer(81, 0)
-
-    def add_io_cell(name, w_um, h_um, has_pad=False):
-        cell = io_ly.create_cell(name)
-        cell.shapes(l_pr).insert(kdb.Box(0, 0, round(w_um * 1000), round(h_um * 1000)))
-        width = round(w_um * 1000)
-        if name.endswith("__cor"):
-            for lo, hi in (
-                (70, 85),
-                (118, 125),
-                (230, 245),
-                (246, 253),
-                (254, 261),
-                (318, 325),
-            ):
-                lo, hi = lo * 1000, hi * 1000
-                cell.shapes(l_m5).insert(kdb.Box(lo, lo, width, hi))
-                cell.shapes(l_m5).insert(kdb.Box(lo, lo, hi, width))
-            return
-        # Representative LEF rail ports. A breaker passes just the two VSS buses.
-        for lo, hi in ((246, 253), (318, 325)):
-            for layer in (42, 46, 81) if "__brk" in name else (81,):
-                cell.shapes(io_ly.layer(layer, 0)).insert(
-                    kdb.Box(0, lo * 1000, width, hi * 1000)
-                )
-        if "__brk" in name:
-            return
-        for lo, hi in ((70, 85), (118, 125), (230, 245), (254, 261)):
-            cell.shapes(l_m5).insert(kdb.Box(0, lo * 1000, width, hi * 1000))
-        if has_pad:
-            bond = kdb.Box(7_500, 2_000, 67_500, 62_000)
-            cell.shapes(l_pad).insert(bond)
-            cell.shapes(l_m5).insert(bond)
-        if name.endswith(("__dvdd", "__dvss")):
-            power_pad = name.endswith("__dvdd")
-            for x, ys in (
-                (20_000, [121, 257] + ([30] if power_pad else [])),
-                (40_000, [77, 238] + ([] if power_pad else [30, 249, 321])),
-            ):
-                cell.shapes(io_ly.layer(46, 0)).insert(
-                    kdb.Box(
-                        x - 500, min(ys) * 1000 - 500, x + 500, max(ys) * 1000 + 500
-                    )
-                )
-                for y in ys:
-                    cell.shapes(io_ly.layer(41, 0)).insert(
-                        kdb.Box(x - 200, y * 1000 - 200, x + 200, y * 1000 + 200)
-                    )
-            if power_pad:
-                # A Metal2 exit connected through Via2/3/4 to the DVDD bus.
-                cell.shapes(io_ly.layer(36, 0)).insert(
-                    kdb.Box(5000, 120000, 7000, 350000)
-                )
-                for layer in (38, 42, 40, 46, 41):
-                    cell.shapes(io_ly.layer(layer, 0)).insert(
-                        kdb.Box(5500, 120500, 6500, 121500)
-                    )
-
-    for width, name in ((2, "brk2"), (5, "brk5")):
-        add_io_cell("gf180mcu_fd_io__" + name, width, 350)
-    add_io_cell("gf180mcu_fd_io__cor", 355.0, 355.0, has_pad=False)
-    for pad_cell in (
-        "gf180mcu_fd_io__in_s",
-        "gf180mcu_fd_io__in_c",
-        "gf180mcu_fd_io__bi_24t",
-        "gf180mcu_fd_io__asig_5p0",
-        "gf180mcu_fd_io__dvdd",
-        "gf180mcu_fd_io__dvss",
-    ):
-        add_io_cell(pad_cell, 75.0, 350.0, has_pad=True)
-    for w_um, fill_cell in (
-        (10.0, "gf180mcu_fd_io__fill10"),
-        (5.0, "gf180mcu_fd_io__fill5"),
-        (1.0, "gf180mcu_fd_io__fill1"),
-        (0.1, "gf180mcu_fd_io__fillnc"),
-    ):
-        add_io_cell(fill_cell, w_um, 350.0, has_pad=False)
-    io_ly.write(str(io_path))
-
-    # Synthetic 2x2 array with a colliding 'density_fill' subcell
-    arr_path = tmpdir / "efuse_otp_array.gds"
-    arr_ly = kdb.Layout()
-    arr_ly.dbu = 0.001
-    arr_top = arr_ly.create_cell("efuse_otp_array")
-    arr_fill = arr_ly.create_cell("density_fill")
-    arr_fill.shapes(arr_ly.layer(34, 0)).insert(kdb.Box(0, 0, 1000, 1000))
-    arr_top.shapes(arr_ly.layer(34, 0)).insert(
-        kdb.Box(-20_890, -122_000, 269_420, 41_840)
-    )
-    arr_top.insert(kdb.CellInstArray(arr_fill.cell_index(), kdb.Trans(kdb.Point(0, 0))))
-    arr_ly.write(str(arr_path))
-
-    # Synthetic 2x2 controller with a colliding 'density_fill' subcell
-    ctrl_path = tmpdir / "efuse_otp_ctrl.gds"
-    ctrl_ly = kdb.Layout()
-    ctrl_ly.dbu = 0.001
-    ctrl_top = ctrl_ly.create_cell("efuse_otp_ctrl")
-    ctrl_fill = ctrl_ly.create_cell("density_fill")
-    ctrl_fill.shapes(ctrl_ly.layer(36, 0)).insert(kdb.Box(5000, 5000, 7000, 7000))
-    ctrl_top.shapes(ctrl_ly.layer(36, 0)).insert(kdb.Box(0, 0, 121_430, 121_430))
-    ctrl_top.insert(
-        kdb.CellInstArray(ctrl_fill.cell_index(), kdb.Trans(kdb.Point(0, 0)))
-    )
-    ctrl_ly.write(str(ctrl_path))
-
-    return io_path, arr_path, ctrl_path
 
 
 class PinmapAndChecksTests(unittest.TestCase):
@@ -170,6 +55,21 @@ class PinmapAndChecksTests(unittest.TestCase):
         actual_nets = {p["net"] for p in self.pinmap["assigned_pads"]}
         self.assertEqual(actual_nets, expected_nets)
         self.assertEqual(len(self.pinmap["assigned_pads"]), 11)
+
+    def test_controller_to_array_signals(self):
+        # The seven internal nets from spec/demo-variant.md §5 have no pad.
+        expected = {}
+        for pin in (
+            "row_sel[0]",
+            "row_sel[1]",
+            "col_sel[0]",
+            "col_sel[1]",
+            "prog_strobe",
+            "sense_en",
+        ):
+            expected[pin] = [f"efuse_otp_ctrl/{pin}", f"efuse_otp_array/{pin}"]
+        expected["sense_out"] = ["efuse_otp_array/sense_out", "efuse_otp_ctrl/sense_in"]
+        self.assertEqual(self.pinmap["macro_interconnect"], expected)
 
     def test_rejects_duplicate_ring_slot_assignment(self):
         bad = copy.deepcopy(self.pinmap)
@@ -243,19 +143,29 @@ class PinmapAndChecksTests(unittest.TestCase):
             )
 
 
-class SyntheticAssemblyTests(unittest.TestCase):
+class RoutedAssemblyTests(unittest.TestCase):
     def test_assemble_die_top_containment_pad_positions_disambiguation_and_determinism(
         self,
     ):
         pinmap = gdt.load_pinmap(PINMAP_PATH)
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
-            io_gds, arr_gds, ctrl_gds = _make_synthetic_gds_set(t)
+            # Import only the foundry cells from the die. Routing is regenerated.
+            io_gds = ROOT / "layout/die_top.gds"
+            arr_gds = ROOT / pinmap["macros"][gdt.routing.ARRAY]["source_gds"]
+            ctrl_gds = ROOT / pinmap["macros"][gdt.routing.CTRL]["source_gds"]
             out1 = t / "die_top_1.gds"
             out2 = t / "die_top_2.gds"
             rep1 = gdt.assemble_die_top(pinmap, io_gds, arr_gds, ctrl_gds, out1)
             rep2 = gdt.assemble_die_top(pinmap, io_gds, arr_gds, ctrl_gds, out2)
             self.assertEqual(rep1, rep2)
+            self.assertEqual(len(rep1["route_endpoints"]), 18)
+            self.assertEqual(sum(map(len, rep1["route_endpoints"].values())), 69)
+            em = rep1["program_sections"]
+            self.assertEqual(em["cuts_per_level"], {"via2": 676, "via3": 676})
+            self.assertEqual(em["m4_trunk_width_um"], 18)
+            self.assertGreaterEqual(em["limiting_metal_ma"], 10)
+            self.assertGreaterEqual(em["limiting_via_bank_ma"], 10)
 
             b1 = order_gds.order_boundaries(out1.read_bytes())
             b2 = order_gds.order_boundaries(out2.read_bytes())
@@ -292,35 +202,62 @@ class SyntheticAssemblyTests(unittest.TestCase):
             ctrl_fill = ly.cell("efuse_otp_ctrl__density_fill")
             self.assertIsNotNone(arr_fill)
             self.assertIsNotNone(ctrl_fill)
-            self.assertEqual(arr_fill.shapes(ly.layer(34, 0)).size(), 1)
-            self.assertEqual(arr_fill.shapes(ly.layer(36, 0)).size(), 0)
-            self.assertEqual(ctrl_fill.shapes(ly.layer(36, 0)).size(), 1)
-            self.assertEqual(ctrl_fill.shapes(ly.layer(34, 0)).size(), 0)
+            # Active/poly tiles are untouched by the metal routing. Check both
+            # private copies against their respective sources after GDS roundtrip.
+            for fill, source in ((arr_fill, arr_gds), (ctrl_fill, ctrl_gds)):
+                original = kdb.Layout()
+                original.read(str(source))
+                before = kdb.Region(
+                    original.cell("density_fill").shapes(original.layer(22, 4))
+                )
+                after = kdb.Region(fill.shapes(ly.layer(22, 4)))
+                self.assertTrue((before ^ after).is_empty())
+                self.assertFalse(after.is_empty())
 
             # Verify all 56 bondpad openings land at exact wafer.space 0p5x0p5 coordinates
-            pad_reg = kdb.Region(top.begin_shapes_rec(ly.layer(37, 0)))
-            boxes = [
-                (
-                    round(p.bbox().left * ly.dbu, 3),
-                    round(p.bbox().bottom * ly.dbu, 3),
-                    round(p.bbox().right * ly.dbu, 3),
-                    round(p.bbox().top * ly.dbu, 3),
-                )
-                for p in pad_reg.each()
-            ]
-            self.assertEqual(len(boxes), 56)
-            south = sorted([b for b in boxes if b[1] < 200], key=lambda b: b[0])
-            north = sorted([b for b in boxes if b[3] > 2300], key=lambda b: b[0])
-            west = sorted([b for b in boxes if b[0] < 200], key=lambda b: b[1])
-            east = sorted([b for b in boxes if b[2] > 1700], key=lambda b: b[1])
+            pad_reg = kdb.Region(top.begin_shapes_rec(ly.layer(37, 0))).merged()
+            expected = kdb.Region()
             for i in range(11):
-                x = 418.0 + 104.0 * i
-                self.assertEqual(south[i], (x, 28.0, x + 60, 88.0))
-                self.assertEqual(north[i], (x, 2443.0, x + 60, 2503.0))
+                x = 418 + 104 * i
+                for y in (28, 2443):
+                    expected.insert(kdb.DBox(x, y, x + 60, y + 60).to_itype(ly.dbu))
             for i in range(17):
-                y = 419.5 + 102.0 * i
-                self.assertEqual(west[i], (28.0, y, 88.0, y + 60))
-                self.assertEqual(east[i], (1848.0, y, 1908.0, y + 60))
+                y = 419.5 + 102 * i
+                for x in (28, 1848):
+                    expected.insert(kdb.DBox(x, y, x + 60, y + 60).to_itype(ly.dbu))
+            self.assertEqual(pad_reg.count(), 56)
+            self.assertTrue((expected ^ pad_reg).is_empty())
+
+            # Remove the array clock drop inside the macro-channel gap.
+            # Pad and controller must remain on the same physical cluster.
+            gap = kdb.DBox(896.19, 1229, 896.21, 1230).to_itype(ly.dbu)
+            (drop,) = top.shapes(ly.layer(81, 0)).each_overlapping(gap)
+            saved = drop.polygon
+            drop.delete()
+            extraction = gdt.extract_metal(top)
+            tr, stack = extraction
+            clock = rep1["route_endpoints"]["clk"]
+            for port in ("clk_pad/Y", "efuse_otp_ctrl/clk"):
+                point = kdb.DPoint(*clock[port]["xy_um"])
+                n = tr.probe_net(stack[2], point)
+                self.assertEqual(n.circuit().name, "die_top")
+                if port == "clk_pad/Y":
+                    pad_cluster = n.cluster_id
+                else:
+                    self.assertEqual(n.cluster_id, pad_cluster)
+            with self.assertRaisesRegex(
+                ValueError, r"clk: disconnected efuse_otp_array/clk"
+            ):
+                gdt.check_routes(top, pinmap, extraction)
+            top.shapes(ly.layer(81, 0)).insert(saved)
+
+            # Bridge the two M4 array buses. The probe must name both domains.
+            bridge = top.shapes(ly.layer(46, 0)).insert(
+                kdb.Box(950000, 1240000, 951000, 1256000)
+            )
+            with self.assertRaisesRegex(ValueError, r"short between vdd33 and vprog"):
+                gdt.check_routes(top, pinmap)
+            bridge.delete()
 
             breakers = {
                 i.cell.name: i for i in top.each_inst() if "__brk" in i.cell.name
@@ -338,7 +275,10 @@ class SyntheticAssemblyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "rail isolation"):
                 gdt.check_island_connectivity(top, pinmap)
             east_break.cell = ly.cell("gf180mcu_fd_io__brk5")
-            top.shapes(ly.layer(81, 0)).clear()
+            (strap,) = top.shapes(ly.layer(81, 0)).each_overlapping(
+                kdb.DBox(994, 2259, 995, 2260).to_itype(ly.dbu)
+            )
+            strap.delete()
             with self.assertRaisesRegex(ValueError, "open DVSS/VSS return"):
                 gdt.check_island_connectivity(top, pinmap)
 
