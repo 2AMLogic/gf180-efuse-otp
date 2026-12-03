@@ -190,6 +190,15 @@
       "notes": "Column select bit (addr % COLS for 2x2)."
     }
   ],
+  "macro_interconnect": {
+    "row_sel[0]": ["efuse_otp_ctrl/row_sel[0]", "efuse_otp_array/row_sel[0]"],
+    "row_sel[1]": ["efuse_otp_ctrl/row_sel[1]", "efuse_otp_array/row_sel[1]"],
+    "col_sel[0]": ["efuse_otp_ctrl/col_sel[0]", "efuse_otp_array/col_sel[0]"],
+    "col_sel[1]": ["efuse_otp_ctrl/col_sel[1]", "efuse_otp_array/col_sel[1]"],
+    "prog_strobe": ["efuse_otp_ctrl/prog_strobe", "efuse_otp_array/prog_strobe"],
+    "sense_en": ["efuse_otp_ctrl/sense_en", "efuse_otp_array/sense_en"],
+    "sense_out": ["efuse_otp_array/sense_out", "efuse_otp_ctrl/sense_in"]
+  },
   "ring_slots": {
     "south": [
       {"slot": "clk_pad", "cell": "gf180mcu_fd_io__in_s"},
@@ -285,7 +294,9 @@
       "core_m2_port_widths_um": [9.5, 10.25, 10.25, 10.25, 10.25, 9.5],
       "m2_dc_limit_ma_per_um": 0.67,
       "core_m2_dc_limit_ma": 40.2,
-      "scope": "Sum across all six exits. The array trunk and its EM verification are in #521."
+      "via_dc_limit_ma_per_cut": 0.18,
+      "routed_sections": "Six parallel Metal2 exits total 60 um (40.2 mA). Metal2 header and Metal4 trunk are 18 um (12.06 mA). Stacked Via2/Via3 use 26 x 26 cuts per level (121.68 mA with equal sharing). The intervening 16.5 um square Metal3 plate corresponds to 11.055 mA across its width. Measured sections are in die_top.report.json.",
+      "scope": "Die-added metal up to the array Metal4 program bus. Limits use the 125 C unidirectional rules as a conservative comparison with the 10 mA target. Pulse delivery, current sharing inside the pad and selected-cell resistance are unmeasured."
     },
     "on_die_devices": [
       {
@@ -346,8 +357,8 @@
       "detail": "Island X17 has a metal return to the North[2] ground bond. Die-level ESD qualification and secondary core protection are outstanding."
     },
     "power_ring": {
-      "status": "not handled",
-      "detail": "The ring carries a separate vprog segment. Core PDN, straps and program trunk remain in #521."
+      "status": "handled",
+      "detail": "Separate Metal3 vss and vdd33 core rings feed both macros. The dedicated Metal4 program trunk connects the island to the array."
     }
   },
   "precheck_checklist": [
@@ -432,8 +443,8 @@
     {
       "id": "top_level_routing_and_pdn",
       "requirement": "Core-to-pad signal routing, core power ring (PDN_CORE_RING), and resolved 5 V vprog domain (DV3)",
-      "status": "not met",
-      "evidence": "The 5 V island and its clamp return are connected. Core-to-pad routes, core PDN and program trunk are tracked in #521."
+      "status": "met",
+      "evidence": "die_top.report.json records distinct conductor clusters for all 18 nets and the measured program trunk sections."
     }
   ]
 }

@@ -22,6 +22,10 @@ from pathlib import Path
 
 import klayout.db as kdb
 
+# die-top.sh invokes Python in isolated mode.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import route_die_top as routing
+
 EXPECTED_ASSIGNED_NETS = frozenset(
     (
         "vdd33",
@@ -284,7 +288,50 @@ def _place_ring_edge(
     return filler_count
 
 
-def check_island_connectivity(top, pinmap):
+def extract_metal(top):
+    ly = top.layout()
+    tracer = kdb.LayoutToNetlist(kdb.RecursiveShapeIterator(ly, top, []))
+    # M1, Via1, M2, Via2, M3, Via3, M4, Via4, M5. Exclude all text labels.
+    stack = [
+        tracer.make_polygon_layer(ly.layer(layer, 0), str(layer))
+        for layer in (34, 35, 36, 38, 42, 40, 46, 41, 81)
+    ]
+    for metal in stack[::2]:
+        tracer.connect(metal)
+    for lower, upper in itertools.pairwise(stack):
+        tracer.connect(lower, upper)
+    tracer.extract_netlist()
+
+    return tracer, stack
+
+
+def check_routes(top, pinmap, extraction=None):
+    tracer, stack = extraction if extraction is not None else extract_metal(top)
+    expected = routing.endpoints(pinmap, routing.instances(top, pinmap))
+    groups = {}
+    owners = {}
+    for net, ports in expected.items():
+        cluster = None
+        groups[net] = {}
+        for port, (metal, point) in ports.items():
+            found = tracer.probe_net(stack[2 * (metal - 1)], point)
+            if found is None or found.circuit().name != top.name:
+                raise ValueError(f"{net}: disconnected {port} at {point}")
+            key = found.cluster_id
+            if key in owners and owners[key] != net:
+                raise ValueError(f"short between {owners[key]} and {net} at {port}")
+            if cluster is not None and key != cluster:
+                raise ValueError(f"{net}: disconnected {port} at {point}")
+            owners[key] = net
+            cluster = key
+            groups[net][port] = {
+                "metal": metal,
+                "xy_um": [round(point.x, 4), round(point.y, 4)],
+            }
+    return groups
+
+
+def check_island_connectivity(top, pinmap, extraction=None):
     """Trace unlabeled metal and vias in the placed layout, including the bond return."""
     ly = top.layout()
     geom = pinmap["geometry_um"]
@@ -319,17 +366,7 @@ def check_island_connectivity(top, pinmap):
 
         cuts.append({"cell": island[key], "x_mid_um": mid.x})
 
-    tracer = kdb.LayoutToNetlist(kdb.RecursiveShapeIterator(ly, top, []))
-    # M1, Via1, M2, Via2, M3, Via3, M4, Via4, M5. Exclude all text labels.
-    stack = [
-        tracer.make_polygon_layer(ly.layer(layer, 0), str(layer))
-        for layer in (34, 35, 36, 38, 42, 40, 46, 41, 81)
-    ]
-    for metal in stack[::2]:
-        tracer.connect(metal)
-    for lower, upper in itertools.pairwise(stack):
-        tracer.connect(lower, upper)
-    tracer.extract_netlist()
+    tracer, stack = extraction if extraction is not None else extract_metal(top)
 
     def probe(slot, x, y, layer=-1):
         point = north(slot, x, y)
@@ -522,6 +559,8 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
         }
     check_boxes_disjoint(macro_boxes)
 
+    routing.route_die(top, pinmap)
+
     # Validate top-level outline containment across all placed instances
     top_box = _dbbox_tuple(top.dbbox())
     if top_box != die_area:
@@ -537,12 +576,18 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
             f"expected 1 top cell, found {[c.name for c in ly.top_cells()]}"
         )
 
-    island_connectivity = check_island_connectivity(top, pinmap)
-
     opts = kdb.SaveLayoutOptions()
     opts.gds2_write_timestamps = False
     Path(out_gds).parent.mkdir(parents=True, exist_ok=True)
     ly.write(str(out_gds), opts)
+
+    # Probe the serialized geometry with labels excluded from connectivity.
+    routed = kdb.Layout()
+    routed.read(str(out_gds))
+    physical = routed.top_cell()
+    extraction = extract_metal(physical)
+    connectivity = check_routes(physical, pinmap, extraction)
+    island_connectivity = check_island_connectivity(physical, pinmap, extraction)
 
     pad_opening_count = kdb.Region(top.begin_shapes_rec(ly.layer(37, 0))).count()
     return {
@@ -564,6 +609,8 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
         },
         "macros": placed_macros,
         "island_connectivity": island_connectivity,
+        "route_endpoints": connectivity,
+        "program_sections": routing.program_sections(physical, pinmap),
         "vprog_dv3_verdict": pinmap["vprog_path_analysis"]["voltage_domain_check"][
             "verdict"
         ],

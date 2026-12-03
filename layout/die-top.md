@@ -26,12 +26,12 @@ One committed command builds and checks the stream through the pinned `klt`
 | Artifact | Purpose |
 |---|---|
 | `layout/die_top_pinmap.json` | Machine-readable pin map (11 assigned pads, all 56 ring slots, `vprog`/DV3 rating analysis, §8 status, precheck checklist) |
-| `layout/gen_die_top.py` | Deterministic KLayout assembly script and validation helpers |
+| `layout/gen_die_top.py`, `layout/route_die_top.py` | KLayout assembly, pad and macro routing, and conductor extraction |
 | `layout/die-top.sh` | Single-command build, `--verify`, and `--check` driver |
 | `layout/die_top.gds` | Top-level GDSII stream (`die_top`, `0.001 µm` DBU, `0,0 → 1936,2531 µm`) |
-| `layout/die_top.gds.sha256` | SHA-256 digest (`dcc93551c7164cb3d0d6675725c6e3f4fdd4d0313ea1ca0cc5f8af7f5c3fc821`) |
-| `layout/die_top.report.json` | Placement summary, macro bboxes, instance counts |
-| `layout/die_top.spice` | Structural top-level reference netlist (`die_top`, 11 external nets) |
+| `layout/die_top.gds.sha256` | Routed GDS for #523, SHA-256 `e9dfe3daa06c083e3dd80709739f7ccbe13e02069ea92d0b10df8050e8ea6074` |
+| `layout/die_top.report.json` | Placement, probed ports by net and metal layer, and measured program-trunk sections |
+| `layout/die_top.spice` | Island reference circuit (`die_top` port list, North[5] DVDD pad and both breakers) |
 | `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna,-cup`), 0 violations, 27 `EF.*` rules checked |
 | `layout/drc-die-top.antenna.report.json` | Native PDK `gf180mcu.drc` (`decks=antenna`), 0 violations |
 | `layout/drc-die-top.density.report.json` | Native PDK `gf180mcu.drc` (`decks=density`), 3 violations (`M1.4`, `M2.4`, `PL.8`) |
@@ -60,13 +60,21 @@ Full machine-readable table (including all 56 ring slots): `layout/die_top_pinma
 | 4 | `vdd33` | supply | inout | `dvdd_pads[0].pad` | South[3] | `gf180mcu_fd_io__dvdd` | `efuse_otp_ctrl/VDD`, `efuse_otp_array/vdd33`; shared via ring with `dvdd_pads[1..2]`, `vdd_pads[0]` (3.3 V ±10%) |
 | 5 | `dout` | output | out | `bidir[0].pad` | South[4] | `gf180mcu_fd_io__bi_24t` | `efuse_otp_ctrl/dout` (`OE=VDD`, `IE=CS=SL=PU=PD=VSS`) |
 | 6 | `busy` | output | out | `bidir[1].pad` | South[5] | `gf180mcu_fd_io__bi_24t` | `efuse_otp_ctrl/busy` (`OE=VDD`, `IE=CS=SL=PU=PD=VSS`) |
-| 7 | `vprog` | supply | inout | `analog[0].pad` | North[5] | `gf180mcu_fd_io__dvdd` | Isolated DVDD bond, 5.0 V ±10%. The array trunk is tracked in #521. |
+| 7 | `vprog` | supply | inout | `analog[0].pad` | North[5] | `gf180mcu_fd_io__dvdd` | Isolated DVDD bond, 5.0 V ±10%. Dedicated Metal4 trunk to the array program bus. |
 | 8 | `rd_en` | control | in | `inputs[3].pad` | West[11] | `gf180mcu_fd_io__in_c` | `efuse_otp_ctrl/rd_en` (`PU=PD=VSS`) |
 | 9 | `prog_en` | control | in | `inputs[2].pad` | West[12] | `gf180mcu_fd_io__in_c` | `efuse_otp_ctrl/prog_en` (`PU=PD=VSS`) |
 | 10 | `addr[1]` | address | in | `inputs[1].pad` | West[15] | `gf180mcu_fd_io__in_c` | `efuse_otp_ctrl/addr[1]` (`row = addr / 2`, `PU=PD=VSS`) |
 | 11 | `addr[0]` | address | in | `inputs[0].pad` | West[16] | `gf180mcu_fd_io__in_c` | `efuse_otp_ctrl/addr[0]` (`col = addr % 2`, `PU=PD=VSS`) |
 
 The remaining 6 power/ground pads (`dvss_pads[1..2]`, `vss_pads[0]`, `dvdd_pads[1..2]`, `vdd_pads[0]`) share the continuous ring rails; the remaining 39 signal pads (`bidir[2..37]`, `analog[1..3]`) stay placed in the default CoB ring slots and are unused.
+
+### Routed signals and supplies
+
+Each external signal meets its IO cell at the Metal2 core port. Metal2 pad escapes and Metal4 tracks carry the eight signals to the controller's north edge. The clock track also feeds the array. Seven internal tracks connect the indexed row and column selects, program strobe, sense enable and array sense output. The sense output lands on the controller's `sense_in`. Metal5 drops contact existing array conductors above the device metal. The assembly removes macro dummy-metal tiles within the 2 µm DM.n.3 clearance of new same-layer routes.
+
+Separate Metal3 rings carry `vss` (16 µm wide) and `vdd33` (6 µm wide). Each takes six Metal2 feeds from its south supply pad. Metal5 straps reach the controller supply ports and Metal4 straps reach the array supply buses. The assigned input pads have PU and PD tied low. The output pads have OE tied high and IE, CS, SL, PU and PD tied low.
+
+The generator reopens the GDS and extracts connectivity from Metal1–Metal5 and Via1–Via4 polygons. It uses the placed pin texts to locate the probe points and Metal5 at the center of each supply bond opening to identify its rail. The routing report gives all 69 endpoint coordinates across 18 distinct nets, including the array's Metal1 pins, the controller's Metal2/Metal5 pins, and the shared supply bonds. The regression deletes the array clock drop while preserving the pad-to-controller connection and separately bridges the program and logic buses. Each change fails its corresponding check.
 
 ## 4. `vprog` 5 V path and DV3 / A2 rating check
 
@@ -135,7 +143,17 @@ Sources for these comparisons are the [GF180MCU operating limits](https://gf180m
 
 ### Pad current capacity versus A2
 
-The DVDD LEF exposes six Metal2 ports on the core edge (two × 9.5 µm and four × 10.25 µm). Their aggregate 60 µm supports 40.2 mA at the DRM §14.2 limit of 0.67 mA/µm at 125 °C if the trunk uses all six. The 60 µm Metal5 bond port corresponds to 72.6 mA at 1.21 mA/µm. The trunk, vias and delivered array current require the routed design in #521. [GF180MCU electromigration rules](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_2.html)
+The North[5] DVDD pad connects through all six Metal2 exits to a common header. Stacked Via2 and Via3 banks take the program net to Metal4. The trunk passes east of the array and enters its 24 µm Metal4 program bus. The following measurements come from the generated GDS. The comparison uses the 125 °C unidirectional limits of 0.67 mA/µm for Metal2–Metal4 and 0.18 mA per via cut. [GF180MCU electromigration rules](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_2.html)
+
+| Section | Measured geometry | DC limit |
+|---|---|---:|
+| Foundry Metal5 bond port | 60 µm at 1.21 mA/µm | 72.6 mA |
+| Six Metal2 exits in parallel | 2 × 9.5 µm + 4 × 10.25 µm | 40.2 mA aggregate |
+| Metal2 header and Metal4 trunk through its junction with the array bus | 18 µm minimum on each | 12.06 mA |
+| Intermediate Metal3 landing | 16.5 × 16.5 µm | 11.055 mA across its width |
+| Via2 and Via3 | 26 × 26 cuts on each level | 121.68 mA per bank with equal sharing |
+
+The width check merges the streamed trunk with the placed array's Metal4 program bus. A shifted tap with a 1 µm shared edge still passes connectivity, but its 0.67 mA rating fails the 10 mA target. On the routed die the Metal3 landing sets the smallest calculated metal limit, 1.055 mA above target. Delivered fuse current still depends on the pad, internal array resistance and pulse conditions.
 
 ### On-die program-path device ratings (`layout/variant-2x2/efuse_otp_array.report.json`)
 | Device | Model | Sizing | Rating vs A1 (`≤ 5.5 V`) | Source |
@@ -154,7 +172,7 @@ The DVDD LEF exposes six Metal2 ports on the core edge (two × 9.5 µm and four 
 | Native Antenna | `klt drc --engine klayout` (`gf180mcu.drc`, `decks=antenna`, `run_mode=deep`) | `layout/drc-die-top.antenna.report.json` | **`clean`** (0 violations) | 24 antenna categories checked |
 | Native Density | `klt drc --engine klayout` (`gf180mcu.drc`, `decks=density`, `run_mode=deep`) | `layout/drc-die-top.density.report.json` | **`violations`** (3) | `M1.4`, `M2.4`, `PL.8` (no die-level dummy fill across empty core) |
 | In-die Controller LVS | `klt lvs` (curated, `--top efuse_otp_ctrl` from `die_top.gds`) | `layout/lvs-die-top-ctrl.report.json` | **`match`** (`power: match`) | Verifies placed controller inside `die_top.gds` against `efuse_otp_ctrl.asbuilt.v` |
-| Die-top LVS probe | `klt lvs` (`engine: klayout-runset`, `gf180mcu.lvs`, `run_mode=deep`) | `layout/lvs-die-top.report.json` | **`mismatch`** | 13 checked device classes including `efuse`. The runset reports unmatched pad devices, nets and pins, and skips the die_top comparison. #521 tracks die LVS. |
+| Die-top LVS probe | `klt lvs` (`engine: klayout-runset`, `gf180mcu.lvs`, `run_mode=deep`) | `layout/lvs-die-top.report.json` | **`mismatch`** | 13 checked device classes including `efuse`. The runset reports unmatched pad devices, nets and pins, and skips the die_top comparison. #524 tracks full die LVS. |
 
 **`klayout-tools` gaps observed and tracked (generic issues filed without design detail):**
 1. **Curated `klt drc --deck gf180mcu`:** Does not include `EF.*` rules (only native `gf180mcu.drc` checks `EF.01`..`EF.22b`), and flattens all ~50M contact/via shapes across the 56 foundry pad cells (timing out past 180 s; tracked in `2AMLogic/klayout-tools#8307`). Native `klt drc --engine klayout` in `run_mode=deep` completes cleanly in ~2m22s.
@@ -166,13 +184,13 @@ The DVDD LEF exposes six Metal2 ports on the core edge (two × 9.5 µm and four 
 | Item (`spec/demo-variant.md` §8) | Status | Detail |
 |---|---|---|
 | Pad ring | **handled** | 56 pads, four corners, two breakers and 361 fillers. All 56 bond openings match the slot mask. North[5] supplies an isolated 5 V segment. |
-| Seal ring | **not handled** | The 26 µm perimeter margin is reserved. #521 tracks the seal ring and GUARD_RING_MK. |
+| Seal ring | **not handled** | The 26 µm perimeter margin is reserved. #523 tracks the seal ring and GUARD_RING_MK. |
 | ESD | **not handled** | X17 has a bonded ground return as traced in §4. Die-level ESD withstand and secondary core protection remain open. |
-| Power ring (core PDN) | **not handled** | #521 tracks core supply straps, the core ring and the program trunk from the island. |
+| Power ring (core PDN) | **handled** | Separate Metal3 rings and macro straps are connected. The Metal4 program trunk reaches the array. |
 
 ## 7. wafer.space precheck readiness checklist
 
-Both the original GDS (`4ac6db8ff0cf56a8bce3af26c85e6bd3d16b38e7a3de44b9d314dec6689580c0`) and the island GDS (digest in §1) were run through precheck revision `493be696a6573dc3ff0431f2c5eca061cdbe3733`, with LibreLane from its flake lock (`525d3b4a`) and the pinned gf180mcuD PDK. From the checker checkout, run the following commands once per layout with `GDS` set to its absolute path. [Upstream precheck](https://github.com/wafer-space/gf180mcu-precheck/tree/493be696a6573dc3ff0431f2c5eca061cdbe3733)
+Both the original GDS (`4ac6db8ff0cf56a8bce3af26c85e6bd3d16b38e7a3de44b9d314dec6689580c0`) and the pre-routing island GDS (`dcc93551c7164cb3d0d6675725c6e3f4fdd4d0313ea1ca0cc5f8af7f5c3fc821`) were run through precheck revision `493be696a6573dc3ff0431f2c5eca061cdbe3733`, with LibreLane from its flake lock (`525d3b4a`) and the pinned gf180mcuD PDK. From the checker checkout, run the following commands once per layout with `GDS` set to its absolute path. [Upstream precheck](https://github.com/wafer-space/gf180mcu-precheck/tree/493be696a6573dc3ff0431f2c5eca061cdbe3733)
 
 ```sh
 PDK=gf180mcuD PDK_ROOT="$HOME/.ciel" python3 precheck.py --input "$GDS" --top die_top --slot 0p5x0p5 --cob
@@ -203,4 +221,4 @@ The CoB mask, ID insertion, render, density, zero-area, antenna, Magic/KLayout D
 | KLayout Density (`gf180mcu.drc`, `decks=density`) | **not met** | `layout/drc-die-top.density.report.json`: 3 violations (`M1.4`, `M2.4`, `PL.8`) — no die-level dummy fill |
 | Magic DRC (`Magic.DRC`, advisory `ERROR_ON_MAGIC_DRC=False`) | **not checked** | Magic not run in this repo's `klt` flow |
 | `precheck.py` under `PDK=gf180mcuD` | **met** | Ran with gf180mcuD and CoB on both GDS files. CheckSize stopped at the missing guard-ring marker |
-| Core-to-pad routing, core power ring, and 5 V `vprog` domain (DV3) | **not met** | Island isolation and bonded clamp return verified. #521 tracks core routes, PDN and program trunk |
+| Core-to-pad routing, core power ring, and 5 V `vprog` domain (DV3) | **met** | All signal, tie and supply endpoints share the intended clusters. The island clamp return reaches the North[2] ground bond. |
