@@ -242,11 +242,27 @@ def program_comb(top, island, pin, expected_widths):
     return widths, header
 
 
+def program_m4_path_width(array, layer, trunk, trunk_width):
+    """Measure the narrowest Metal4 section through the array bus, in DBU."""
+    # Probe the interior of route_array's south vprog bus in macro coordinates,
+    # independently of where the die-level tap lands.
+    probe = kdb.DBox(0, -105, 1, -103).to_itype(array.cell.layout().dbu)
+    metal = kdb.Region(array.cell.begin_shapes_rec(layer)).merged()
+    bus = metal.interacting(kdb.Region(probe))
+    # Minimum coherence keeps a corner-only contact as two polygons.
+    path = (trunk + bus.transformed(array.trans)).merged(True, 0)
+    if bus.count() != 1 or path.count() != 1:
+        raise ValueError("program Metal4 trunk does not join the array program bus")
+    narrower = path.width_check(trunk_width)
+    return min((pair.distance() for pair in narrower.each()), default=trunk_width)
+
+
 def program_sections(top, pinmap):
     """Measure the die-added program metal and via banks on the streamed GDS."""
     ly = top.layout()
     pad = next(p for p in pinmap["assigned_pads"] if p["net"] == "vprog")
-    island = instances(top, pinmap)[pad["ring_slot"]]
+    placed = instances(top, pinmap)
+    island = placed[pad["ring_slot"]]
     rating = pinmap["vprog_path_analysis"]["current_rating_check"]
     widths, header = program_comb(
         top, island, pad["core_pin"], rating["core_m2_port_widths_um"]
@@ -264,7 +280,8 @@ def program_sections(top, pinmap):
 
     # Identify the outgoing trunk below the stack, so a separate Metal4
     # patch over some cuts cannot contribute to its current rating.
-    m4 = kdb.Region(top.shapes(ly.layer(METAL[4], 0))).merged()
+    m4_layer = ly.layer(METAL[4], 0)
+    m4 = kdb.Region(top.shapes(m4_layer)).merged()
     straight = (m4 & window(edge - 55, edge - 54)).merged()
     if not straight.is_box():
         raise ValueError("program trunk has no single straight section below the stack")
@@ -272,6 +289,7 @@ def program_sections(top, pinmap):
     trunk_width = straight.bbox().width()
     if not trunk.width_check(trunk_width).is_empty():
         raise ValueError("program trunk narrows below its straight section")
+    path_width = program_m4_path_width(placed[ARRAY], m4_layer, trunk, trunk_width)
 
     cuts = {}
     cut_size = round(0.26 / ly.dbu)
@@ -290,22 +308,21 @@ def program_sections(top, pinmap):
             min(plate.bbox().width(), plate.bbox().height()) * ly.dbu, 3
         ),
         "m4_trunk_width_um": round(trunk_width * ly.dbu, 3),
+        "m4_trunk_to_array_min_width_um": round(path_width * ly.dbu, 3),
         "cuts_per_level": cuts,
     }
     min_metal = min(
         sum(widths),
         sections["m2_header_width_um"],
         sections["m3_landing_side_um"],
-        sections["m4_trunk_width_um"],
+        sections["m4_trunk_to_array_min_width_um"],
     )
-    sections["limiting_metal_ma"] = round(
-        min_metal * rating["m2_dc_limit_ma_per_um"], 3
-    )
-    sections["limiting_via_bank_ma"] = round(
-        min(cuts.values()) * rating["via_dc_limit_ma_per_cut"], 3
-    )
+    metal_ma = min_metal * rating["m2_dc_limit_ma_per_um"]
+    via_ma = min(cuts.values()) * rating["via_dc_limit_ma_per_cut"]
+    sections["limiting_metal_ma"] = round(metal_ma, 5)
+    sections["limiting_via_bank_ma"] = round(via_ma, 3)
     target = pinmap["vprog_path_analysis"]["program_current"]["min_ma"]
-    if min(sections["limiting_metal_ma"], sections["limiting_via_bank_ma"]) < target:
+    if min(metal_ma, via_ma) < target:
         raise ValueError(f"program trunk below {target} mA: {sections}")
     return sections
 

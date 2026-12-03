@@ -191,6 +191,32 @@ class ProgramCapacityTests(unittest.TestCase):
         self.remove_box(46, 958, 2122.2, 978, 2122.4)
         self.assert_capacity_rejected(r"'limiting_via_bank_ma': 4\.68\b")
 
+    def shift_array_tap(self, local_y):
+        # Replace the last bend of the 18 µm trunk. Its end face now abuts
+        # the array bus at x = 1025.71 µm, with the shared width set by y.
+        self.remove_box(46, 990, 1240, 1140, 1290)
+        array = gdt.routing.instances(self.top, self.pinmap)[gdt.routing.ARRAY]
+        tap = array.dtrans * kdb.DPoint(214.71, local_y)
+        east = array.dbbox().right + 40
+        gdt.routing.Wiring(self.top).wire(
+            4, 18, (east, 1290), (east, tap.y), (tap.x, tap.y)
+        )
+
+    def test_shifted_tap_leaves_one_micron_contact(self):
+        self.shift_array_tap(-84)
+        self.assert_capacity_rejected(r"'limiting_metal_ma': 0\.67\b")
+
+    def test_array_bus_contact_sets_metal_limit(self):
+        self.shift_array_tap(-99)
+        sections = gdt.routing.program_sections(self.top, self.pinmap)
+        self.assertEqual(sections["m4_trunk_to_array_min_width_um"], 16)
+        self.assertEqual(sections["limiting_metal_ma"], 10.72)
+
+    def test_array_bus_contact_just_below_target(self):
+        # A 14.925 µm contact rounds to 10.000 mA at three decimal places.
+        self.shift_array_tap(-97.925)
+        self.assert_capacity_rejected(r"'limiting_metal_ma': 9\.99975\b")
+
 
 class RoutedAssemblyTests(unittest.TestCase):
     def test_assemble_die_top_containment_pad_positions_disambiguation_and_determinism(
@@ -213,6 +239,7 @@ class RoutedAssemblyTests(unittest.TestCase):
             em = rep1["program_sections"]
             self.assertEqual(em["cuts_per_level"], {"via2": 676, "via3": 676})
             self.assertEqual(em["m4_trunk_width_um"], 18)
+            self.assertEqual(em["m4_trunk_to_array_min_width_um"], 18)
             self.assertGreaterEqual(em["limiting_metal_ma"], 10)
             self.assertGreaterEqual(em["limiting_via_bank_ma"], 10)
 

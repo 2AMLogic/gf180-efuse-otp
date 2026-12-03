@@ -149,11 +149,11 @@ The North[5] DVDD pad connects through all six Metal2 exits to a common header. 
 |---|---|---:|
 | Foundry Metal5 bond port | 60 µm at 1.21 mA/µm | 72.6 mA |
 | Six Metal2 exits in parallel | 2 × 9.5 µm + 4 × 10.25 µm | 40.2 mA aggregate |
-| Metal2 header and Metal4 trunk | 18 µm each | 12.06 mA |
+| Metal2 header and Metal4 trunk through its junction with the array bus | 18 µm minimum on each | 12.06 mA |
 | Intermediate Metal3 landing | 16.5 × 16.5 µm | 11.055 mA across its width |
 | Via2 and Via3 | 26 × 26 cuts on each level | 121.68 mA per bank with equal sharing |
 
-The smallest calculated metal limit exceeds the assumed 10 mA target by 1.055 mA. These measures cover the die-added interconnect up to the array bus. Delivered fuse current still depends on the pad, internal array resistance and pulse conditions.
+The width check merges the streamed trunk with the placed array's Metal4 program bus. A shifted tap with a 1 µm shared edge still passes connectivity, but its 0.67 mA rating fails the 10 mA target. On the routed die the Metal3 landing sets the smallest calculated metal limit, 1.055 mA above target. Delivered fuse current still depends on the pad, internal array resistance and pulse conditions.
 
 ### On-die program-path device ratings (`layout/variant-2x2/efuse_otp_array.report.json`)
 | Device | Model | Sizing | Rating vs A1 (`≤ 5.5 V`) | Source |
