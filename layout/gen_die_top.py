@@ -14,7 +14,9 @@ importing so neither partition's fill leaks into the other.
 """
 
 import argparse
+import itertools
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -52,6 +54,7 @@ FILLER_CELLS = (
     (1_000, "gf180mcu_fd_io__fill1"),
     (100, "gf180mcu_fd_io__fillnc"),
 )
+BREAKER_WIDTH = {"gf180mcu_fd_io__brk2": 2_000, "gf180mcu_fd_io__brk5": 5_000}
 CORNER_CELL = "gf180mcu_fd_io__cor"
 ALLOWED_PRECHECK_STATUSES = frozenset(("met", "not met", "not checked"))
 
@@ -86,6 +89,10 @@ def validate_pinmap(pinmap):
                 )
             if cell not in ALLOWED_PAD_CELLS:
                 raise ValueError(f"unexpected pad cell {cell!r} at {edge}[{idx}]")
+            if (edge, idx) != ("north", 5) and (
+                "breaker_before" in entry or "breaker_after" in entry
+            ):
+                raise ValueError(f"unexpected breaker at {edge}[{idx}]")
             slot_lookup[slot] = (edge, idx, cell)
 
     assigned = pinmap.get("assigned_pads")
@@ -122,6 +129,22 @@ def validate_pinmap(pinmap):
         missing = sorted(EXPECTED_ASSIGNED_NETS - seen_nets)
         extra = sorted(seen_nets - EXPECTED_ASSIGNED_NETS)
         raise ValueError(f"assigned nets mismatch: missing={missing}, extra={extra}")
+
+    island = ring_slots["north"][5]
+    if slot_lookup.get("analog[0].pad") != (
+        "north",
+        5,
+        "gf180mcu_fd_io__dvdd",
+    ) or not any(
+        p["net"] == "vprog"
+        and p["ring_slot"] == island["slot"]
+        and p["pad_pin"] == "DVDD"
+        for p in assigned
+    ):
+        raise ValueError("vprog requires the DVDD power pad at North[5]")
+    for key in ("breaker_before", "breaker_after"):
+        if island.get(key) not in BREAKER_WIDTH:
+            raise ValueError(f"missing foundry {key} at North[5]")
 
     checklist = pinmap.get("precheck_checklist", [])
     for item in checklist:
@@ -246,11 +269,104 @@ def _place_ring_edge(
     filler_count = 0
     for i, entry in enumerate(entries):
         c0 = _dbu(pad_start + i * pad_pitch)
-        filler_count += _fill_span(pos, c0, place_fn, io_cells)
+        before = entry.get("breaker_before")
+        start = c0 - BREAKER_WIDTH[before] if before else c0
+        filler_count += _fill_span(pos, start, place_fn, io_cells)
+        if before:
+            place_fn(start, BREAKER_WIDTH[before], io_cells[before].cell_index())
         place_fn(c0, pad_w_dbu, io_cells[entry["cell"]].cell_index())
         pos = c0 + pad_w_dbu
+        after = entry.get("breaker_after")
+        if after:
+            place_fn(pos, BREAKER_WIDTH[after], io_cells[after].cell_index())
+            pos += BREAKER_WIDTH[after]
     filler_count += _fill_span(pos, span_end, place_fn, io_cells)
     return filler_count
+
+
+def check_island_connectivity(top, pinmap):
+    """Trace unlabeled metal and vias in the placed layout, including the bond return."""
+    ly = top.layout()
+    geom = pinmap["geometry_um"]
+    pad_width = geom["pad_size"][0]
+    north_y = geom["die_area"][3] - geom["pad_edge_spacing"]
+
+    def north(slot, x, y):
+        # Transform foundry-local pin coordinates through the north pad's R180.
+        right = (
+            geom["horizontal_pad_start"]
+            + slot * geom["horizontal_pad_pitch"]
+            + pad_width
+        )
+        return kdb.DPoint(right - x, north_y - y)
+
+    island = pinmap["ring_slots"]["north"][5]
+    cuts = []
+    for key, side in (("breaker_before", 1), ("breaker_after", -1)):
+        width = BREAKER_WIDTH[island[key]] * ly.dbu
+        mid = north(5, (pad_width if side == 1 else 0) + side * width / 2, 0)
+        centre = mid.to_itype(ly.dbu)
+        x, y = centre.x, centre.y
+        cut = kdb.Box(x, y - _dbu(350), x + 1, y)
+        # The LEF's two VSS stripes are the only M3-M5 metal through each cut.
+        vss = kdb.Region()
+        for lo, hi in ((246, 253), (318, 325)):
+            vss.insert(kdb.Box(x, y - _dbu(hi), x + 1, y - _dbu(lo)))
+        for layer in (42, 46, 81):
+            shapes = top.begin_shapes_rec_touching(ly.layer(layer, 0), cut)
+            if not ((kdb.Region(shapes) & kdb.Region(cut)) ^ vss).is_empty():
+                raise ValueError(f"{key} fails rail isolation on GDS layer {layer}/0")
+
+        cuts.append({"cell": island[key], "x_mid_um": mid.x})
+
+    tracer = kdb.LayoutToNetlist(kdb.RecursiveShapeIterator(ly, top, []))
+    # M1, Via1, M2, Via2, M3, Via3, M4, Via4, M5. Exclude all text labels.
+    stack = [
+        tracer.make_polygon_layer(ly.layer(layer, 0), str(layer))
+        for layer in (34, 35, 36, 38, 42, 40, 46, 41, 81)
+    ]
+    for metal in stack[::2]:
+        tracer.connect(metal)
+    for lower, upper in itertools.pairwise(stack):
+        tracer.connect(lower, upper)
+    tracer.extract_netlist()
+
+    def probe(slot, x, y, layer=-1):
+        point = north(slot, x, y)
+        net = tracer.probe_net(stack[layer], point)
+        if net is None:
+            raise ValueError(f"missing conductor at North[{slot}] {point}")
+        return net.circuit().name, net.cluster_id
+
+    program = probe(5, 37.5, 30)
+    ground = probe(2, 37.5, 30)
+    logic = probe(3, 37.5, 30)
+    if program == logic or program == ground or ground == logic:
+        raise ValueError("short between program, 3.3 V or ground bonds")
+    if (
+        any(probe(5, 0.5, y) != program for y in (121, 257))
+        or probe(5, 6, 348, 2) != program
+    ):
+        raise ValueError("program bond disconnected from island rails or Metal2 exit")
+    for slot in (4, 6):
+        if any(probe(slot, 0.5, y) != logic for y in (121, 257)):
+            raise ValueError(
+                f"DVDD/VDD at North[{slot}] disconnected from the 3.3 V bond"
+            )
+    for slot in (4, 5, 6):
+        if any(probe(slot, 0.5, y) != ground for y in (77, 249, 321)):
+            raise ValueError(
+                f"open DVSS/VSS return from North[{slot}] to the ground bond"
+            )
+
+    return {
+        "breaker_sections": cuts,
+        "through_rails_m3_m4_m5": ["VSS"],
+        "program_bond": island["slot"],
+        "return_bond": pinmap["ring_slots"]["north"][2]["slot"],
+        "logic_bond": pinmap["ring_slots"]["north"][3]["slot"],
+        "distinct_bond_nets": 3,
+    }
 
 
 def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
@@ -281,8 +397,12 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
     ctrl_ly.read(str(ctrl_gds))
 
     io_cells = {}
+    island = pinmap["ring_slots"]["north"][5]
     needed_io = sorted(
-        ALLOWED_PAD_CELLS | {CORNER_CELL} | {name for _, name in FILLER_CELLS}
+        ALLOWED_PAD_CELLS
+        | {island["breaker_before"], island["breaker_after"]}
+        | {CORNER_CELL}
+        | {name for _, name in FILLER_CELLS}
     )
     for cname in needed_io:
         io_cells[cname] = import_cell_tree(ly, io_ly, cname)
@@ -372,6 +492,14 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
             io_cells,
         )
 
+    # Connect the clamp return to the VSS bus inside the R180 power pad.
+    island_origin = kdb.Point(_dbu(h_start + 5 * h_pitch) + pad_w_dbu, _dbu(ry1))
+    island_trans = kdb.Trans(2, False, island_origin)
+    strap = pinmap["vprog_path_analysis"]["voltage_domain_check"][
+        "return_m5_pad_local_um"
+    ]
+    top.shapes(ly.layer(81, 0)).insert(island_trans * kdb.Box(*map(_dbu, strap)))
+
     # Place core macros strictly inside CORE_AREA and check disjointness
     macros_cfg = pinmap["macros"]
     placed_macros = {}
@@ -409,6 +537,8 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
             f"expected 1 top cell, found {[c.name for c in ly.top_cells()]}"
         )
 
+    island_connectivity = check_island_connectivity(top, pinmap)
+
     opts = kdb.SaveLayoutOptions()
     opts.gds2_write_timestamps = False
     Path(out_gds).parent.mkdir(parents=True, exist_ok=True)
@@ -427,11 +557,13 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
             "ring_pads": summary["ring_slot_count"],
             "corners": 4,
             "ring_fillers": filler_count,
+            "ring_breakers": 2,
             "core_macros": len(placed_macros),
             "top_instances": top.child_instances(),
             "pad_openings_layer_37_0": pad_opening_count,
         },
         "macros": placed_macros,
+        "island_connectivity": island_connectivity,
         "vprog_dv3_verdict": pinmap["vprog_path_analysis"]["voltage_domain_check"][
             "verdict"
         ],
@@ -447,7 +579,7 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
     }
 
 
-def write_top_spice(pinmap, out_spice):
+def write_top_spice(pinmap, out_spice, io_spice):
     """Write a structural top-level SPICE netlist for die_top."""
     validate_pinmap(pinmap)
     pins = [p["net"] for p in pinmap["assigned_pads"]]
@@ -455,13 +587,32 @@ def write_top_spice(pinmap, out_spice):
         "* Structural die-level reference netlist for the 2 x 2 demo variant.",
         "* Generated by layout/gen_die_top.py from layout/die_top_pinmap.json.",
         "* Template: wafer-space/gf180mcu-project-template @ 01a69b1d (slot 0p5x0p5).",
-        "* Note: die_top.gds is a placement assembly; core-to-pad interconnect and",
-        "* the vprog 5 V domain isolation (DV3 finding) are not yet routed.",
+        "* Island reference. Core routing and the remaining ring are outside this subcircuit.",
+        "* Xprog ports in foundry order: DVDD (bond), DVSS (clamp return), VSS.",
         "",
         f".subckt {pinmap['top_cell']} {' '.join(pins)}",
-        ".ends",
-        "",
     ]
+    island = pinmap["ring_slots"]["north"][5]
+    instances = [
+        ("Xwest", "vss", island["breaker_before"]),
+        ("Xprog", "vprog vss vss", island["cell"]),
+        ("Xeast", "vss", island["breaker_after"]),
+    ]
+    lines.extend(f"{name} {nets} {cell}" for name, nets, cell in instances)
+    lines.extend([".ends", ""])
+
+    # Keep the reference self-contained and byte-reproducible across PDK roots.
+    library = Path(io_spice).read_text()
+    lines.append(library.split(".SUBCKT", 1)[0].rstrip())
+    for cell in dict.fromkeys(cell for _, _, cell in instances):
+        match = re.search(
+            rf"^\.SUBCKT {re.escape(cell)} .*?^\.ENDS\b[^\n]*",
+            library,
+            flags=re.MULTILINE | re.DOTALL | re.IGNORECASE,
+        )
+        if match is None:
+            raise ValueError(f"missing foundry subcircuit {cell}")
+        lines.extend(["", match[0], ""])
     Path(out_spice).write_text("\n".join(lines))
 
 
@@ -471,6 +622,7 @@ def main(argv=None):
         "--pinmap", required=True, help="Path to layout/die_top_pinmap.json"
     )
     ap.add_argument("--io-gds", required=True, help="Path to PDK gf180mcu_fd_io.gds")
+    ap.add_argument("--io-spice", help="Foundry IO library for the island reference")
     ap.add_argument(
         "--array-gds", required=True, help="Path to 2x2 efuse_otp_array.gds"
     )
@@ -487,7 +639,10 @@ def main(argv=None):
     if args.report:
         Path(args.report).write_text(json.dumps(report, indent=2) + "\n")
     if args.spice:
-        write_top_spice(pinmap, args.spice)
+        library = args.io_spice or (
+            Path(args.io_gds).parent.parent / "spice" / "gf180mcu_fd_io.spice"
+        )
+        write_top_spice(pinmap, args.spice, library)
     print(json.dumps(report, indent=2))
     return 0
 

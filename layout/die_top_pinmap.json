@@ -127,11 +127,11 @@
       "ring_slot": "analog[0].pad",
       "edge": "north",
       "edge_index": 5,
-      "pad_cell": "gf180mcu_fd_io__asig_5p0",
-      "pad_pin": "ASIG5V",
-      "core_pin": "ASIG5V",
+      "pad_cell": "gf180mcu_fd_io__dvdd",
+      "pad_pin": "DVDD",
+      "core_pin": "DVDD",
       "core_targets": ["efuse_otp_array/vprog"],
-      "notes": "5.0 V +/-10% program supply (A1, A2 >= 10 mA, DV3). BLOCKING FINDING: gf180mcu_fd_io__asig_5p0 contains ESD diode D3 (ASIG5V -> DVDD), which forward-biases into a 3.3 V DVDD ring. See vprog_path_analysis."
+      "notes": "Program bond on island DVDD. DVSS is strapped to the continuous VSS rail on Metal5."
     },
     {
       "net": "rd_en",
@@ -229,7 +229,8 @@
       {"slot": "dvss_pads[2].pad", "cell": "gf180mcu_fd_io__dvss"},
       {"slot": "dvdd_pads[2].pad", "cell": "gf180mcu_fd_io__dvdd"},
       {"slot": "analog[1].pad", "cell": "gf180mcu_fd_io__asig_5p0"},
-      {"slot": "analog[0].pad", "cell": "gf180mcu_fd_io__asig_5p0"},
+      {"slot": "analog[0].pad", "cell": "gf180mcu_fd_io__dvdd",
+       "breaker_before": "gf180mcu_fd_io__brk2", "breaker_after": "gf180mcu_fd_io__brk5"},
       {"slot": "bidir[26].pad", "cell": "gf180mcu_fd_io__bi_24t"},
       {"slot": "bidir[25].pad", "cell": "gf180mcu_fd_io__bi_24t"},
       {"slot": "bidir[24].pad", "cell": "gf180mcu_fd_io__bi_24t"},
@@ -258,7 +259,7 @@
   },
   "vprog_path_analysis": {
     "assumption_id": "DV3",
-    "pad_cell": "gf180mcu_fd_io__asig_5p0",
+    "pad_cell": "gf180mcu_fd_io__dvdd",
     "ring_slot": "analog[0].pad",
     "program_voltage": {
       "nominal_v": 5.0,
@@ -274,78 +275,17 @@
       "source": "spec/efuse-otp.md section 2, assumptions A2 (>= 10 mA) and A3 (1-100 us), no PDK source"
     },
     "voltage_domain_check": {
-      "verdict": "FAIL_ON_3V3_RING",
-      "summary": "gf180mcu_fd_io__asig_5p0 cannot carry 5.0 V +/-10% on a 3.3 V DVDD ring because ESD clamp diode D3 (ASIG5V -> DVDD) forward-biases by 0.87 to 2.53 V across the supply corners.",
-      "pdk_subcircuit": {
-        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.ref/gf180mcu_fd_io/cdl/gf180mcu_fd_io.cdl and spice/gf180mcu_fd_io.spice",
-        "diodes": [
-          {
-            "name": "D2",
-            "anode": "DVSS",
-            "cathode": "ASIG5V",
-            "model": "diode_nd2ps_06v0",
-            "m": 4.0,
-            "area_m2": 1.5e-10,
-            "pj_m": 1.06e-4
-          },
-          {
-            "name": "D3",
-            "anode": "ASIG5V",
-            "cathode": "DVDD",
-            "model": "diode_pd2nw_06v0",
-            "m": 4.0,
-            "area_m2": 1.5e-10,
-            "pj_m": 1.06e-4
-          }
-        ]
-      },
-      "diode_model": {
-        "model": "diode_pd2nw_06v0",
-        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.tech/ngspice/sm141064.ngspice",
-        "bv_v": 10.5,
-        "pb_v": 0.76836,
-        "n": 1.0058,
-        "rs_ohm_m2": 2.0e-10,
-        "effective_rs_ohm_at_m4": 0.3333
-      },
-      "ring_coupling": {
-        "source": "wafer-space/gf180mcu-project-template @ 01a69b1d: src/chip_top.sv (assign VDD = DVDD; assign VSS = DVSS)",
-        "vdd33_range_v": [2.97, 3.63],
-        "forward_bias_vprog_minus_dvdd_v": [0.87, 2.53],
-        "behavior": "Even at the least-severe supply corner (vprog=4.5 V, DVDD=3.63 V), V(ASIG5V) - V(DVDD) = +0.87 V exceeds D3 turn-on (~0.70-0.80 V). At nominal (5.0 V vs 3.3 V, delta +1.70 V) and worst-case (5.5 V vs 2.97 V, delta +2.53 V), D3 conducts heavily with ~0.33 ohm series resistance, clamping ASIG5V near DVDD + 0.8 V and injecting program current into the 3.3 V DVDD/VDD supply rail."
-      },
-      "separate_domain_required": true,
-      "resolution_options": [
-        "Isolated 5 V IO domain island on the pad ring flanked by gf180mcu_fd_io__brk2 / gf180mcu_fd_io__brk5 breaker cells (breaks DVDD/VDD buses while keeping VSS continuous; requires deviating from the default single-domain wafer.space CoB ring).",
-        "Dual-domain IO pad library (gf180mcu_ocd_io) with DVDD = 5.0 V and core VDD = 3.3 V (DVDD >= VDD), keeping D3 reverse-biased (bv = 10.5 V); marked experimental in template README and requires 5 V-compatible external IO levels.",
-        "On-chip charge pump (sibling gf180-charge-pump) generating vprog internally from 3.3 V vdd33 so 5 V never enters through a 3.3 V-clamped asig_5p0 pad.",
-        "Running vdd33 at 5.0 V is NOT valid because efuse_otp_array uses 3.3 V thin-oxide devices (pfet_03v3, nfet_03v3) in efuse_ls, efuse_coldrv, efuse_comp, and efuse_sense."
-      ]
+      "verdict": "ISOLATED_5V_ISLAND",
+      "baseline": "On the original shared ring D3 (ASIG5V anode, DVDD cathode) was forward biased by +0.87 to +2.53 V.",
+      "clamp": "X17 in the dvdd power pad discharges to DVSS. A local Metal5 strap joins DVSS to VSS, which crosses both breakers and reaches dvss_pads[2].pad.",
+      "return_m5_pad_local_um": [4, 244, 16, 247]
     },
     "current_rating_check": {
-      "verdict": "METAL_EM_PASS_BUT_UNRATED_IN_LIB",
-      "lib_rating": {
-        "drive_current": 0,
-        "status": "undocumented_in_pdk_lib",
-        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.ref/gf180mcu_fd_io/lib/gf180mcu_fd_io__tt_025C_3v30.lib (passive analog pad; no DC current limit stated in .lib or .lef)"
-      },
-      "lef_and_gds_geometry": {
-        "source": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7: libs.ref/gf180mcu_fd_io/lef/gf180mcu_fd_io__asig_5p0.lef and gds/gf180mcu_fd_io.gds",
-        "bondpad_m5_um": [60.0, 60.0],
-        "core_m2_strip_count": 8,
-        "core_m2_strip_width_um": 2.54,
-        "core_m2_total_width_um": 20.32,
-        "vias_under_bondpad": {"via4": 4872, "via3": 4872, "via2": 9744}
-      },
-      "em_limits_125c": {
-        "source": "GF180MCU DRM section 14.2 tables 14.3-14.4 (cited in layout/variant-2x2/efuse_otp_array.report.json)",
-        "m1_to_m4_ma_per_um": 0.67,
-        "m5_9k_ma_per_um": 1.21,
-        "via_0p26_ma_each": 0.18,
-        "core_m2_dc_limit_ma": 13.6144,
-        "bondpad_m5_dc_limit_ma": 72.6,
-        "comparison_vs_a2": "13.61 mA continuous DC EM limit on the 8 parallel Metal2 core-side ports exceeds A2 (10 mA, assumption) even at 100% duty cycle; programming is a pulsed event (A3 = 1-100 us). Peak/ESD-rail current rating beyond DRM 14.2 steady-state EM is undocumented in the open PDK and treated as unverified."
-      }
+      "source": "gf180mcu_fd_io__dvdd.lef DVDD Metal2 exits and GF180MCU DRM 14.2 (125 C)",
+      "core_m2_port_widths_um": [9.5, 10.25, 10.25, 10.25, 10.25, 9.5],
+      "m2_dc_limit_ma_per_um": 0.67,
+      "core_m2_dc_limit_ma": 40.2,
+      "scope": "Sum across all six exits. The array trunk and its EM verification are in #521."
     },
     "on_die_devices": [
       {
@@ -395,7 +335,7 @@
     "source": "spec/demo-variant.md section 8",
     "pad_ring": {
       "status": "handled",
-      "detail": "56 foundry pads, 4 corners, and abutted ring fillers placed from gf180mcu_fd_io at wafer-space/gf180mcu-project-template @ 01a69b1d slot_0p5x0p5.yaml; all 56 bondpad openings match mask_0p5x0p5.gds with XOR=0. vprog voltage-domain conflict (DV3) remains an open finding."
+      "detail": "56 pads, two breakers and 361 fillers. The North[5] program bond is isolated from both logic rails. All 56 openings match the 0p5x0p5 mask."
     },
     "seal_ring": {
       "status": "not handled",
@@ -403,11 +343,11 @@
     },
     "esd": {
       "status": "not handled",
-      "detail": "Foundry gf180mcu_fd_io pad cells include cell-internal ESD diodes and power clamps, but die-level ESD verification, secondary core-clamp routing, and isolated 5 V vprog ESD architecture (resolving the asig_5p0 D3 clamp conflict) are not handled."
+      "detail": "Island X17 has a metal return to the North[2] ground bond. Die-level ESD qualification and secondary core protection are outstanding."
     },
     "power_ring": {
       "status": "not handled",
-      "detail": "Pad-ring DVDD/DVSS/VDD/VSS rails are abutted through corners and fillers, but the template 25 um Metal3/Metal4 core power ring (PDN_CORE_RING), pad-to-core supply straps, and vprog trunk routing are not drawn."
+      "detail": "The ring carries a separate vprog segment. Core PDN, straps and program trunk remain in #521."
     }
   },
   "precheck_checklist": [
@@ -451,13 +391,13 @@
       "id": "cob_pad_mask",
       "requirement": "Pad openings (37/0) match golden mask_0p5x0p5.gds (precheck scripts/klayout/check_mask.drc)",
       "status": "not met",
-      "evidence": "All 56 bondpad openings match mask_0p5x0p5.gds with XOR=0, but the seal-ring perimeter glass opening (3.0, 3.0; 1933.0, 2528.0) is absent until the seal ring is inserted."
+      "evidence": "Zero XOR on all 56 openings. The full upstream deck reports one missing perimeter glass polygon, 79736 um^2, identical to baseline."
     },
     {
       "id": "zero_area_polygons",
       "requirement": "Zero polygons with area == 0.0 across all layers (precheck scripts/klayout/zero_area.drc)",
       "status": "met",
-      "evidence": "zero_area.drc reports 0 violations on die_top.gds."
+      "evidence": "After the CoB run stopped, the upstream zero_area.drc deck run directly on the island found 0 markers."
     },
     {
       "id": "klayout_drc",
@@ -486,14 +426,14 @@
     {
       "id": "pdk_variant_gf180mcuD",
       "requirement": "Precheck enforces PDK=gf180mcuD (precheck.py)",
-      "status": "not checked",
-      "evidence": "Native DRC/LVS ran against sim/pdk.json pinned variant gf180mcuC at open_pdks f6eeac7 (same 5LM metal stack and gf180mcu_fd_io cells as gf180mcuD); full wafer.space precheck.py under gf180mcuD has not been executed."
+      "status": "met",
+      "evidence": "precheck.py at 493be696 ran with gf180mcuD and --cob. ReadLayout and CheckTopLevel passed. CheckSize rejected missing GUARD_RING_MK on baseline and island. See die-top.md section 7."
     },
     {
       "id": "top_level_routing_and_pdn",
       "requirement": "Core-to-pad signal routing, core power ring (PDN_CORE_RING), and resolved 5 V vprog domain (DV3)",
       "status": "not met",
-      "evidence": "die_top.gds is a placement assembly only; core-to-pad interconnect, core power ring, and the vprog 3.3 V-ring D3 clamp conflict remain to be implemented."
+      "evidence": "The 5 V island and its clamp return are connected. Core-to-pad routes, core PDN and program trunk are tracked in #521."
     }
   ]
 }

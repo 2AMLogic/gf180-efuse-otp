@@ -25,9 +25,10 @@
     "assigned_pads": 11,
     "ring_pads": 56,
     "corners": 4,
-    "ring_fillers": 364,
+    "ring_fillers": 361,
+    "ring_breakers": 2,
     "core_macros": 2,
-    "top_instances": 426,
+    "top_instances": 425,
     "pad_openings_layer_37_0": 56
   },
   "macros": {
@@ -64,7 +65,26 @@
       ]
     }
   },
-  "vprog_dv3_verdict": "FAIL_ON_3V3_RING",
+  "island_connectivity": {
+    "breaker_sections": [
+      {
+        "cell": "gf180mcu_fd_io__brk2",
+        "x_mid_um": 929.5
+      },
+      {
+        "cell": "gf180mcu_fd_io__brk5",
+        "x_mid_um": 1008.0
+      }
+    ],
+    "through_rails_m3_m4_m5": [
+      "VSS"
+    ],
+    "program_bond": "analog[0].pad",
+    "return_bond": "dvss_pads[2].pad",
+    "logic_bond": "dvdd_pads[2].pad",
+    "distinct_bond_nets": 3
+  },
+  "vprog_dv3_verdict": "ISOLATED_5V_ISLAND",
   "section8_status": {
     "pad_ring": "handled",
     "seal_ring": "not handled",
@@ -72,8 +92,8 @@
     "power_ring": "not handled"
   },
   "precheck_counts": {
-    "met": 7,
+    "met": 8,
     "not met": 5,
-    "not checked": 2
+    "not checked": 1
   }
 }
