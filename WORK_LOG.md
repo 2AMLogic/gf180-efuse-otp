@@ -4,6 +4,14 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-03
+
+- **Issue #518** (closed): Deduplicate synthetic sense-corner fixtures and consolidate sense_decision tests across sim/lib/test_sense_decision.py and sim/sense-breakeven/test_summarize.py
+- **PR #519**: test(sim): dedupe sense-corner fixtures, move Decide tests
+- **PR #517**: ci: render the layout preview without text labels
+- **Issue #514** (closed): Deduplicate manifest, report, and git fixture boilerplate in scripts/ci/test_check_attest_pins.py
+- **PR #516**: test(ci): extract fixture helpers in test_check_attest_pins.py
+
 ### 2026-12-02
 
 - **Issue #506** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
