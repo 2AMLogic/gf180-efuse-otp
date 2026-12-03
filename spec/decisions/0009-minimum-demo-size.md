@@ -62,10 +62,16 @@ claimed.
   The program and sense paths still need simulation on the variant's own
   extracted routing, including the EE key's requested check of the one-hot row
   and column pair at each of the four addresses.
-- **Die (#468, closed by PR #494).** The die top places the array, controller
-  and slot pad ring. The intended 5 V program pad forward-biases its ESD
-  diode on the 3.3 V ring. The 5 V path and core-to-pad routing remain open.
-  See [the assembly and pad findings](../../layout/die-top.md).
+- **Die (#468).** The original assembly (#494, 2026-12-01) placed the array,
+  controller and slot pad ring. Applying 5 V to its analog program pad
+  forward-biased the ESD diode to the shared 3.3 V ring. On 2026-12-03,
+  #527 placed a dedicated DVDD pad at North[5] on an isolated 5 V island,
+  and #528 routed the signals, supplies and program trunk. The die extraction
+  identifies 69 endpoints on 18 nets, with the program bond and the array's
+  `vprog` pin on the same net. The Metal3 landing sets the calculated metal
+  limit of 11.055 mA. Verifying A2 still requires measuring the selected-fuse
+  current at the worst corner in the extracted 2 × 2 array simulation.
+  See the [routed die report](../../layout/die-top.md).
 
 ## Conservatism: how the variant ties to the committed 32 × 8 evidence
 

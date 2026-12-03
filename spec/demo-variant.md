@@ -252,8 +252,11 @@ Not in `spec/efuse-otp.md`; working values for this report only.
   to +2.53 V. The operator selected a separate 5 V island in #520. The
   placed DVDD power pad at North[5] preserves the bond opening and has a
   bonded clamp return through VSS. Its six Metal2 exits total 60 µm
-  (40.2 mA aggregate at 125 °C). #521 tracks the program trunk needed to
-  deliver A2 at the array. [Island layout and DC measurements](../layout/die-top.md#4-vprog-5-v-path-and-dv3--a2-rating-check)
+  (40.2 mA aggregate at 125 °C). The routed Metal4 trunk connects those
+  exits to the array's `vprog` bus (#528). The Metal3 landing sets the
+  calculated metal limit of 11.055 mA at 125 °C. The worst-corner current
+  through the selected fuse still needs verification against A2 (≥ 10 mA).
+  [Island layout and program-trunk measurements](../layout/die-top.md#pad-current-capacity-versus-a2)
 - **DV4.** The committed cells and the fixed periphery are reused unchanged at
   2 × 2, and the top-level router's absolute constants (`TOP_BUS_Y`,
   `TOP_SIG_Y`, the column-local trunk positions in `layout/route_array.py`)
