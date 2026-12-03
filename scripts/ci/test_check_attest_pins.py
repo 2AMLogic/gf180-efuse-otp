@@ -56,11 +56,30 @@ def single_input(path, digest):
     return {"path": {"path": path, "scope": "repo"}, "content_hash": digest}
 
 
+def multi_input(root, files):
+    members = [single_input(f, sha_of(root, f)) for f in files]
+    lines = "".join(f"{m['content_hash'].split(':', 1)[1]}  {f}\n"
+                    for m, f in zip(members, files))
+    composite = "sha256:" + hashlib.sha256(lines.encode()).hexdigest()
+    return {"paths": members, "content_hash": composite}, composite
+
+
+def put_manifest(root, evidence):
+    write(root, "signoff/block-manifest.json",
+          json.dumps({"kind": "block-manifest", "evidence": evidence}))
+
+
+def put_report(root, rel, digest=None):
+    report = {"schema_version": 2}
+    if digest is not None:
+        report["provenance"] = {"input": {"content_hash": digest}}
+    write(root, rel, json.dumps(report))
+
+
 def make_root(case):
     root = Path(tempfile.mkdtemp())
     case.addCleanup(shutil.rmtree, root, ignore_errors=True)
-    write(root, "signoff/block-manifest.json",
-          json.dumps({"kind": "block-manifest", "evidence": {}}))
+    put_manifest(root, {})
     return root
 
 
@@ -85,6 +104,15 @@ class Test(unittest.TestCase):
 
     def put_envelope(self, root, rel, env):
         write(root, rel, json.dumps(env, indent=2) + "\n")
+
+    def require_git(self):
+        if shutil.which("git") is None:
+            self.skipTest("git not available")
+
+    def git_init(self, root, *add_paths):
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        if add_paths:
+            subprocess.run(["git", "add", *add_paths], cwd=root, check=True)
 
     # -- the three pin shapes ------------------------------------------------
 
@@ -114,13 +142,9 @@ class Test(unittest.TestCase):
         files = ["rtl/a.v", "rtl/b.gl.v"]
         for f in files:
             write_bytes(root, f, f"module {f}\n".encode())
-        members = [{"path": {"path": f, "scope": "repo"},
-                    "content_hash": sha_of(root, f)} for f in files]
-        lines = "".join(f"{m['content_hash'].split(':', 1)[1]}  {f}\n"
-                        for m, f in zip(members, files))
-        composite = "sha256:" + hashlib.sha256(lines.encode()).hexdigest()
+        prov_input, _ = multi_input(root, files)
         self.put_envelope(root, "signoff/x.attest.json", envelope(
-            prov_input={"paths": members, "content_hash": composite}))
+            prov_input=prov_input))
         problems, stats = self.run_check(root)
         self.assertEqual(problems, [])
         self.assertEqual(stats["pins"], 2)
@@ -335,16 +359,11 @@ class Test(unittest.TestCase):
     def test_manifest_binding_matches_envelope_composite(self):
         root = make_root(self)
         write_bytes(root, "a.src", b"a\n")
-        members = [{"path": {"path": "a.src", "scope": "repo"},
-                    "content_hash": sha_of(root, "a.src")}]
-        lines = f"{sha_of(root, 'a.src').split(':', 1)[1]}  a.src\n"
-        composite = "sha256:" + hashlib.sha256(lines.encode()).hexdigest()
+        prov_input, composite = multi_input(root, ["a.src"])
         self.put_envelope(root, "signoff/x.attest.json", envelope(
-            prov_input={"paths": members, "content_hash": composite}))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"1.digital": {"file": "signoff/x.attest.json",
-                                       "content_hash": composite}}}))
+            prov_input=prov_input))
+        put_manifest(root, {"1.digital": {"file": "signoff/x.attest.json",
+                                          "content_hash": composite}})
         problems, stats = self.run_check(root)
         self.assertEqual(problems, [])
         self.assertEqual(stats["manifest_pins"], 1)
@@ -354,10 +373,8 @@ class Test(unittest.TestCase):
         write_bytes(root, "a.src", b"a\n")
         self.put_envelope(root, "signoff/x.attest.json", envelope(
             prov_input=single_input("a.src", sha_of(root, "a.src"))))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"10": {"file": "signoff/x.attest.json",
-                                "content_hash": "sha256:" + "2" * 64}}}))
+        put_manifest(root, {"10": {"file": "signoff/x.attest.json",
+                                   "content_hash": "sha256:" + "2" * 64}})
         problems, stats = self.run_check(root)
         self.assertEqual(stats["manifest_pins"], 1)
         msgs = [m for m, _ in problems]
@@ -368,22 +385,16 @@ class Test(unittest.TestCase):
 
     def test_manifest_entries_without_hash_skipped(self):
         root = make_root(self)
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {
-                "5.analog": [{"file": "sim/x/records/r.json"}],
-                "6.digital": {"file": None},
-            }}))
+        put_manifest(root, {"5.analog": [{"file": "sim/x/records/r.json"}],
+                            "6.digital": {"file": None}})
         problems, stats = self.run_check(root)
         self.assertEqual(problems, [])
         self.assertEqual(stats["manifest_pins"], 0)
 
     def test_manifest_citing_file_without_provenance_reported(self):
         root = make_root(self)
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"9": {"file": "signoff/attest/gone.envelope.json",
-                               "content_hash": "sha256:" + "3" * 64}}}))
+        put_manifest(root, {"9": {"file": "signoff/attest/gone.envelope.json",
+                                  "content_hash": "sha256:" + "3" * 64}})
         problems, _ = self.run_check(root)
         msgs = [m for m, _ in problems]
         self.assertTrue(any("gone.envelope.json" in m and "provenance" in m
@@ -391,48 +402,30 @@ class Test(unittest.TestCase):
 
     def test_manifest_binds_provenance_bearing_non_envelope(self):
         root = make_root(self)
-        write(root, "layout/report.json", json.dumps({
-            "schema_version": 2,
-            "provenance": {"input": {"content_hash": "sha256:" + "4" * 64}},
-        }))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"4.digital": {"file": "layout/report.json",
-                                       "content_hash": "sha256:" + "4" * 64}}}))
+        put_report(root, "layout/report.json", "sha256:" + "4" * 64)
+        put_manifest(root, {"4.digital": {"file": "layout/report.json",
+                                          "content_hash": "sha256:" + "4" * 64}})
         problems, stats = self.run_check(root)
         self.assertEqual(problems, [])
         self.assertEqual(stats["manifest_pins"], 1)
 
     def test_manifest_stale_non_envelope_binding_reported(self):
         root = make_root(self)
-        write(root, "layout/report.json", json.dumps({
-            "schema_version": 2,
-            "provenance": {"input": {"content_hash": "sha256:" + "4" * 64}},
-        }))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"4.digital": {"file": "layout/report.json",
-                                       "content_hash": "sha256:" + "5" * 64}}}))
+        put_report(root, "layout/report.json", "sha256:" + "4" * 64)
+        put_manifest(root, {"4.digital": {"file": "layout/report.json",
+                                          "content_hash": "sha256:" + "5" * 64}})
         problems, stats = self.run_check(root)
         self.assertEqual(stats["manifest_pins"], 1)
         msgs = [m for m, _ in problems]
         self.assertTrue(any('evidence["4.digital"]' in m for m in msgs), msgs)
 
     def test_manifest_citing_untracked_file_reported(self):
-        if shutil.which("git") is None:
-            self.skipTest("git not available")
+        self.require_git()
         root = make_root(self)
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        write(root, "layout/report.json", json.dumps({
-            "schema_version": 2,
-            "provenance": {"input": {"content_hash": "sha256:" + "4" * 64}},
-        }))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"4.digital": {"file": "layout/report.json",
-                                       "content_hash": "sha256:" + "4" * 64}}}))
-        subprocess.run(["git", "add", "signoff/block-manifest.json"],
-                       cwd=root, check=True)
+        put_report(root, "layout/report.json", "sha256:" + "4" * 64)
+        put_manifest(root, {"4.digital": {"file": "layout/report.json",
+                                          "content_hash": "sha256:" + "4" * 64}})
+        self.git_init(root, "signoff/block-manifest.json")
         problems, stats = self.run_check(root)
         self.assertEqual(stats["manifest_pins"], 1)
         self.assertEqual(len(problems), 1)
@@ -444,17 +437,12 @@ class Test(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_manifest_untracked_cite_without_provenance_reported_once(self):
-        if shutil.which("git") is None:
-            self.skipTest("git not available")
+        self.require_git()
         root = make_root(self)
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        write(root, "layout/report.json", json.dumps({"schema_version": 2}))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"4.digital": {"file": "layout/report.json",
-                                       "content_hash": "sha256:" + "4" * 64}}}))
-        subprocess.run(["git", "add", "signoff/block-manifest.json"],
-                       cwd=root, check=True)
+        put_report(root, "layout/report.json")
+        put_manifest(root, {"4.digital": {"file": "layout/report.json",
+                                          "content_hash": "sha256:" + "4" * 64}})
+        self.git_init(root, "signoff/block-manifest.json")
         problems, stats = self.run_check(root)
         self.assertEqual(stats["manifest_pins"], 1)
         self.assertEqual(len(problems), 1)
@@ -462,34 +450,21 @@ class Test(unittest.TestCase):
 
     def test_manifest_cite_in_non_git_tree_skips_trackedness(self):
         root = make_root(self)
-        write(root, "layout/report.json", json.dumps({
-            "schema_version": 2,
-            "provenance": {"input": {"content_hash": "sha256:" + "4" * 64}},
-        }))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"4.digital": {"file": "./layout/report.json",
-                                       "content_hash": "sha256:" + "4" * 64}}}))
+        put_report(root, "layout/report.json", "sha256:" + "4" * 64)
+        put_manifest(root, {"4.digital": {"file": "./layout/report.json",
+                                          "content_hash": "sha256:" + "4" * 64}})
         problems, stats = self.run_check(root)
         self.assertEqual(problems, [])
         self.assertEqual(stats["manifest_pins"], 1)
 
     def test_manifest_cite_normalises_against_tracked_set(self):
-        if shutil.which("git") is None:
-            self.skipTest("git not available")
+        self.require_git()
         root = make_root(self)
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        write(root, "layout/report.json", json.dumps({
-            "schema_version": 2,
-            "provenance": {"input": {"content_hash": "sha256:" + "4" * 64}},
-        }))
-        write(root, "signoff/block-manifest.json", json.dumps({
-            "kind": "block-manifest",
-            "evidence": {"4.digital": {"file": "./layout/report.json",
-                                       "content_hash": "sha256:" + "4" * 64}}}))
-        subprocess.run(["git", "add", "layout/report.json",
-                        "signoff/block-manifest.json"],
-                       cwd=root, check=True)
+        put_report(root, "layout/report.json", "sha256:" + "4" * 64)
+        put_manifest(root, {"4.digital": {"file": "./layout/report.json",
+                                          "content_hash": "sha256:" + "4" * 64}})
+        self.git_init(root, "layout/report.json",
+                      "signoff/block-manifest.json")
         problems, stats = self.run_check(root)
         self.assertEqual(problems, [])
         self.assertEqual(stats["manifest_pins"], 1)
@@ -504,27 +479,22 @@ class Test(unittest.TestCase):
         self.assertIn("repo root", out)
 
     def test_tracked_only_discovery_ignores_untracked(self):
-        if shutil.which("git") is None:
-            self.skipTest("git not available")
+        self.require_git()
         root = make_root(self)
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         write_bytes(root, "tracked.md", b"tracked\n")
         self.put_envelope(root, "signoff/attest/x.envelope.json", envelope(
             checks=[present("tracked.md", sha_of(root, "tracked.md"))]))
         write_bytes(root, "untracked.md", b"untracked\n")
         self.put_envelope(root, "signoff/attest/y.envelope.json", envelope(
             checks=[present("untracked.md", "sha256:" + "0" * 64)]))
-        subprocess.run(["git", "add", "tracked.md",
-                        "signoff/block-manifest.json",
-                        "signoff/attest/x.envelope.json"],
-                       cwd=root, check=True)
+        self.git_init(root, "tracked.md", "signoff/block-manifest.json",
+                      "signoff/attest/x.envelope.json")
         problems, stats = self.run_check(root)
         self.assertEqual([m for m, _ in problems], [])
         self.assertEqual(stats["envelopes"], 1)
 
     def test_fixture_git_discovery_does_not_escape_fixture(self):
-        if shutil.which("git") is None:
-            self.skipTest("git not available")
+        self.require_git()
         self.assertEqual(os.environ.get("GIT_DIR"), ".git")
         # No .git in the fixture: discovery must fail rather than find an
         # enclosing repository, even when the temp parent contains ':'.
