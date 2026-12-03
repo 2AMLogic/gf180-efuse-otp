@@ -154,8 +154,8 @@ row is excluded because it has no row select, one column symmetrically has no
 column select, and 0001 lists "a single row only" among its rejected
 alternatives. The variant uses the committed bitcell, row driver, column
 driver, sense block and controller RTL unchanged; only `ROWS`, `COLS`, `AW`
-and the netlist's instance counts change. Its pin map allocates 9 of the ring's
-48 IO pads (eight signals and `vprog`) and 2 of its 8 power pads. Area
+and the netlist's instance counts change. It uses 9 of the ring's 48 IO pads
+(eight signals and the North[5] slot repurposed for `vprog`) and 2 of its 8 power pads. Area
 does not separate it from 2 × 4 or 4 × 4 (6.9 % and 8.7 % of the same core on
 the same die), so those stay open: each
 adds a 2-to-4 column decoder (4 × 4 on both axes) for 2 to 4 more percentage
@@ -170,7 +170,7 @@ Die-level pads of the 2 × 2 variant, from the controller's external pins
 | Pads | Count | Note |
 |---|---|---|
 | `vdd33`, `vss` | 2 | 3.3 V logic and sense supply and return (spec section 2). The controller's `VDD` and the array's `vdd33` are treated as one domain. |
-| `vprog` | 1 | 5.0 V ±10 % program supply (A1). The assigned analog pad forward-biases its ESD diode on the default 3.3 V ring (DV3). |
+| `vprog` | 1 | 5.0 V ±10 % program supply (A1). North[5] carries the dedicated DVDD power pad in the 5 V island (DV3). |
 | `clk`, `rst` | 2 | 10 MHz clock (0006) and synchronous reset |
 | `prog_en`, `rd_en` | 2 | Rising-edge requests |
 | `addr[1:0]` | 2 | row = `addr / COLS` = `addr[1]`; column = `addr % COLS` = `addr[0]` |
@@ -248,21 +248,12 @@ Not in `spec/efuse-otp.md`; working values for this report only.
 - **DV2.** Array and controller abut with no gap. The block figure is a lower
   bound: no power ring (the template draws a 25 µm core ring), keep-out,
   top-level routing, fill or decap is sized.
-- **DV3.** `vprog` leaves the die through one of the default ring's four
-  analog pads (`gf180mcu_fd_io__asig_5p0`) and that pad carries the program
-  current of A2. Checked against `open_pdks f6eeac7` (`layout/die-top.md`,
-  `layout/die_top_pinmap.json`): **fails on a 3.3 V ring** —
-  `gf180mcu_fd_io__asig_5p0` contains ESD clamp diode `D3` (`ASIG5V -> DVDD`,
-  `diode_pd2nw_06v0`, `m=4`, `AREA=150e-12 m²`, `R_s ≈ 0.333 Ω`), which
-  forward-biases by `+0.87` to `+2.53 V` across all supply corners when
-  `vprog = 5.0 V ±10 %` and `DVDD = 3.3 V ±10 %` share one `gf180mcu_fd_io`
-  ring domain. Its 8 parallel core-side Metal2 ports (`20.32 µm` total width
-  in `gf180mcu_fd_io__asig_5p0.lef`) satisfy `13.61 mA > 10 mA` (A2) under
-  GF180 DRM §14.2 DC EM at 125 °C (`.lib` gives no explicit current rating),
-  but carrying external 5 V requires either a separate 5 V ring island
-  (`gf180mcu_fd_io__brk2`/`__brk5`), the dual-domain `gf180mcu_ocd_io`
-  library (marked experimental in the template), or internal generation via
-  `gf180-charge-pump`.
+- **DV3.** The original shared-ring analog pad forward-biased D3 by +0.87
+  to +2.53 V. The operator selected a separate 5 V island in #520. The
+  placed DVDD power pad at North[5] preserves the bond opening and has a
+  bonded clamp return through VSS. Its six Metal2 exits total 60 µm
+  (40.2 mA aggregate at 125 °C). #521 tracks the program trunk needed to
+  deliver A2 at the array. [Island layout and DC measurements](../layout/die-top.md#4-vprog-5-v-path-and-dv3--a2-rating-check)
 - **DV4.** The committed cells and the fixed periphery are reused unchanged at
   2 × 2, and the top-level router's absolute constants (`TOP_BUS_Y`,
   `TOP_SIG_Y`, the column-local trunk positions in `layout/route_array.py`)

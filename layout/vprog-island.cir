@@ -1,0 +1,28 @@
+North[5] island supplied alone, TT, 25 C. Run from the PDK model directory.
+.include design.ngspice
+.lib sm141064.ngspice typical
+.lib sm141064.ngspice diode_typical
+.lib sm141064.ngspice res_typical
+.lib sm141064.ngspice moscap_typical
+.include die_top.spice
+
+* Bin multifinger BSIM4 devices by finger width (X2: 60 um, X17: 50 um).
+.option wnflag=1
+.temp 25
+Vprog prog 0 5
+V33 vdd33 0 3.3
+Xdie 0 0 0 vdd33 0 0 prog 0 0 0 0 die_top
+
+.control
+dc Vprog 4.5 5.5 1 V33 2.97 3.63 0.66
+set numdgt=14
+print v(prog) v(vdd33) i(Vprog) i(V33)
+* X17 gate, inverter nodes and RC trigger. D20 A-K is -v(prog).
+print v(xdie.xprog.n4) v(xdie.xprog.n6) v(xdie.xprog.n7) v(xdie.xprog.n8)
+* All remaining internal nodes are taps of the twelve-section poly resistor.
+print v(xdie.xprog.n10) v(xdie.xprog.n11) v(xdie.xprog.n12) v(xdie.xprog.n13)
+print v(xdie.xprog.n15) v(xdie.xprog.n17) v(xdie.xprog.n18) v(xdie.xprog.n19)
+print v(xdie.xprog.n20) v(xdie.xprog.n21) v(xdie.xprog.n22)
+quit
+.endc
+.end

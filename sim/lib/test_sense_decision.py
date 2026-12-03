@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
-"""Check that both sense benches share sense_decision's definitions and finite check.
+"""Check sense_decision.decide() directly, and that both sense benches share
+sense_decision's definitions and finite check.
 
 Definitions gives RESOLVED_DEF and DECISION_BIT_DEF distinct sentinel strings
 before importing the summarizer, then checks its emitted record. A bench
 that copies either definition or swaps the two fields fails the check.
-Finite exercises sense_decision.finite directly and drives both summarizers
-over synthetic boolean and integer voltage readings.
+Decide exercises sense_decision.decide directly: both thresholds inclusive,
+an unresolved latch is never a decision, and a missing or non-finite input is
+never a decision. Finite exercises sense_decision.finite directly and drives
+both summarizers over synthetic boolean and integer voltage readings.
 
 Each summarizer's main() is driven over synthetic corners with bench_record
 mocked out, so this is hermetic: no report set, no committed record, no
 simulation. Neither bench directory is a valid module name (hyphen), so both
-summarize.py files are imported by path.
+summarize.py files are imported by path. The synthetic corner, the
+sense-breakeven report set and the mocked main() runner come from
+summarize_fixture, shared with sim/sense-breakeven/test_summarize.py.
 
     python3 -I sim/lib/test_sense_decision.py
 
 Exit 0 = all cases pass.
 """
-import contextlib
 import importlib.util
-import io
 import os
 import sys
 import unittest
@@ -26,26 +29,20 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import bench_record  # noqa: E402  (needs the path insert above under python3 -I)
 import sense_decision  # noqa: E402
-
-VDD = 3.3
-
-
-def corner(proc, temp, vdd, sbl, sref, cp, cn, so):
-    ms = [{"name": n, "value": v} for n, v in
-          (("v_sbl", sbl), ("v_sref", sref), ("v_cp", cp), ("v_cn", cn), ("v_sense_out", so))]
-    return {"process": proc, "temperature_c": temp, "supply_v": {"vdd33": vdd}, "measurements": ms}
-
-
-def good(proc="tt"):
-    """One resolved corner reading the programmed bit."""
-    return corner(proc, 25, VDD, 1.0, 0.9, VDD, 0.0, VDD)
+from sense_decision import decide  # noqa: E402
+from summarize_fixture import (  # noqa: E402
+    SENSE_VDD,
+    breakeven_reports,
+    good_sense_corner,
+    run_sense_main,
+    sense_corner,
+)
 
 
 def intact(proc="tt"):
     """One resolved corner reading the intact bit: margin on the correct side."""
-    return corner(proc, 25, VDD, 0.9, 1.0, VDD, 0.0, 0.0)
+    return sense_corner(proc, 25, SENSE_VDD, 0.9, 1.0, SENSE_VDD, 0.0, 0.0)
 
 
 def load_summarize(bench):
@@ -55,28 +52,6 @@ def load_summarize(bench):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-def run_main(mod, argv, reports):
-    """Drive one summarizer's main() with bench_record mocked; return its record.
-
-    The record is written before any incomplete-set SystemExit, so both benches
-    are covered by the same catch.
-    """
-    out = {}
-    with mock.patch.object(sys, "argv", argv), \
-            mock.patch.object(bench_record, "add_common_args", lambda ap: None), \
-            mock.patch.object(bench_record, "load_reports", lambda d, stems: reports), \
-            mock.patch.object(bench_record, "pvt_axes", lambda r: (["tt"], [25], [{"vdd33": VDD}])), \
-            mock.patch.object(bench_record, "collect_env", lambda rep, *a: rep), \
-            mock.patch.object(bench_record, "header", lambda *a: {}), \
-            mock.patch.object(bench_record, "write_record", lambda d, rec: out.update(rec)), \
-            contextlib.redirect_stdout(io.StringIO()):
-        try:
-            mod.main()
-        except SystemExit:
-            pass
-    return out
 
 
 @mock.patch.multiple(sense_decision, RESOLVED_DEF="sentinel resolved",
@@ -89,9 +64,9 @@ class Definitions(unittest.TestCase):
                 "--rfuse-control", "600", "--t-pre", "1n", "--t-out", "2n",
                 "--t-edge", "1n"]
         reports = {"bench_rf200_rr400": {"corners": [intact()]},
-                   "bench_rf900_rr400": {"corners": [good()]},
-                   "control_rf600_rr500": {"corners": [good()]}}
-        d = run_main(mod, argv, reports)["definitions"]
+                   "bench_rf900_rr400": {"corners": [good_sense_corner()]},
+                   "control_rf600_rr500": {"corners": [good_sense_corner()]}}
+        d = run_sense_main(mod, argv, reports)["definitions"]
         self.assertEqual(d["resolved"], sense_decision.RESOLVED_DEF)
         self.assertEqual(d["decision_bit"], sense_decision.DECISION_BIT_DEF)
 
@@ -99,13 +74,29 @@ class Definitions(unittest.TestCase):
         mod = load_summarize("sense-breakeven")
         argv = ["summarize.py", "rec", "--rref", "400", "--rfuse", "300 400",
                 "--t-pre", "1n", "--t-out", "2n"]
-        reports = {}
-        for o in ("300", "400"):
-            for stem in ("ideal_rf%s_rr400" % o, "phys_rf%s_rrphys" % o):
-                reports[stem] = {"corners": [good()]}
-        d = run_main(mod, argv, reports)["definitions"]
+        reports = breakeven_reports({o: [good_sense_corner()] for o in ("300", "400")})
+        d = run_sense_main(mod, argv, reports)["definitions"]
         self.assertEqual(d["resolved"], sense_decision.RESOLVED_DEF)
         self.assertEqual(d["decision_bit"], sense_decision.DECISION_BIT_DEF)
+
+
+class Decide(unittest.TestCase):
+    def test_resolve_threshold_inclusive(self):
+        self.assertTrue(decide(0.5 * SENSE_VDD, 0.0, SENSE_VDD, SENSE_VDD, 1)[0])
+        self.assertFalse(decide(0.5 * SENSE_VDD - 1e-9, 0.0, SENSE_VDD, SENSE_VDD, 1)[0])
+
+    def test_logic_thresholds_inclusive(self):
+        self.assertEqual(decide(SENSE_VDD, 0, 0.7 * SENSE_VDD, SENSE_VDD, 1)[1], 1)
+        self.assertEqual(decide(SENSE_VDD, 0, 0.3 * SENSE_VDD, SENSE_VDD, 0)[1], 0)
+        self.assertIsNone(decide(SENSE_VDD, 0, 0.5 * SENSE_VDD, SENSE_VDD, 1)[1])
+
+    def test_unresolved_latch_with_high_output_not_ok(self):
+        res, bit, ok = decide(1.0, 0.9, SENSE_VDD, SENSE_VDD, 1)
+        self.assertEqual((res, bit, ok), (False, 1, False))
+
+    def test_missing_or_nonfinite(self):
+        self.assertEqual(decide(None, 0, SENSE_VDD, SENSE_VDD, 1), (False, None, False))
+        self.assertEqual(decide(SENSE_VDD, 0, float("nan"), SENSE_VDD, 1), (False, None, False))
 
 
 class Finite(unittest.TestCase):
@@ -138,12 +129,15 @@ class Finite(unittest.TestCase):
                 "--rfuse-control", "200", "--t-pre", "1n", "--t-out", "2n",
                 "--t-edge", "1n"]
         reports = {
-            "bench_rf140_rr400": {"corners": [corner("tt", 25, VDD, False, 0.5, VDD, 0, 0.0)]},
+            "bench_rf140_rr400": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, False, 0.5, SENSE_VDD, 0, 0.0)]},
             "bench_rf200_rr400": {"corners": [intact()]},
-            "bench_rf900_rr400": {"corners": [corner("tt", 25, VDD, True, 0.5, VDD, 0, VDD)]},
-            "control_rf200_rr500": {"corners": [corner("tt", 25, VDD, True, 0.5, VDD, 0, VDD)]},
+            "bench_rf900_rr400": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, True, 0.5, SENSE_VDD, 0, SENSE_VDD)]},
+            "control_rf200_rr500": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, True, 0.5, SENSE_VDD, 0, SENSE_VDD)]},
         }
-        rec = run_main(mod, argv, reports)
+        rec = run_sense_main(mod, argv, reports)
         for rf in ("140", "900"):
             with self.subTest(rf=rf):
                 fuse = rec["fuses"][rf]
@@ -162,15 +156,10 @@ class Finite(unittest.TestCase):
 
     def test_sense_breakeven_rejects_boolean_sense_line_voltages(self):
         mod = load_summarize("sense-breakeven")
-        c260 = corner("tt", 25, VDD, False, 0.5, VDD, 0, VDD)
-        c630 = corner("tt", 25, VDD, True, 0.5, VDD, 0, VDD)
-        reports = {
-            "ideal_rf260_rr400": {"corners": [c260]},
-            "ideal_rf630_rr400": {"corners": [c630]},
-            "phys_rf260_rrphys": {"corners": [c260]},
-            "phys_rf630_rrphys": {"corners": [c630]},
-        }
-        rec = run_main(mod, self.BREAKEVEN_ARGV, reports)
+        c260 = sense_corner("tt", 25, SENSE_VDD, False, 0.5, SENSE_VDD, 0, SENSE_VDD)
+        c630 = sense_corner("tt", 25, SENSE_VDD, True, 0.5, SENSE_VDD, 0, SENSE_VDD)
+        reports = breakeven_reports({"260": [c260], "630": [c630]})
+        rec = run_sense_main(mod, self.BREAKEVEN_ARGV, reports)
         self.assertFalse(rec["complete"])
         row = rec["ideal_reference"]["corners"][0]
         self.assertEqual(row["margin_v_by_rfuse_ohm"], {"260": None, "630": None})
@@ -186,11 +175,14 @@ class Finite(unittest.TestCase):
     def test_ordinary_integers_including_zero_still_work(self):
         margin_mod = load_summarize("sense-margin")
         margin_reports = {
-            "bench_rf200_rr400": {"corners": [corner("tt", 25, VDD, 0, 0.5, VDD, 0, 0)]},
-            "bench_rf900_rr400": {"corners": [corner("tt", 25, VDD, 1, 0.5, VDD, 0, VDD)]},
-            "control_rf200_rr500": {"corners": [corner("tt", 25, VDD, 1, 0, VDD, 0, VDD)]},
+            "bench_rf200_rr400": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, 0, 0.5, SENSE_VDD, 0, 0)]},
+            "bench_rf900_rr400": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, 1, 0.5, SENSE_VDD, 0, SENSE_VDD)]},
+            "control_rf200_rr500": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, 1, 0, SENSE_VDD, 0, SENSE_VDD)]},
         }
-        mrec = run_main(margin_mod, self.MARGIN_ARGV, margin_reports)
+        mrec = run_sense_main(margin_mod, self.MARGIN_ARGV, margin_reports)
         self.assertTrue(mrec["complete"])
         self.assertTrue(mrec["analog_margin_positive_everywhere"])
         self.assertTrue(mrec["decision_correct_everywhere"])
@@ -199,15 +191,10 @@ class Finite(unittest.TestCase):
         self.assertEqual(mrec["fuses"]["900"]["min_signed_margin_v"], 0.5)
 
         be_mod = load_summarize("sense-breakeven")
-        c260 = corner("tt", 25, VDD, 0, 0.5, VDD, 0, VDD)
-        c630 = corner("tt", 25, VDD, 1, 0.5, VDD, 0, VDD)
-        be_reports = {
-            "ideal_rf260_rr400": {"corners": [c260]},
-            "ideal_rf630_rr400": {"corners": [c630]},
-            "phys_rf260_rrphys": {"corners": [c260]},
-            "phys_rf630_rrphys": {"corners": [c630]},
-        }
-        brec = run_main(be_mod, self.BREAKEVEN_ARGV, be_reports)
+        c260 = sense_corner("tt", 25, SENSE_VDD, 0, 0.5, SENSE_VDD, 0, SENSE_VDD)
+        c630 = sense_corner("tt", 25, SENSE_VDD, 1, 0.5, SENSE_VDD, 0, SENSE_VDD)
+        be_reports = breakeven_reports({"260": [c260], "630": [c630]})
+        brec = run_sense_main(be_mod, self.BREAKEVEN_ARGV, be_reports)
         self.assertTrue(brec["complete"])
         row = brec["ideal_reference"]["corners"][0]
         self.assertEqual(row["margin_v_by_rfuse_ohm"], {"260": -0.5, "630": 0.5})
@@ -218,25 +205,22 @@ class Finite(unittest.TestCase):
         margin_mod = load_summarize("sense-margin")
         margin_reports = {
             "bench_rf200_rr400": {"corners": [intact()]},
-            "bench_rf900_rr400": {"corners": [corner("tt", 25, VDD, 1.0, 0.5, None, 0, VDD)]},
-            "control_rf200_rr500": {"corners": [corner("tt", 25, VDD, 1.0, 0.5, VDD, 0, VDD)]},
+            "bench_rf900_rr400": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, 1.0, 0.5, None, 0, SENSE_VDD)]},
+            "control_rf200_rr500": {"corners": [
+                sense_corner("tt", 25, SENSE_VDD, 1.0, 0.5, SENSE_VDD, 0, SENSE_VDD)]},
         }
-        mrec = run_main(margin_mod, self.MARGIN_ARGV, margin_reports)
+        mrec = run_sense_main(margin_mod, self.MARGIN_ARGV, margin_reports)
         pt = mrec["fuses"]["900"]["point_list"][0]
         self.assertIsNone(pt["margin_v"])
         self.assertFalse(pt["decision_ok"])
         self.assertFalse(mrec["complete"])
 
         be_mod = load_summarize("sense-breakeven")
-        c260 = corner("tt", 25, VDD, 0.0, 0.5, None, 0, VDD)
-        c630 = corner("tt", 25, VDD, 1.0, 0.5, VDD, 0, VDD)
-        be_reports = {
-            "ideal_rf260_rr400": {"corners": [c260]},
-            "ideal_rf630_rr400": {"corners": [c630]},
-            "phys_rf260_rrphys": {"corners": [c260]},
-            "phys_rf630_rrphys": {"corners": [c630]},
-        }
-        brec = run_main(be_mod, self.BREAKEVEN_ARGV, be_reports)
+        c260 = sense_corner("tt", 25, SENSE_VDD, 0.0, 0.5, None, 0, SENSE_VDD)
+        c630 = sense_corner("tt", 25, SENSE_VDD, 1.0, 0.5, SENSE_VDD, 0, SENSE_VDD)
+        be_reports = breakeven_reports({"260": [c260], "630": [c630]})
+        brec = run_sense_main(be_mod, self.BREAKEVEN_ARGV, be_reports)
         self.assertTrue(brec["complete"])
         row = brec["ideal_reference"]["corners"][0]
         self.assertAlmostEqual(row["break_even_ohm"], 445.0)

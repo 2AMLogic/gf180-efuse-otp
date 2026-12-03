@@ -4,8 +4,24 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-03
+
+- **Issue #522** (closed): Route the 2 × 2 pad signals, macro interconnect and core supplies
+- **PR #528**: feat: route and verify the 2x2 demo die interconnect
+- **Issue #520** (closed): Put vprog on a separate 5 V ring island with foundry breaker cells (operator ruling)
+- **PR #527**: fix(layout): isolate the 5 V program bond and ground its clamp
+- **Issue #518** (closed): Deduplicate synthetic sense-corner fixtures and consolidate sense_decision tests across sim/lib/test_sense_decision.py and sim/sense-breakeven/test_summarize.py
+- **PR #519**: test(sim): dedupe sense-corner fixtures, move Decide tests
+- **PR #517**: ci: render the layout preview without text labels
+- **Issue #514** (closed): Deduplicate manifest, report, and git fixture boilerplate in scripts/ci/test_check_attest_pins.py
+- **PR #516**: test(ci): extract fixture helpers in test_check_attest_pins.py
+
 ### 2026-12-02
 
+- **Issue #506** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
+- **Issue #510** (closed): Deduplicate the committed-record test harness across the three sim/*/test_summarize.py self-tests
+- **PR #512**: test(sim): dedupe the committed-record harness into sim/lib/summarize_fixture.py
+- **PR #509**: ci: publish a rolling layout overview and link it from the README
 - **Issue #500** (closed): Remove dead bus-width constants and deduplicate via-stack / sense-drop helpers in layout/route_array.py
 - **PR #505**: refactor: extract via/drop helpers and drop dead bus-width constants
 - **Issue #496** (closed): Deduplicate the four pad-ring edge loops in layout/gen_die_top.py

@@ -24,16 +24,77 @@
   "hints_applied": null,
   "status": "mismatch",
   "power_connectivity": {
-    "status": "unchecked",
-    "reason": "no subcircuit instance in the runset's extracted netlist declares a power/ground-named pin -- the extraction carries no instance-level power connectivity to check",
-    "power_pins": [],
-    "power_pins_derivation": null,
-    "instance_count": 0,
+    "status": "mismatch",
+    "reason": null,
+    "power_pins": [
+      "DVDD",
+      "DVSS"
+    ],
+    "power_pins_derivation": {
+      "rule": "named-power-ground-pin-of-extracted-subcircuit",
+      "masters": [
+        "GF180MCU_FD_IO__DVDD"
+      ],
+      "master_count": 1,
+      "corroborated": false,
+      "reason": "the runset's extracted netlist carries no library pin-order data, so power/ground pins are recognised by name only"
+    },
+    "instance_count": 5,
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
-    "findings": [],
-    "finding_count": 0
+    "findings": [
+      {
+        "rule": "power.inconsistent_pin_net",
+        "severity": "error",
+        "pin": "DVDD",
+        "expected_net": null,
+        "description": "standard-cell power/ground pin 'DVDD' reaches 2 distinct nets across 5 instance(s) -- '$3' (4 instance(s), e.g. $1); '$39' (1 instance(s), e.g. $5). A single-power-domain block must wire every instance's same-named supply pin to the same net; declare options.power_connectivity.expected_nets to state which one is correct, or set options.power_connectivity: false if this design is genuinely multi-domain. If this design has no power distribution network routed at all -- every instance's supply pin landing on its own net is the same signature as no PDN having been added -- the more likely fix is request.power in klt place-and-route rather than either option above",
+        "instance_count": 5,
+        "nets": [
+          {
+            "net": "$3",
+            "instance_count": 4,
+            "instances": [
+              {
+                "circuit": "die_top",
+                "instance": "$1",
+                "cell": "gf180mcu_fd_io__dvdd"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$2",
+                "cell": "gf180mcu_fd_io__dvdd"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$3",
+                "cell": "gf180mcu_fd_io__dvdd"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$4",
+                "cell": "gf180mcu_fd_io__dvdd"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$39",
+            "instance_count": 1,
+            "instances": [
+              {
+                "circuit": "die_top",
+                "instance": "$5",
+                "cell": "gf180mcu_fd_io__dvdd"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      }
+    ],
+    "finding_count": 1
   },
   "body_verification": null,
   "device_parameter_coverage": null,
@@ -41,6 +102,7 @@
     "schema_version": 1,
     "known": true,
     "checked": [
+      "DIODE_ND2PS_06V0",
       "cap_nmos_06v0",
       "diode_pd2nw_06v0",
       "efuse",
@@ -330,7 +392,9 @@
         "sc_diode",
         "tm9k"
       ],
-      "reference": []
+      "reference": [
+        "DIODE_ND2PS_06V0"
+      ]
     },
     "recognized_device_classes": {
       "layout": [
@@ -347,7 +411,9 @@
         "pfet_06v0_dss",
         "ppolyf_u"
       ],
-      "reference": []
+      "reference": [
+        "DIODE_ND2PS_06V0"
+      ]
     },
     "declared_not_recognized": [
       "cap_mim_2f0fF",
@@ -405,43 +471,51 @@
   },
   "device_census": {
     "layout": {
-      "diode_pd2nw_06v0": 421,
+      "pfet_06v0": 3681,
+      "nfet_06v0": 3720,
+      "cap_nmos_06v0": 15,
+      "ppolyf_u": 191,
+      "diode_pd2nw_06v0": 396,
       "pfet_05v0": 534,
       "nfet_05v0": 504,
-      "ppolyf_u": 194,
-      "pfet_06v0": 3692,
-      "nfet_06v0": 3732,
-      "cap_nmos_06v0": 17,
       "pfet_06v0_dss": 352,
       "nfet_06v0_dss": 352,
       "nfet_03v3": 25,
       "pfet_03v3": 27,
       "efuse": 4
     },
-    "reference": {}
+    "reference": {
+      "DIODE_ND2PS_06V0": 1
+    }
   },
-  "mismatch_count": 1,
-  "error_count": 1,
+  "mismatch_count": 24,
+  "error_count": 24,
   "category_counts": {
-    "topology": 1
+    "device.unmatched": 11,
+    "net.unmatched": 8,
+    "pin.unmatched": 4,
+    "runset.incomplete": 1
   },
   "category_error_counts": {
-    "topology": 1
+    "device.unmatched": 11,
+    "net.unmatched": 8,
+    "pin.unmatched": 4,
+    "runset.incomplete": 1
   },
   "counts": {
     "nets": {
-      "layout": 0,
-      "reference": 0,
+      "layout": 6,
+      "reference": 2,
       "matched": 0
     },
     "devices": {
-      "layout": 0,
-      "reference": 0,
+      "layout": 10,
+      "reference": 1,
       "matched": 0
     },
     "pins": {
-      "layout": 0,
-      "reference": 0,
+      "layout": 2,
+      "reference": 2,
       "matched": 0
     }
   },
@@ -515,8 +589,8 @@
     "engine_version": "0.30.12",
     "klayout_binary": "klayout",
     "netgen_binary": null,
-    "layout_sha256": "4ac6db8ff0cf56a8bce3af26c85e6bd3d16b38e7a3de44b9d314dec6689580c0",
-    "reference_sha256": "5c77b31ed36fe29671f5b3f71e0b2e4c709cd7b1ecb356dd4df8831261f5931e",
+    "layout_sha256": "e9dfe3daa06c083e3dd80709739f7ccbe13e02069ea92d0b10df8050e8ea6074",
+    "reference_sha256": "b657074fd7be146490042046558b56556f7b7c70199fcacc80c2afaa85b1bcd0",
     "extracted_netlist": null
   },
   "provenance": {
@@ -531,7 +605,7 @@
       "released": null
     },
     "input": {
-      "content_hash": "sha256:4ac6db8ff0cf56a8bce3af26c85e6bd3d16b38e7a3de44b9d314dec6689580c0",
+      "content_hash": "sha256:e9dfe3daa06c083e3dd80709739f7ccbe13e02069ea92d0b10df8050e8ea6074",
       "role": "layout"
     },
     "runset": {
@@ -552,17 +626,465 @@
   },
   "mismatches": [
     {
-      "category": "topology",
+      "category": "runset.incomplete",
       "severity": "error",
-      "description": "circuit 'die_top' exists only on the layout side",
-      "side": "layout",
+      "description": "circuit 'die_top' was not compared by the runset (status Skipped)",
+      "side": "both",
       "net": null,
       "device": null,
       "property": null,
       "details": null,
       "circuit": {
         "layout": "die_top",
+        "reference": "DIE_TOP"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "reference device '20' (class 'DIODE_ND2PS_06V0') has no counterpart",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": "20",
+        "class": "DIODE_ND2PS_06V0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '6' (class 'cap_nmos_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "6",
+        "reference": null,
+        "class": "cap_nmos_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '10' (class 'cap_nmos_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "10",
+        "reference": null,
+        "class": "cap_nmos_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '7' (class 'nfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "7",
+        "reference": null,
+        "class": "nfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '4' (class 'nfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "4",
+        "reference": null,
+        "class": "nfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '5' (class 'nfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "5",
+        "reference": null,
+        "class": "nfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '8' (class 'nfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "8",
+        "reference": null,
+        "class": "nfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '2' (class 'pfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "2",
+        "reference": null,
+        "class": "pfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '1' (class 'pfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "1",
+        "reference": null,
+        "class": "pfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '3' (class 'pfet_06v0') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "3",
+        "reference": null,
+        "class": "pfet_06v0"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "layout device '9' (class 'ppolyf_u') has no counterpart",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": "9",
+        "reference": null,
+        "class": "ppolyf_u"
+      },
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "reference net 'DVDD' has no counterpart",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "reference": "DVDD"
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "reference net 'DVSS' has no counterpart",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "reference": "DVSS"
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net '$I40' has no counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "$I40",
         "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net '$I41' has no counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "$I41",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net '$I42' has no counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "$I42",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net '$I43' has no counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "$I43",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net 'DVDD' has no counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "DVDD",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net 'DVSS' has no counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "DVSS",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "pin.unmatched",
+      "severity": "error",
+      "description": "pin 'DVDD' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "reference": "DVDD"
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "pin.unmatched",
+      "severity": "error",
+      "description": "pin 'DVSS' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "reference": "DVSS"
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "pin.unmatched",
+      "severity": "error",
+      "description": "pin 'DVDD' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
+      "side": "layout",
+      "net": {
+        "layout": "DVDD",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "pin.unmatched",
+      "severity": "error",
+      "description": "pin 'DVSS' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
+      "side": "layout",
+      "net": {
+        "layout": "DVSS",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": "GF180MCU_FD_IO__DVDD"
       },
       "instance": null,
       "subcircuit": null

@@ -36,6 +36,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 klt_python -I "$root/layout/gen_die_top.py" \
   --pinmap "$pinmap" \
+  --io-spice "$PDK_VARIANT_DIR/libs.ref/gf180mcu_fd_io/spice/gf180mcu_fd_io.spice" \
   --io-gds "$io_gds" \
   --array-gds "$arr_gds" \
   --ctrl-gds "$ctrl_gds" \
