@@ -204,48 +204,88 @@ def route_power(w, pinmap, placed, ports):
     return ring
 
 
+def program_comb(top, island, pin, expected_widths):
+    """Prove full-width Metal2 coverage from each placed DVDD port to the header."""
+    ly = top.layout()
+    layer = ly.layer(METAL[2], 0)
+    m2 = kdb.Region(top.shapes(layer))
+    pad_m2 = kdb.Region(island.cell.begin_shapes_rec(layer)).transformed(island.trans)
+    x, edge = bond(island).x, island.dbbox().bottom
+    # Measure the die/pad overlap just inside the core-facing port edge.
+    face = kdb.DBox(island.dbbox().left, edge, island.dbbox().right, edge + ly.dbu)
+    contacts = (m2 & pad_m2 & kdb.Region(face.to_itype(ly.dbu))).merged()
+    fingers = sorted((p.bbox() for p in contacts.each()), key=lambda b: b.left)
+    widths = [round(f.width() * ly.dbu, 3) for f in fingers]
+    if widths != expected_widths:
+        raise ValueError(f"program Metal2 feed widths differ from LEF: {widths}")
+    # Sample the header height in the gap between the two central fingers.
+    sample = kdb.DBox(x - 0.5, edge - 45, x + 0.5, edge).to_itype(ly.dbu)
+    cross_section = (m2 & kdb.Region(sample)).merged()
+    if not cross_section.is_box():
+        raise ValueError("program Metal2 header is missing or split")
+    span = cross_section.bbox()
+    feeds = kdb.Region()
+    for p, finger in zip(pin_points(island, pin, 2), fingers, strict=True):
+        # One DBU inside the port, both pad metal and die metal must cover
+        # the full credited width. Check every DBU down to the header as well.
+        point = p.to_itype(ly.dbu)
+        port = kdb.Box(finger.left, point.y - 1, finger.right, point.y)
+        if not port.contains(point) or not (kdb.Region(port) - pad_m2).is_empty():
+            raise ValueError(f"program Metal2 feed misses pad port at {p}")
+        feeds.insert(kdb.Box(port.left, span.top, port.right, port.top))
+    if not (feeds - m2).is_empty():
+        raise ValueError("program Metal2 feed opens or narrows before the header")
+    # Verify the measured height across the whole comb, including its outer feeds.
+    header = kdb.Box(feeds.bbox().left, span.bottom, feeds.bbox().right, span.top)
+    if not (kdb.Region(header) - m2).is_empty():
+        raise ValueError("program Metal2 header opens or narrows between feeds")
+    return widths, header
+
+
 def program_sections(top, pinmap):
     """Measure the die-added program metal and via banks on the streamed GDS."""
     ly = top.layout()
-    placed = instances(top, pinmap)
-    island = placed["analog[0].pad"]
-    # Inside the pad-to-core gap there is only the M2 comb feeding the trunk.
-    x = bond(island).x
-    edge = island.dbbox().bottom
+    pad = next(p for p in pinmap["assigned_pads"] if p["net"] == "vprog")
+    island = instances(top, pinmap)[pad["ring_slot"]]
+    rating = pinmap["vprog_path_analysis"]["current_rating_check"]
+    widths, header = program_comb(
+        top, island, pad["core_pin"], rating["core_m2_port_widths_um"]
+    )
 
-    def section(layer, x0, y0, x1, y1):
-        window = kdb.DBox(x0, y0, x1, y1).to_itype(ly.dbu)
-        metal = kdb.Region(top.shapes(ly.layer(layer, 0)))
-        return (metal & kdb.Region(window)).merged()
+    x, edge = bond(island).x, island.dbbox().bottom
 
-    fingers = section(METAL[2], x - 38, edge - 3, x + 38, edge - 2)
-    widths = sorted(round(p.bbox().width() * ly.dbu, 3) for p in fingers.each())
-    header = section(METAL[2], x - 0.5, edge - 45, x + 0.5, edge)
-    plate = section(METAL[3], x - 38, edge - 45, x + 38, edge)
-    center = plate.bbox().center()
-    # Select the whole continuous die-level M4 polygon at the via stack.
-    seed = kdb.Region(kdb.Box(center, center).enlarged(1))
-    trunk = kdb.Region(top.shapes(ly.layer(METAL[4], 0))).merged().interacting(seed)
-    trunk_width = section(METAL[4], x - 38, edge - 55, x + 38, edge - 54).bbox().width()
-    if (
-        trunk.is_empty()
-        or trunk_width == 0
-        or not trunk.width_check(trunk_width).is_empty()
-    ):
+    def window(y0, y1):
+        return kdb.Region(kdb.DBox(x - 38, y0, x + 38, y1).to_itype(ly.dbu))
+
+    stack = window(edge - 45, edge)
+    plate = (kdb.Region(top.shapes(ly.layer(METAL[3], 0))) & stack).merged()
+    if not plate.is_box():
+        raise ValueError("program Metal3 landing must be one solid rectangle")
+
+    # Identify the outgoing trunk below the stack, so a separate Metal4
+    # patch over some cuts cannot contribute to its current rating.
+    m4 = kdb.Region(top.shapes(ly.layer(METAL[4], 0))).merged()
+    straight = (m4 & window(edge - 55, edge - 54)).merged()
+    if not straight.is_box():
+        raise ValueError("program trunk has no single straight section below the stack")
+    trunk = m4.interacting(straight)
+    trunk_width = straight.bbox().width()
+    if not trunk.width_check(trunk_width).is_empty():
         raise ValueError("program trunk narrows below its straight section")
 
     cuts = {}
-    for i in (2, 3):
-        bank = section(VIA[i], x - 38, edge - 45, x + 38, edge)
+    cut_size = round(0.26 / ly.dbu)
+    for i, conductor in ((2, kdb.Region(header)), (3, trunk)):
+        bank = kdb.Region(top.shapes(ly.layer(VIA[i], 0))).interacting(stack)
         if not (bank - plate).is_empty():
             raise ValueError(f"Via{i} outside program landing")
-        cuts[f"via{i}"] = bank.count()
-    rating = pinmap["vprog_path_analysis"]["current_rating_check"]
-    if widths != sorted(rating["core_m2_port_widths_um"]):
-        raise ValueError(f"program pad exit widths differ from LEF: {widths}")
+        cuts[f"via{i}"] = sum(
+            p.is_box() and p.bbox().width() == p.bbox().height() == cut_size
+            for p in bank.inside(plate & conductor).each()
+        )
     sections = {
-        "m2_parallel_exit_widths_um": widths,
-        "m2_header_width_um": round(header.bbox().height() * ly.dbu, 3),
+        "m2_parallel_exit_widths_um": sorted(widths),
+        "m2_header_width_um": round(header.height() * ly.dbu, 3),
         "m3_landing_side_um": round(
             min(plate.bbox().width(), plate.bbox().height()) * ly.dbu, 3
         ),

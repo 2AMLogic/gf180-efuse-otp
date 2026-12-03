@@ -143,6 +143,55 @@ class PinmapAndChecksTests(unittest.TestCase):
             )
 
 
+class ProgramCapacityTests(unittest.TestCase):
+    def setUp(self):
+        self.pinmap = gdt.load_pinmap(PINMAP_PATH)
+        self.layout = kdb.Layout()
+        self.layout.read(str(ROOT / "layout/die_top.gds"))
+        self.top = self.layout.top_cell()
+
+    def remove_box(self, layer, x0, y0, x1, y1):
+        shapes = self.top.shapes(self.layout.layer(layer, 0))
+        cut = kdb.DBox(x0, y0, x1, y1).to_itype(self.layout.dbu)
+        kept = kdb.Region(shapes) - kdb.Region(cut)
+        shapes.clear()
+        shapes.insert(kept)
+
+    def assert_capacity_rejected(self, reason):
+        routes = gdt.check_routes(self.top, self.pinmap)
+        self.assertEqual(sum(map(len, routes.values())), 69)
+        with self.assertRaisesRegex(ValueError, reason):
+            gdt.routing.program_sections(self.top, self.pinmap)
+
+    def test_open_parallel_feeds(self):
+        # Five fingers are open between the pad and header. One 9.5 µm feed
+        # still connects the whole net, but can carry only 6.365 mA.
+        self.remove_box(36, 942, 2145, 1006, 2146)
+        self.assert_capacity_rejected("program Metal2 feed")
+
+    def test_narrowed_feed(self):
+        # The second finger still conducts across a 1 µm neck.
+        self.remove_box(36, 945.26, 2145, 954.51, 2146)
+        self.assert_capacity_rejected("program Metal2 feed")
+
+    def test_split_landing(self):
+        self.remove_box(42, 967.4, 2121, 968.6, 2139)
+        # Keep 312 Via2 cuts on the left and 312 Via3 cuts on the right.
+        # A single Via3 on the left completes the path at 0.18 mA.
+        self.remove_box(38, 967.4, 2121, 977, 2139)
+        self.remove_box(40, 959, 2121, 968.6, 2139)
+        self.top.shapes(self.layout.layer(40, 0)).insert(
+            kdb.DBox(959.87, 2121.87, 960.13, 2122.13).to_itype(self.layout.dbu)
+        )
+        self.assert_capacity_rejected("program Metal3 landing")
+
+    def test_vias_on_separate_metal4_patch(self):
+        # All 676 Via3 cuts still touch the plate and Metal4. Only the
+        # bottom row of 26 touches the outgoing trunk, limiting it to 4.68 mA.
+        self.remove_box(46, 958, 2122.2, 978, 2122.4)
+        self.assert_capacity_rejected(r"'limiting_via_bank_ma': 4\.68\b")
+
+
 class RoutedAssemblyTests(unittest.TestCase):
     def test_assemble_die_top_containment_pad_positions_disambiguation_and_determinism(
         self,
