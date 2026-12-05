@@ -6,7 +6,9 @@ the committed 2 x 2 controller GDS (layout/variant-2x2/efuse_otp_ctrl.gds), and
 the foundry gf180mcu_fd_io pad ring for the wafer.space 0.5 x 0.5 slot
 (wafer-space/gf180mcu-project-template @ 01a69b1d, librelane/slots/slot_0p5x0p5.yaml)
 into a single deterministic 0.001 um DBU GDSII stream inside the 1936 x 2531 um
-slot outline.
+slot outline. The wafer.space perimeter closes the die: the PDK generator's
+seal ring in the reserved 26 um band, the template's four CoB ID/marker cells,
+and dummy fill over the empty core (#523).
 
 Inputs are driven by layout/die_top_pinmap.json. Disambiguates the shared
 `density_fill` cell name between the array and controller streams before
@@ -14,6 +16,9 @@ importing so neither partition's fill leaks into the other.
 """
 
 import argparse
+import hashlib
+import importlib
+import importlib.util
 import itertools
 import json
 import re
@@ -24,6 +29,7 @@ import klayout.db as kdb
 
 # die-top.sh invokes Python in isolated mode.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fill_partitions
 import route_die_top as routing
 
 EXPECTED_ASSIGNED_NETS = frozenset(
@@ -61,6 +67,36 @@ FILLER_CELLS = (
 BREAKER_WIDTH = {"gf180mcu_fd_io__brk2": 2_000, "gf180mcu_fd_io__brk5": 5_000}
 CORNER_CELL = "gf180mcu_fd_io__cor"
 ALLOWED_PRECHECK_STATUSES = frozenset(("met", "not met", "not checked"))
+
+# The template's macro orientations (librelane/macros) in LEF/DEF notation and
+# the KLayout rotation each one places the cell at.
+DEF_ROTATIONS = {"N": 0, "E": 1, "S": 2, "W": 3}
+WS_ID_CELLS = (
+    "gf180mcu_ws_ip__qrcode_id",
+    "gf180mcu_ws_ip__shuttle_id",
+    "gf180mcu_ws_ip__project_id",
+    "gf180mcu_ws_ip__marker",
+)
+SEAL_RING_TYPES = frozenset(("bonding", "flip-chip"))
+# The generator also offers MetalTop, which the shuttle's stack excludes
+# (precheck check_size.py forbids 53/0 and 82/0).
+SEAL_RING_METALS = ("Metal3", "Metal4", "Metal5")
+
+# Die-level dummy fill: one cell, the slot's CORE_AREA as its extent, and the
+# layers whose global floor the routed die leaves short (density.rb M1.4, M2.4
+# and PL.8). Metal3..Metal5 and COMP clear their floors before any die fill.
+DIE_FILL_CELL = "die_top__density_fill"
+DIE_FILL_MACRO_MARGIN_UM = 6.0  # kept from each macro's bbox: macros fill themselves
+DIE_FILL_METALS = (1, 2)
+# density.rb, per drawing layer (its dummy is the same layer at datatype 4):
+# name, drawing layer, floor rule, floor %, ceiling rule, ceiling %.
+DIE_DENSITY_RULES = (
+    ("COMP", fill_partitions.COMP, "DCF.1b", 25, "DCF.1d", 70),
+    ("Poly2", fill_partitions.POLY2, "PL.8", 14, None, None),
+) + tuple(
+    (f"Metal{n}", ld, f"M{n}.4", 30, None, None)
+    for n, ld in fill_partitions.METALS.items()
+)
 
 
 def load_pinmap(path):
@@ -164,6 +200,83 @@ def validate_pinmap(pinmap):
     }
 
 
+def validate_perimeter(pinmap):
+    """Validate the seal ring, wafer.space asset and die-fill blocks of the pin map."""
+    ring, ws, die_fill = (
+        pinmap.get(key) for key in ("seal_ring", "wafer_space", "die_fill")
+    )
+    if not all(isinstance(block, dict) for block in (ring, ws, die_fill)):
+        raise TypeError("pinmap missing seal_ring, wafer_space or die_fill object")
+    if ring.get("metal_level") not in SEAL_RING_METALS:
+        raise ValueError(
+            f"unsupported seal ring metal level {ring.get('metal_level')!r}"
+        )
+    if ring.get("sealring_type") not in SEAL_RING_TYPES:
+        raise ValueError(f"unsupported seal ring type {ring.get('sealring_type')!r}")
+    if ring.get("keepout_um") != pinmap["geometry_um"]["pad_edge_spacing"]:
+        raise ValueError("seal ring keep-out must equal the reserved pad edge spacing")
+    layers = ring.get("layers")
+    if (
+        not isinstance(layers, dict)
+        or not layers
+        or not all(
+            re.fullmatch(r"\d+/\d+", layer)
+            and isinstance(row.get("area_um2"), (int, float))
+            and isinstance(row.get("polygons"), int)
+            for layer, row in layers.items()
+        )
+    ):
+        raise ValueError(
+            "seal_ring.layers must record area_um2 and polygons for every layer the "
+            "PDK generator draws"
+        )
+
+    precheck = ws.get("precheck")
+    if not isinstance(precheck, dict) or not all(
+        precheck.get(key) for key in ("repository", "revision")
+    ):
+        raise ValueError(
+            "wafer_space.precheck must name the pinned precheck repository and revision"
+        )
+    cells = ws.get("id_cells")
+    if (
+        not isinstance(cells, list)
+        or tuple(c.get("name") for c in cells) != WS_ID_CELLS
+    ):
+        raise ValueError(
+            f"wafer_space.id_cells must list {WS_ID_CELLS} in template order"
+        )
+    for asset in (ws.get("golden_mask"), *cells):
+        if not isinstance(asset, dict) or not asset.get("file"):
+            raise ValueError("every wafer_space asset needs a file name")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(asset.get("sha256"))):
+            raise ValueError(f"{asset['file']}: sha256 must pin the vendored copy")
+    if ws["golden_mask"].get("layer") != [37, 0]:
+        raise ValueError("wafer_space.golden_mask.layer must be the pad opening 37/0")
+    for cell in cells:
+        if cell["orientation"] not in DEF_ROTATIONS:
+            raise ValueError(
+                f"{cell['name']}: unsupported orientation {cell['orientation']!r}"
+            )
+        if cell["precheck_bbox_um"][:2] != cell["location_um"]:
+            raise ValueError(
+                f"{cell['name']}: precheck bbox must start at the template location"
+            )
+
+    if die_fill.get("cell") != DIE_FILL_CELL:
+        raise ValueError(f"die_fill.cell must be {DIE_FILL_CELL!r}")
+    if die_fill.get("extent_um") != pinmap["geometry_um"]["core_area"]:
+        raise ValueError("die fill extent must be the slot core area")
+    layers = die_fill.get("layers")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError(
+            "die_fill.layers must list the dummy layers the die fill draws"
+        )
+    for layer in layers:
+        if not isinstance(layer, str) or not re.fullmatch(r"\d+/\d+", layer):
+            raise ValueError(f"die_fill layer {layer!r} is not a GDS layer/datatype")
+
+
 def check_box_contained(box, container, name, tol=1e-6):
     """Raise ValueError if box (x0, y0, x1, y1) extends outside container."""
     bx0, by0, bx1, by1 = box
@@ -196,6 +309,447 @@ def _dbbox_tuple(bb):
         round(bb.right, 4),
         round(bb.top, 4),
     )
+
+
+def _region(top, ld):
+    """Merged recursive region of GDS layer `ld` below `top` (empty if absent)."""
+    index = top.layout().find_layer(*ld)
+    if index is None:
+        return kdb.Region()
+    return kdb.Region(top.begin_shapes_rec(index)).merged()
+
+
+def oriented_placement(cell_box, orientation, location_um):
+    """Trans placing a cell the way the template's LEF/DEF macro placement does:
+    rotated about its origin, then moved so the oriented bounding box starts at
+    the location (the lower-left corner of the placed macro, OpenROAD's rule).
+    `orientation` is the DEF letter (N, E, S, W); E is 90 degrees counter-clockwise.
+    """
+    if orientation not in DEF_ROTATIONS:
+        raise ValueError(f"unsupported macro orientation {orientation!r}")
+    rot = DEF_ROTATIONS[orientation]
+    turned = kdb.Trans(rot, False, kdb.Vector()) * cell_box
+    origin = kdb.Point(*map(_dbu, location_um)) - turned.p1
+    return kdb.Trans(rot, False, origin)
+
+
+def pinned_asset(directory, spec):
+    """Path of a vendored wafer.space asset, after checking its pinned SHA-256."""
+    path = Path(directory) / spec["file"]
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != spec["sha256"]:
+        raise ValueError(
+            f"{path.name}: sha256 {digest} differs from the pinned {spec['sha256']}"
+        )
+    return path
+
+
+def _pdk_sealring(pymacros_dir):
+    """Import the pinned PDK's seal ring module (pymacros/sealring_cells/draw_sealring.py)."""
+    package_dir = Path(pymacros_dir) / "sealring_cells"
+    init = package_dir / "__init__.py"
+    if not init.is_file():
+        raise ValueError(f"{package_dir} is not the PDK's sealring_cells package")
+    spec = importlib.util.spec_from_file_location(
+        "sealring_cells", init, submodule_search_locations=[str(package_dir)]
+    )
+    package = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = package
+    # Isolated mode ignores PYTHONDONTWRITEBYTECODE: keep __pycache__ out of the PDK tree.
+    write_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(package)
+        return importlib.import_module("sealring_cells.draw_sealring")
+    finally:
+        sys.dont_write_bytecode = write_bytecode
+
+
+def tree_layers(ly, cell):
+    """Merged region of every GDS layer a cell tree draws, keyed (layer, datatype)."""
+    out = {}
+    for li in ly.layer_indexes():
+        region = kdb.Region(cell.begin_shapes_rec(li)).merged()
+        if not region.is_empty():
+            info = ly.get_info(li)
+            out[(info.layer, info.datatype)] = region
+    return out
+
+
+def same_geometry(ly, cell, other_ly, other_cell):
+    """True if two cell trees carry the same merged geometry on every layer."""
+    ours, theirs = tree_layers(ly, cell), tree_layers(other_ly, other_cell)
+    return ours.keys() == theirs.keys() and all(
+        (ours[key] ^ theirs[key]).is_empty() for key in ours
+    )
+
+
+def build_seal_ring(pinmap, pymacros_dir):
+    """Draw the slot's seal ring from the pinned PDK's own generator cells.
+
+    LibreLane's KLayout.SealRing step instantiates the PDK's gf180mcu_sealring
+    PCell at the DIE_AREA size. Its draw_sealring places four edge cells and
+    four corner cells, then flattens the ring, which turns the ~305k contact
+    and via cuts into as many shapes. This places the same eight cells with the
+    same transformations and leaves them as instances, so the cuts stay arrays.
+    The result is the generator's: it is returned only after every layer XORs
+    empty against draw_sealring's own output for the same slot.
+    """
+    cfg = pinmap["seal_ring"]
+    module = _pdk_sealring(pymacros_dir)
+    ly = kdb.Layout()
+    ly.dbu = pinmap["geometry_um"]["dbu_um"]
+    x0, y0, x1, y1 = pinmap["geometry_um"]["die_area"]
+    width, height = x1 - x0, y1 - y0
+    edge = module.sealring_edge_width
+    if edge != cfg["edge_width_um"]:
+        raise ValueError(
+            f"PDK seal ring edge is {edge} um, the pin map records {cfg['edge_width_um']}"
+        )
+    metal, kind = cfg["metal_level"], cfg["sealring_type"]
+    e, w, h = (round(v / ly.dbu) for v in (edge, width, height))
+
+    ring = ly.create_cell(cfg["cell"])
+
+    def put(cell, code, x, y):
+        ring.insert(
+            kdb.CellInstArray(
+                cell.cell_index(),
+                kdb.Trans(code.rot % 4, code.is_mirror(), kdb.Point(x, y)),
+            )
+        )
+
+    # The placements are draw_sealring's, in its order.
+    vertical = module.draw_sealring_edge(ly, height - 2 * edge, metal, kind)
+    put(vertical, kdb.Trans.M90, e, e)
+    put(vertical, kdb.Trans.R0, w - e, e)
+    horizontal = module.draw_sealring_edge(ly, width - 2 * edge, metal, kind)
+    put(horizontal, kdb.Trans.R90, w - e, h - e)
+    put(horizontal, kdb.Trans.R270, e, e)
+    corner = module.draw_sealring_corner(ly, metal, kind)
+    put(corner, kdb.Trans.R0, 0, 0)
+    put(corner, kdb.Trans.R270, 0, h)
+    put(corner, kdb.Trans.R180, w, h)
+    put(corner, kdb.Trans.R90, w, 0)
+
+    flat_ly = kdb.Layout()
+    flat_ly.dbu = ly.dbu
+    flat = module.draw_sealring(flat_ly, width, height, metal, kind)
+    if not same_geometry(ly, ring, flat_ly, flat):
+        raise ValueError("the instanced seal ring differs from the PDK generator's own")
+    layers = ring_layers(flat_ly, flat)
+    if layers != cfg["layers"]:
+        raise ValueError(
+            f"seal_ring.layers does not describe the pinned PDK's ring, which draws {layers}"
+        )
+    return ly
+
+
+def ring_layers(ly, cell):
+    """Merged area and polygon count of every GDS layer a seal ring cell tree draws."""
+    return {
+        f"{ld[0]}/{ld[1]}": {
+            "area_um2": round(region.area() * ly.dbu * ly.dbu, 3),
+            "polygons": region.count(),
+        }
+        for ld, region in tree_layers(ly, cell).items()
+    }
+
+
+def check_seal_ring_stream(ly, pinmap):
+    """Refuse a seal ring stream whose cell is not alone on top or spans
+    something other than the slot."""
+    tops = [c.name for c in ly.top_cells()]
+    if tops != [pinmap["seal_ring"]["cell"]]:
+        raise ValueError(f"seal ring stream has top cells {tops}")
+    x0, y0, x1, y1 = pinmap["geometry_um"]["die_area"]
+    box = _dbbox_tuple(ly.top_cell().dbbox())
+    if box != (0.0, 0.0, x1 - x0, y1 - y0):
+        raise ValueError(f"seal ring stream bbox {box} um does not match the slot")
+
+
+def place_id_cells(top, pinmap, ws_dir):
+    """Instantiate the template's four CoB ID/marker cells at their template locations."""
+    ly = top.layout()
+    for spec in pinmap["wafer_space"]["id_cells"]:
+        source = kdb.Layout()
+        source.read(str(pinned_asset(ws_dir, spec)))
+        cell = import_cell_tree(ly, source, spec["name"])
+        top.insert(
+            kdb.CellInstArray(
+                cell.cell_index(),
+                oriented_placement(
+                    cell.bbox(), spec["orientation"], spec["location_um"]
+                ),
+            )
+        )
+
+
+def _lattice_fill(extent, blocker, dbu, keep_um, passes):
+    """Successive square lattices over what each leaves free, every square kept
+    `keep_um` from the pieces before it: fill_partitions.fill_class without its
+    die-edge frame (the core's edges are routing, not a die edge)."""
+    keep = round(keep_um / dbu)
+    out = kdb.Region()
+    blocker = blocker.dup()
+    for size, gap in passes:
+        squares = kdb.Region()
+        for box in fill_partitions.lattice_boxes(extent, blocker, dbu, size, gap):
+            squares.insert(box)
+        out += squares
+        blocker += squares.sized(keep)
+    return out
+
+
+def _feol_lattice(extent, comp_blocker, poly2_free, dbu):
+    """COMP dummy squares at 8 um pitch, each under a 0.3 um larger Poly2 dummy
+    square, only where that cover fits: fill_partitions' FEOL lattice without
+    its frame. DPF.1 needs every poly2 dummy polygon to cover a comp dummy one."""
+    over = round(fill_partitions.FEOL_COVER_OVERHANG_UM / dbu)
+    covers = kdb.Region()
+    for box in fill_partitions.lattice_boxes(
+        extent, comp_blocker, dbu, fill_partitions.FEOL_SIZE, fill_partitions.FEOL_GAP
+    ):
+        covers.insert(
+            kdb.Box(
+                box.left - over, box.bottom - over, box.right + over, box.top + over
+            )
+        )
+    comp, poly2 = kdb.Region(), kdb.Region()
+    for cover in covers.inside(poly2_free).each():
+        b = cover.bbox()
+        comp.insert(
+            kdb.Box(b.left + over, b.bottom + over, b.right - over, b.top - over)
+        )
+        poly2.insert(b)
+    return comp, poly2
+
+
+def add_die_fill(top, pinmap, macro_boxes):
+    """Dummy FEOL, Metal1 and Metal2 fill over the empty core (#523).
+
+    The extent is the slot's CORE_AREA, so the pad ring, seal ring and ID cells
+    are never touched. The macros carry their own fill: the die fill keeps
+    DIE_FILL_MACRO_MARGIN_UM from every macro bbox. Pattern and keep-outs are
+    fill_partitions' -- each halo is a rule value from the PDK's rule decks,
+    plus the 6 um fuse keep-out, plus the dummy-to-dummy space to fill already
+    in the stream. Circuit metal keeps DM.n.3's 2 um on its own layer, which
+    also holds every square off the vias that metal encloses, so no fill shape
+    can land on a net.
+    """
+    ly = top.layout()
+    dbu = ly.dbu
+
+    def sized(region, um):
+        return region.sized(round(um / dbu))
+
+    extent = kdb.Region(kdb.Box(*map(_dbu, pinmap["geometry_um"]["core_area"])))
+    fuse = kdb.Region()
+    for ld in fill_partitions.FUSE_MARKS:
+        fuse += _region(top, ld)
+    macros = kdb.Region()
+    for _, (x0, y0, x1, y1) in macro_boxes:
+        macros.insert(kdb.Box(*map(_dbu, (x0, y0, x1, y1))))
+    blocked = sized(macros, DIE_FILL_MACRO_MARGIN_UM) + sized(
+        fuse, fill_partitions.FUSE_KEEPOUT_UM
+    )
+
+    def halos(table):
+        out = blocked.dup()
+        for ld, um in table:
+            out += sized(_region(top, ld), um)
+        return out
+
+    comp_blocker = halos(fill_partitions.COMP_HALOS) + sized(
+        _region(top, fill_partitions.COMP_DUMMY), fill_partitions.FEOL_GAP
+    )
+    poly2_free = (
+        extent
+        - halos(fill_partitions.POLY2_HALOS)
+        - sized(
+            _region(top, fill_partitions.POLY2_DUMMY), fill_partitions.POLY2_GAP_MIN_UM
+        )
+    )
+    comp, poly2 = _feol_lattice(extent, comp_blocker, poly2_free, dbu)
+    fills = {fill_partitions.COMP_DUMMY: comp, fill_partitions.POLY2_DUMMY: poly2}
+    for n in DIE_FILL_METALS:
+        keepouts = halos([(fill_partitions.METALS[n], fill_partitions.METAL_SPACE_UM)])
+        keepouts += sized(
+            _region(top, fill_partitions.METAL_DUMMY[n]), fill_partitions.METAL_GAP
+        )
+        fills[fill_partitions.METAL_DUMMY[n]] = _lattice_fill(
+            extent,
+            keepouts,
+            dbu,
+            fill_partitions.METAL_GAP,
+            fill_partitions.metal_passes(n),
+        )
+
+    cell = ly.create_cell(DIE_FILL_CELL)
+    for dummy_ld, region in fills.items():
+        shapes = cell.shapes(ly.layer(*dummy_ld))
+        for polygon in region.each():
+            shapes.insert(polygon)
+    top.insert(kdb.CellInstArray(cell.cell_index(), kdb.Trans()))
+    return {f"{l}/{d}": region.count() for (l, d), region in fills.items()}
+
+
+def check_seal_ring(ly, top, pinmap):
+    """One ring instance spanning the slot; its marker one closed polygon that
+    fills the generator's edge band along all four edges (corners chamfered)."""
+    cfg = pinmap["seal_ring"]
+    die = tuple(pinmap["geometry_um"]["die_area"])
+    rings = [i for i in top.each_inst() if i.cell.name == cfg["cell"]]
+    if len(rings) != 1:
+        raise ValueError(
+            f"seal ring cell {cfg['cell']!r} instantiated {len(rings)} times, expected once"
+        )
+    box = _dbbox_tuple(rings[0].dbbox())
+    if box != die:
+        raise ValueError(f"seal ring bbox {box} um does not span the slot {die}")
+
+    edge = round(cfg["edge_width_um"] / ly.dbu)
+    outline = kdb.Region(top.bbox())
+    span = outline.bbox()
+    band = outline - outline.sized(-edge)
+    corners = kdb.Region()
+    for x in (span.left, span.right - edge):
+        for y in (span.bottom, span.top - edge):
+            corners.insert(kdb.Box(x, y, x + edge, y + edge))
+    marker = _region(top, cfg["guard_ring_mk"])
+    polygons = list(marker.each())
+    if (
+        len(polygons) != 1
+        or polygons[0].holes() != 1
+        or not (marker - band).is_empty()
+        or not ((band - corners) - marker).is_empty()
+    ):
+        raise ValueError(
+            f"GUARD_RING_MK is not one closed band of {cfg['edge_width_um']} um on all four edges"
+        )
+    layers = ring_layers(ly, rings[0].cell)
+    if layers != cfg["layers"]:
+        raise ValueError(
+            f"seal ring layers differ from the pinned generator's: {layers}"
+        )
+    inside = (outline - marker - corners).bbox()
+    return {
+        "cell": cfg["cell"],
+        "bbox_um": list(box),
+        "metal_level": cfg["metal_level"],
+        "sealring_type": cfg["sealring_type"],
+        "guard_ring_mk": f"{cfg['guard_ring_mk'][0]}/{cfg['guard_ring_mk'][1]}",
+        "edge_width_um": cfg["edge_width_um"],
+        "guard_ring_area_um2": round(marker.area() * ly.dbu * ly.dbu, 4),
+        "via_cuts": {
+            layer: row["polygons"]
+            for layer, row in layers.items()
+            if layer in ("33/0", "35/0", "38/0", "40/0", "41/0")
+        },
+        "inside_bbox_um": [
+            round(v * ly.dbu, 4)
+            for v in (inside.left, inside.bottom, inside.right, inside.top)
+        ],
+    }
+
+
+def check_id_cells(ly, top, pinmap):
+    """The pinned precheck's CoB placement assertions
+    (scripts/klayout/generate_id.py): each cell instantiated exactly once, at
+    the bounding box it names, enumerated the way the precheck enumerates."""
+    report = {}
+    for spec in pinmap["wafer_space"]["id_cells"]:
+        cell = ly.cell(spec["name"])
+        insts = (
+            [] if cell is None else [p.child_inst() for p in cell.each_parent_inst()]
+        )
+        if len(insts) != 1:
+            raise ValueError(
+                f"{spec['name']} is instantiated {len(insts)} times, expected exactly once"
+            )
+        box = _dbbox_tuple(insts[0].dbbox())
+        expected = tuple(spec["precheck_bbox_um"])
+        if box != expected:
+            raise ValueError(
+                f"{spec['name']} sits at {box} um, the precheck expects {expected}"
+            )
+        report[spec["name"]] = {
+            "bbox_um": list(box),
+            "template_instance": spec["template_instance"],
+            "location_um": spec["location_um"],
+            "orientation": spec["orientation"],
+        }
+    return report
+
+
+def check_pad_mask(ly, top, pinmap, ws_dir):
+    """All recursive pad openings (37/0) against the precheck's golden mask.
+
+    scripts/klayout/check_mask.drc fails on `(input and mask) xor mask`, the
+    mask openings the die lacks; extra die openings are allowed there. Both
+    directions are required empty, which is what the slot ring delivers.
+    """
+    spec = pinmap["wafer_space"]["golden_mask"]
+    mask_ly = kdb.Layout()
+    mask_ly.read(str(pinned_asset(ws_dir, spec)))
+    mask = _region(mask_ly.top_cell(), tuple(spec["layer"]))
+    openings = _region(top, tuple(spec["layer"]))
+    missing = (mask & openings) ^ mask
+    extra = openings - mask
+    if not missing.is_empty() or not extra.is_empty():
+        raise ValueError(
+            f"pad mask XOR is not empty: {missing.area() * ly.dbu**2:.1f} um^2 missing, "
+            f"{extra.area() * ly.dbu**2:.1f} um^2 extra"
+        )
+    frames = [p for p in openings.each() if not p.is_box()]
+    if len(frames) != 1:
+        raise ValueError(f"expected one perimeter glass opening, found {len(frames)}")
+    frame = frames[0].bbox()
+    return {
+        "xor_um2": 0.0,
+        "mask_polygons": mask.count(),
+        "bond_openings": openings.count() - 1,
+        "perimeter_opening_um2": round(frames[0].area() * ly.dbu * ly.dbu, 4),
+        "perimeter_bbox_um": [
+            round(v * ly.dbu, 4)
+            for v in (frame.left, frame.bottom, frame.right, frame.top)
+        ],
+    }
+
+
+def check_die_density(ly, top, pinmap):
+    """Measure the deck's global densities (density.rb: drawn plus dummy area
+    over the top cell's extent) and refuse a layer outside its rule's bounds."""
+    area = kdb.Region(top.bbox()).area()
+    fill_cell = ly.cell(pinmap["die_fill"]["cell"])
+    if fill_cell is None:
+        raise ValueError(f"missing die fill cell {pinmap['die_fill']['cell']!r}")
+    rows = []
+    for name, drawing, floor_rule, floor, ceil_rule, ceiling in DIE_DENSITY_RULES:
+        dummy = (drawing[0], 4)
+        drawn = _region(top, drawing)
+        added = _region(fill_cell, dummy)
+        covered = (drawn + _region(top, dummy)).area()
+        under = 100 * covered < floor * area
+        if under or (ceiling is not None and 100 * covered > ceiling * area):
+            raise ValueError(
+                f"{floor_rule if under else ceil_rule}: {name} covers "
+                f"{100 * covered / area:.3f}% of the die"
+            )
+        rows.append(
+            {
+                "name": name,
+                "drawing": f"{drawing[0]}/{drawing[1]}",
+                "dummy": f"{dummy[0]}/{dummy[1]}",
+                "drawn_pct": round(100 * drawn.area() / area, 6),
+                "die_fill_pct": round(100 * added.area() / area, 6),
+                "total_pct": round(100 * covered / area, 6),
+                "rule": "/".join(r for r in (floor_rule, ceil_rule) if r),
+                "floor_pct": floor,
+                "ceiling_pct": ceiling,
+                "pass": True,
+            }
+        )
+    return rows
 
 
 def import_cell_tree(dst_ly, src_ly, src_cell_name, rename_map=None):
@@ -406,9 +960,12 @@ def check_island_connectivity(top, pinmap, extraction=None):
     }
 
 
-def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
+def assemble_die_top(
+    pinmap, io_gds, array_gds, ctrl_gds, out_gds, sealring_gds, ws_dir
+):
     """Build the die-level GDS stream and return its placement report dict."""
     summary = validate_pinmap(pinmap)
+    validate_perimeter(pinmap)
     geom = pinmap["geometry_um"]
     die_x0, die_y0, die_x1, die_y1 = geom["die_area"]
     core_area = tuple(geom["core_area"])
@@ -432,6 +989,9 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
     arr_ly.read(str(array_gds))
     ctrl_ly = kdb.Layout()
     ctrl_ly.read(str(ctrl_gds))
+    ring_ly = kdb.Layout()
+    ring_ly.read(str(sealring_gds))
+    check_seal_ring_stream(ring_ly, pinmap)
 
     io_cells = {}
     island = pinmap["ring_slots"]["north"][5]
@@ -559,7 +1119,13 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
         }
     check_boxes_disjoint(macro_boxes)
 
+    # Seal ring in the reserved perimeter band and the template's ID cells.
+    c_ring = import_cell_tree(ly, ring_ly, pinmap["seal_ring"]["cell"])
+    top.insert(kdb.CellInstArray(c_ring.cell_index(), kdb.Trans()))
+    place_id_cells(top, pinmap, ws_dir)
+
     routing.route_die(top, pinmap)
+    die_fill_shapes = add_die_fill(top, pinmap, macro_boxes)
 
     # Validate top-level outline containment across all placed instances
     top_box = _dbbox_tuple(top.dbbox())
@@ -588,8 +1154,14 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
     extraction = extract_metal(physical)
     connectivity = check_routes(physical, pinmap, extraction)
     island_connectivity = check_island_connectivity(physical, pinmap, extraction)
+    seal_ring = check_seal_ring(routed, physical, pinmap)
+    id_cells = check_id_cells(routed, physical, pinmap)
+    pad_mask = check_pad_mask(routed, physical, pinmap, ws_dir)
+    density = check_die_density(routed, physical, pinmap)
 
-    pad_opening_count = kdb.Region(top.begin_shapes_rec(ly.layer(37, 0))).count()
+    pad_opening_count = (
+        kdb.Region(top.begin_shapes_rec(ly.layer(37, 0))).merged().count()
+    )
     return {
         "top_cell": top_name,
         "dbu_um": ly.dbu,
@@ -597,6 +1169,42 @@ def assemble_die_top(pinmap, io_gds, array_gds, ctrl_gds, out_gds):
         "core_area_um": list(core_area),
         "pad_edge_spacing_um": edge_sp,
         "template": pinmap["template"],
+        "seal_ring": seal_ring,
+        "id_cells": id_cells,
+        "pad_mask": pad_mask,
+        "die_fill": {
+            "cell": DIE_FILL_CELL,
+            "extent_um": list(core_area),
+            "macro_margin_um": DIE_FILL_MACRO_MARGIN_UM,
+            "fuse_keepout_um": fill_partitions.FUSE_KEEPOUT_UM,
+            "fill_shapes": die_fill_shapes,
+            "keepouts": {
+                "comp_dummy": {
+                    f"{ld[0]}/{ld[1]}": um for ld, um in fill_partitions.COMP_HALOS
+                },
+                "poly2_dummy": {
+                    f"{ld[0]}/{ld[1]}": um for ld, um in fill_partitions.POLY2_HALOS
+                },
+                "metal_dummy_same_layer": fill_partitions.METAL_SPACE_UM,
+            },
+            "pattern_um": {
+                "feol_square": fill_partitions.FEOL_SIZE,
+                "feol_pitch": fill_partitions.FEOL_SIZE + fill_partitions.FEOL_GAP,
+                "metal_square": fill_partitions.METAL_SIZE,
+                "metal_pitch": fill_partitions.METAL_SIZE + fill_partitions.METAL_GAP,
+                "metal_second_square": fill_partitions.METAL2_SIZE,
+                "metal_second_pitch": fill_partitions.METAL2_SIZE
+                + fill_partitions.METAL2_GAP,
+                "metal_third_square": fill_partitions.METAL_THIRD_SIZE,
+                "metal_third_pitch": fill_partitions.METAL_THIRD_SIZE
+                + fill_partitions.METAL_THIRD_GAP,
+                "metal_third_layers": [
+                    f"Metal{n}" for n in fill_partitions.METAL_THIRD_LAYERS
+                ],
+            },
+            "density": density,
+            "all_pass": True,
+        },
         "counts": {
             "assigned_pads": summary["assigned_pad_count"],
             "ring_pads": summary["ring_slot_count"],
@@ -668,20 +1276,59 @@ def main(argv=None):
     ap.add_argument(
         "--pinmap", required=True, help="Path to layout/die_top_pinmap.json"
     )
-    ap.add_argument("--io-gds", required=True, help="Path to PDK gf180mcu_fd_io.gds")
-    ap.add_argument("--io-spice", help="Foundry IO library for the island reference")
     ap.add_argument(
-        "--array-gds", required=True, help="Path to 2x2 efuse_otp_array.gds"
+        "--write-sealring",
+        action="store_true",
+        help="Write only the PDK generator's seal ring cell tree to -o, from --pdk-pymacros",
     )
-    ap.add_argument("--ctrl-gds", required=True, help="Path to 2x2 efuse_otp_ctrl.gds")
-    ap.add_argument("-o", "--output", required=True, help="Output GDS path")
+    ap.add_argument(
+        "--pdk-pymacros",
+        help="The pinned PDK's libs.tech/klayout/tech/pymacros (seal ring generator)",
+    )
+    ap.add_argument("--io-gds", help="Path to PDK gf180mcu_fd_io.gds")
+    ap.add_argument("--io-spice", help="Foundry IO library for the island reference")
+    ap.add_argument("--array-gds", help="Path to 2x2 efuse_otp_array.gds")
+    ap.add_argument("--ctrl-gds", help="Path to 2x2 efuse_otp_ctrl.gds")
+    ap.add_argument(
+        "--sealring-gds",
+        help="Stream carrying the seal ring cell tree (--write-sealring output)",
+    )
+    ap.add_argument("--ws-dir", help="Vendored wafer.space assets: layout/wafer-space")
+    ap.add_argument("-o", "--output", help="Output GDS path")
     ap.add_argument("--report", help="Optional JSON placement report output path")
     ap.add_argument("--spice", help="Optional structural top-level SPICE output path")
     args = ap.parse_args(argv)
 
     pinmap = load_pinmap(args.pinmap)
+    if args.write_sealring:
+        if not (args.pdk_pymacros and args.output):
+            ap.error("--write-sealring needs --pdk-pymacros and -o")
+        opts = kdb.SaveLayoutOptions()
+        opts.gds2_write_timestamps = False
+        build_seal_ring(pinmap, args.pdk_pymacros).write(args.output, opts)
+        written = kdb.Layout()
+        written.read(args.output)
+        check_seal_ring_stream(written, pinmap)
+        return 0
+
+    inputs = {
+        "--io-gds": args.io_gds,
+        "--array-gds": args.array_gds,
+        "--ctrl-gds": args.ctrl_gds,
+        "--sealring-gds": args.sealring_gds,
+        "--ws-dir": args.ws_dir,
+        "-o": args.output,
+    }
+    if missing := [flag for flag, value in inputs.items() if not value]:
+        ap.error(f"the following arguments are required: {', '.join(missing)}")
     report = assemble_die_top(
-        pinmap, args.io_gds, args.array_gds, args.ctrl_gds, args.output
+        pinmap,
+        args.io_gds,
+        args.array_gds,
+        args.ctrl_gds,
+        args.output,
+        args.sealring_gds,
+        args.ws_dir,
     )
     if args.report:
         Path(args.report).write_text(json.dumps(report, indent=2) + "\n")
