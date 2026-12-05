@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Assemble the 2 x 2 demo-variant die top (layout/die_top.gds, .sha256,
 # .report.json, .spice) and run its top-level DRC/LVS verification through the
-# pinned klt (signoff/klt-pin.txt) and pinned PDK tree (sim/pdk.json).
+# pinned klt (signoff/klt-pin.txt) and pinned PDK tree (sim/pdk.json). The seal
+# ring is the PDK generator's own; the CoB ID cells come from the vendored
+# wafer.space assets in layout/wafer-space.
 #
 #   layout/die-top.sh            regenerate die_top.gds, .sha256, .report.json, .spice
 #   layout/die-top.sh --verify   also regenerate the top-level DRC and LVS reports
@@ -24,7 +26,9 @@ esac
 . "$root/signoff/klt.sh"
 
 io_gds="$PDK_VARIANT_DIR/libs.ref/gf180mcu_fd_io/gds/gf180mcu_fd_io.gds"
+pdk_pymacros="$PDK_VARIANT_DIR/libs.tech/klayout/tech/pymacros"
 pinmap="$root/layout/die_top_pinmap.json"
+ws_dir="$root/layout/wafer-space"
 arr_gds="$root/layout/variant-2x2/efuse_otp_array.gds"
 ctrl_gds="$root/layout/variant-2x2/efuse_otp_ctrl.gds"
 gds="$root/layout/die_top.gds"
@@ -34,10 +38,19 @@ spice="$root/layout/die_top.spice"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# The seal ring LibreLane's KLayout.SealRing step inserts: the pinned PDK's
+# own generator, drawn for this slot.
+klt_python -I "$root/layout/gen_die_top.py" --write-sealring \
+  --pinmap "$pinmap" \
+  --pdk-pymacros "$pdk_pymacros" \
+  -o "$tmp/sealring.gds"
+
 klt_python -I "$root/layout/gen_die_top.py" \
   --pinmap "$pinmap" \
   --io-spice "$PDK_VARIANT_DIR/libs.ref/gf180mcu_fd_io/spice/gf180mcu_fd_io.spice" \
   --io-gds "$io_gds" \
+  --sealring-gds "$tmp/sealring.gds" \
+  --ws-dir "$ws_dir" \
   --array-gds "$arr_gds" \
   --ctrl-gds "$ctrl_gds" \
   -o "$tmp/raw.gds" \
@@ -132,7 +145,12 @@ jq -r '"layout/drc-die-top.native.report.json: status=\(.status) violations=\(.v
 jq -r '"layout/drc-die-top.antenna.report.json: status=\(.status) violations=\(.violation_count)"' \
   "$root/layout/drc-die-top.antenna.report.json"
 
-# 3. Native KLayout Density check (expected to flag un-filled slot core)
+# 3. Native KLayout Density check. klt cannot call this deck clean (tracked as
+# 2AMLogic/klayout-tools#8979): density.rb declares a rule category only when
+# it fires, so a finding-free run is coverage_unknown (exit 4), not clean. A
+# negative control proves the rules executed -- the stream without its seal
+# ring and die fill is the #523 baseline and must draw M1.4, M2.4 and PL.8 --
+# and the real run is gated on zero findings.
 (
   cd "$tmp"
   dens=(--engine klayout --deck gf180mcu --pdk "$variant" --pdk-root "$PDK_ROOT"
@@ -140,10 +158,42 @@ jq -r '"layout/drc-die-top.antenna.report.json: status=\(.status) violations=\(.
         --deck-var "variant=$variant" --deck-var decks=density
         --deck-var run_mode=deep --deck-var workers=2 --deck-var threads=1
         --timeout-s 300 --min-klayout-version 0.30.9)
-  run_drc "$root/layout/drc-die-top.density.report.json" \
-    "${dens[@]}" --top die_top "$gds"
+  klt_python -I - "$gds" "$tmp/baseline.gds" \
+    "$(jq -r '.seal_ring.cell' "$pinmap")" "$(jq -r '.die_fill.cell' "$pinmap")" <<'PYTHON'
+import sys
+
+import klayout.db as kdb
+
+source, target, *removed = sys.argv[1:]
+ly = kdb.Layout()
+ly.read(source)
+top = ly.top_cell()
+for name in removed:
+    (inst,) = [i for i in top.each_inst() if i.cell.name == name]
+    cell = inst.cell_index
+    top.erase(inst)
+    ly.prune_cell(cell, -1)
+opts = kdb.SaveLayoutOptions()
+opts.gds2_write_timestamps = False
+ly.write(target, opts)
+PYTHON
+  rc=0
+  klt drc "${dens[@]}" --top die_top "$tmp/baseline.gds" --format json > baseline.json || rc=$?
+  if [ "$rc" != 3 ] || ! jq -e '.rule_counts == {"M1.4": 1, "M2.4": 1, "PL.8": 1}' baseline.json > /dev/null; then
+    echo "density negative control: without the seal ring and die fill the deck must draw M1.4, M2.4 and PL.8" >&2
+    jq -c '{status, violation_count, rule_counts}' baseline.json >&2
+    exit 1
+  fi
+  echo "density negative control: without the seal ring and die fill the deck draws $(jq -c '.rule_counts' baseline.json)"
+  rc=0
+  klt drc "${dens[@]}" --top die_top "$gds" --format json \
+    > "$root/layout/drc-die-top.density.report.json" || rc=$?
+  case "$rc" in
+    0|3|4) ;;
+    *) cat "$root/layout/drc-die-top.density.report.json" >&2; exit "$rc" ;;
+  esac
 )
-jq -r '"layout/drc-die-top.density.report.json: status=\(.status) violations=\(.violation_count) rules=\(.rule_counts | keys | join(","))"' \
+jq -er 'select(.violation_count == 0) | "layout/drc-die-top.density.report.json: status=\(.status) violations=\(.violation_count)"' \
   "$root/layout/drc-die-top.density.report.json"
 
 # 4. In-die LVS of placed efuse_otp_ctrl inside layout/die_top.gds

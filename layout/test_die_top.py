@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Unit tests for layout/gen_die_top.py and layout/die_top_pinmap.json.
 
-Uses IO cell trees from the committed die stream and both committed macro
-streams. Runs without the PDK installation or OpenROAD. Pins the 11-pad assignment, 56-slot ring table,
+Uses IO cell trees, the seal ring and both committed macro streams from the
+committed die stream, plus the vendored wafer.space assets in
+layout/wafer-space. Runs without the PDK installation or OpenROAD; the one
+test that redraws the seal ring with the PDK's generator is skipped where the
+pinned tree is absent. Pins the 11-pad assignment, 56-slot ring table,
 vprog/DV3 rating analysis, precheck checklist schema, outline containment,
-density_fill collision disambiguation, and byte-identical GDS output.
+density_fill collision disambiguation, byte-identical GDS output, the seal
+ring, the four CoB ID cells, the golden-mask XOR and the die-level fill.
 
     . signoff/klt.sh && klt_python -I -m unittest discover -s layout -p 'test_die_top.py' -v
 """
 
 import copy
+import json
 import os
 import sys
 import tempfile
@@ -24,6 +29,37 @@ import order_gds
 
 ROOT = Path(__file__).resolve().parents[1]
 PINMAP_PATH = ROOT / "layout" / "die_top_pinmap.json"
+WS_DIR = ROOT / "layout" / "wafer-space"
+ID_CELL_BOXES = {
+    # scripts/klayout/generate_id.py --cob: the boxes the precheck requires.
+    "gf180mcu_ws_ip__qrcode_id": [26.0, 26.0, 168.8, 168.8],
+    "gf180mcu_ws_ip__shuttle_id": [26.0, 175.6, 85.5, 371.1],
+    "gf180mcu_ws_ip__project_id": [175.6, 26.0, 371.1, 85.5],
+    "gf180mcu_ws_ip__marker": [1655.0, 2250.0, 1900.0, 2495.0],
+}
+RING_VIA_CUTS = {
+    "33/0": 66978,
+    "35/0": 55016,
+    "38/0": 64184,
+    "40/0": 55016,
+    "41/0": 64184,
+}
+
+
+def pdk_pymacros():
+    """The pinned PDK's pymacros directory, resolved as sim/lib/pdk_env.sh does, or None."""
+    pdk = json.loads((ROOT / "sim" / "pdk.json").read_text())
+    directory = (
+        Path(os.environ.get("CIEL_ROOT", Path.home() / ".ciel"))
+        / "ciel/gf180mcu/versions"
+        / pdk["open_pdks_revision"]
+        / pdk["variant"]
+    )
+    sources = directory / "SOURCES"
+    pinned = f"open_pdks {pdk['open_pdks_revision']}"
+    if not sources.is_file() or sources.read_text().strip() != pinned:
+        return None
+    return directory / "libs.tech/klayout/tech/pymacros"
 
 
 class PinmapAndChecksTests(unittest.TestCase):
@@ -116,6 +152,31 @@ class PinmapAndChecksTests(unittest.TestCase):
         for key in ("pad_ring", "seal_ring", "esd", "power_ring"):
             self.assertIn(s8[key]["status"], {"handled", "not handled"})
             self.assertTrue(s8[key]["detail"])
+        self.assertEqual(
+            {
+                key: value["status"]
+                for key, value in s8.items()
+                if isinstance(value, dict)
+            },
+            {
+                "pad_ring": "handled",
+                "seal_ring": "handled",
+                "esd": "not handled",
+                "power_ring": "handled",
+            },
+        )
+        status = {item["id"]: item["status"] for item in checklist}
+        for item in (
+            "seal_ring_guard_ring_mk",
+            "cob_id_and_marker_cells",
+            "cob_pad_mask",
+            "klayout_density",
+        ):
+            self.assertEqual(status[item], "met", item)
+        id_row = next(i for i in checklist if i["id"] == "cob_id_and_marker_cells")
+        self.assertIn("Placeholder", id_row["open_item"])
+        self.assertIn("#525", id_row["open_item"])
+        self.assertIn("placeholder", id_row["evidence"])
 
     def test_outline_containment_checker_accepts_and_rejects(self):
         outline = (0.0, 0.0, 1936.0, 2531.0)
@@ -141,6 +202,82 @@ class PinmapAndChecksTests(unittest.TestCase):
                     ("b", (650.0, 650.0, 800.0, 800.0)),
                 ]
             )
+
+    def test_perimeter_blocks_validate_and_reject_drift(self):
+        gdt.validate_perimeter(self.pinmap)
+        ws = self.pinmap["wafer_space"]
+        self.assertEqual(
+            (ws["precheck"]["repository"], ws["precheck"]["revision"]),
+            (
+                "wafer-space/gf180mcu-precheck",
+                "493be696a6573dc3ff0431f2c5eca061cdbe3733",
+            ),
+        )
+        self.assertEqual(
+            {cell["name"]: cell["precheck_bbox_um"] for cell in ws["id_cells"]},
+            ID_CELL_BOXES,
+        )
+        cases = {
+            "pad edge spacing": lambda p: p["seal_ring"].update(keepout_um=16.0),
+            "metal level": lambda p: p["seal_ring"].update(metal_level="MetalTop"),
+            "seal ring type": lambda p: p["seal_ring"].update(sealring_type="bga"),
+            "seal_ring.layers": lambda p: p["seal_ring"].update(
+                layers={"37/0": {"polygons": 1}}
+            ),
+            "precheck repository": lambda p: p["wafer_space"]["precheck"].update(
+                revision=""
+            ),
+            "template order": lambda p: p["wafer_space"]["id_cells"].reverse(),
+            "sha256": lambda p: p["wafer_space"]["id_cells"][0].update(sha256="abc"),
+            "37/0": lambda p: p["wafer_space"]["golden_mask"].update(layer=[37, 44]),
+            "orientation": lambda p: p["wafer_space"]["id_cells"][1].update(
+                orientation="FN"
+            ),
+            "template location": lambda p: p["wafer_space"]["id_cells"][1][
+                "location_um"
+            ].__setitem__(0, 27.0),
+            "die_fill.cell": lambda p: p["die_fill"].update(cell="density_fill"),
+            "core area": lambda p: p["die_fill"].update(
+                extent_um=[0.0, 0.0, 1936.0, 2531.0]
+            ),
+            "GDS layer/datatype": lambda p: p["die_fill"].update(layers=["Metal1"]),
+        }
+        for message, mutate in cases.items():
+            with self.subTest(message=message):
+                bad = copy.deepcopy(self.pinmap)
+                mutate(bad)
+                with self.assertRaisesRegex(ValueError, message):
+                    gdt.validate_perimeter(bad)
+
+    def test_wafer_space_assets_match_their_pinned_digests(self):
+        ws = self.pinmap["wafer_space"]
+        assets = (ws["golden_mask"], *ws["id_cells"])
+        self.assertEqual(ws["assets_dir"], "layout/wafer-space")
+        for spec in assets:
+            self.assertEqual(gdt.pinned_asset(WS_DIR, spec), WS_DIR / spec["file"])
+            with self.assertRaisesRegex(ValueError, "differs from the pinned"):
+                gdt.pinned_asset(WS_DIR, dict(spec, sha256="0" * 64))
+        # Nothing unpinned sits beside them.
+        self.assertEqual(
+            sorted(path.name for path in WS_DIR.iterdir() if path.suffix == ".gds"),
+            sorted(spec["file"] for spec in assets),
+        )
+
+    def test_oriented_placement_puts_the_oriented_corner_at_the_location(self):
+        # The template's 195.5 x 59.5 um text cell placed "E" at (26, 175.6)
+        # turns 90 degrees counter-clockwise with its box starting there.
+        cell = kdb.Box(0, 0, 195500, 59500)
+        east = gdt.oriented_placement(cell, "E", (26.0, 175.6))
+        self.assertEqual((east.rot, east.is_mirror()), (1, False))
+        self.assertEqual(east * cell, kdb.Box(26000, 175600, 85500, 371100))
+        north = gdt.oriented_placement(cell, "N", (175.6, 26.0))
+        self.assertEqual(north * cell, kdb.Box(175600, 26000, 371100, 85500))
+        south = gdt.oriented_placement(cell, "S", (300.0, 300.0))
+        self.assertEqual(south * cell, kdb.Box(300000, 300000, 495500, 359500))
+        west = gdt.oriented_placement(cell, "W", (300.0, 300.0))
+        self.assertEqual(west * cell, kdb.Box(300000, 300000, 359500, 495500))
+        with self.assertRaisesRegex(ValueError, "orientation"):
+            gdt.oriented_placement(cell, "FN", (0.0, 0.0))
 
 
 class ProgramCapacityTests(unittest.TestCase):
@@ -225,14 +362,29 @@ class RoutedAssemblyTests(unittest.TestCase):
         pinmap = gdt.load_pinmap(PINMAP_PATH)
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
-            # Import only the foundry cells from the die. Routing is regenerated.
+            # Import only the foundry cells from the die. Routing and die fill
+            # are regenerated; the ID cells come from the vendored template
+            # assets, and the seal ring from the intermediate stream that
+            # layout/die-top.sh hands the assembler, lifted here out of the
+            # committed stream's own ring tree.
             io_gds = ROOT / "layout/die_top.gds"
+            committed = kdb.Layout()
+            committed.read(str(io_gds))
+            ring_ly = kdb.Layout()
+            ring_ly.dbu = committed.dbu
+            gdt.import_cell_tree(ring_ly, committed, pinmap["seal_ring"]["cell"])
+            ring_gds = t / "sealring.gds"
+            ring_ly.write(str(ring_gds))
             arr_gds = ROOT / pinmap["macros"][gdt.routing.ARRAY]["source_gds"]
             ctrl_gds = ROOT / pinmap["macros"][gdt.routing.CTRL]["source_gds"]
             out1 = t / "die_top_1.gds"
             out2 = t / "die_top_2.gds"
-            rep1 = gdt.assemble_die_top(pinmap, io_gds, arr_gds, ctrl_gds, out1)
-            rep2 = gdt.assemble_die_top(pinmap, io_gds, arr_gds, ctrl_gds, out2)
+            rep1 = gdt.assemble_die_top(
+                pinmap, io_gds, arr_gds, ctrl_gds, out1, ring_gds, WS_DIR
+            )
+            rep2 = gdt.assemble_die_top(
+                pinmap, io_gds, arr_gds, ctrl_gds, out2, ring_gds, WS_DIR
+            )
             self.assertEqual(rep1, rep2)
             self.assertEqual(len(rep1["route_endpoints"]), 18)
             self.assertEqual(sum(map(len, rep1["route_endpoints"].values())), 69)
@@ -242,6 +394,14 @@ class RoutedAssemblyTests(unittest.TestCase):
             self.assertEqual(em["m4_trunk_to_array_min_width_um"], 18)
             self.assertGreaterEqual(em["limiting_metal_ma"], 10)
             self.assertGreaterEqual(em["limiting_via_bank_ma"], 10)
+            self.assertEqual(rep1["seal_ring"]["via_cuts"], RING_VIA_CUTS)
+            self.assertEqual(rep1["pad_mask"]["xor_um2"], 0.0)
+            self.assertEqual(
+                {name: cell["bbox_um"] for name, cell in rep1["id_cells"].items()},
+                ID_CELL_BOXES,
+            )
+            self.assertTrue(rep1["die_fill"]["all_pass"])
+            self.assertEqual(rep1["section8_status"]["seal_ring"], "handled")
 
             b1 = order_gds.order_boundaries(out1.read_bytes())
             b2 = order_gds.order_boundaries(out2.read_bytes())
@@ -258,9 +418,16 @@ class RoutedAssemblyTests(unittest.TestCase):
                 (bb.left, bb.bottom, bb.right, bb.top), (0.0, 0.0, 1936.0, 2531.0)
             )
 
-            # Every top-level instance must sit inside [26, 26, 1910, 2505]
+            # Every top-level instance but the seal ring sits inside
+            # [26, 26, 1910, 2505]; the ring spans the slot itself.
             for inst in top.each_inst():
                 ibb = inst.dbbox()
+                if inst.cell.name == pinmap["seal_ring"]["cell"]:
+                    self.assertEqual(
+                        (ibb.left, ibb.bottom, ibb.right, ibb.top),
+                        (0.0, 0.0, 1936.0, 2531.0),
+                    )
+                    continue
                 self.assertGreaterEqual(
                     ibb.left, 25.8, f"{inst.cell.name} left {ibb.left}"
                 )
@@ -290,7 +457,9 @@ class RoutedAssemblyTests(unittest.TestCase):
                 self.assertTrue((before ^ after).is_empty())
                 self.assertFalse(after.is_empty())
 
-            # Verify all 56 bondpad openings land at exact wafer.space 0p5x0p5 coordinates
+            # Verify all 56 bondpad openings land at exact wafer.space 0p5x0p5
+            # coordinates. The seal ring's perimeter glass opening is the 57th
+            # polygon on the layer, so the openings are the box-shaped ones.
             pad_reg = kdb.Region(top.begin_shapes_rec(ly.layer(37, 0))).merged()
             expected = kdb.Region()
             for i in range(11):
@@ -301,8 +470,13 @@ class RoutedAssemblyTests(unittest.TestCase):
                 y = 419.5 + 102 * i
                 for x in (28, 1848):
                     expected.insert(kdb.DBox(x, y, x + 60, y + 60).to_itype(ly.dbu))
-            self.assertEqual(pad_reg.count(), 56)
-            self.assertTrue((expected ^ pad_reg).is_empty())
+            self.assertEqual(pad_reg.count(), 57)
+            openings = kdb.Region()
+            for polygon in pad_reg.each():
+                if polygon.is_box():
+                    openings.insert(polygon.bbox())
+            self.assertEqual(openings.count(), 56)
+            self.assertTrue((expected ^ openings).is_empty())
 
             # Remove the array clock drop inside the macro-channel gap.
             # Pad and controller must remain on the same physical cluster.
@@ -374,6 +548,250 @@ class RoutedAssemblyTests(unittest.TestCase):
             self.assertIn("Xeast vss gf180mcu_fd_io__brk5", spice_text)
             for pad in pinmap["assigned_pads"]:
                 self.assertIn(pad["net"], spice_text)
+
+
+class PerimeterTests(unittest.TestCase):
+    """Seal ring, CoB ID cells and golden mask on the committed stream."""
+
+    def setUp(self):
+        self.pinmap = gdt.load_pinmap(PINMAP_PATH)
+        self.ly = kdb.Layout()
+        self.ly.read(str(ROOT / "layout/die_top.gds"))
+        self.top = self.ly.top_cell()
+
+    def instance(self, name):
+        (inst,) = [i for i in self.top.each_inst() if i.cell.name == name]
+        return inst
+
+    def test_seal_ring_spans_the_slot_as_one_closed_band(self):
+        ring = gdt.check_seal_ring(self.ly, self.top, self.pinmap)
+        self.assertEqual(ring["bbox_um"], [0.0, 0.0, 1936.0, 2531.0])
+        self.assertEqual(ring["inside_bbox_um"], [16.0, 16.0, 1920.0, 2515.0])
+        self.assertEqual(ring["guard_ring_area_um2"], 141758.0)
+        self.assertEqual(ring["via_cuts"], RING_VIA_CUTS)
+        self.assertEqual(gdt._region(self.top, (37, 0)).count(), 57)
+
+    def test_seal_ring_check_rejects_a_duplicated_shifted_or_thinned_ring(self):
+        name = self.pinmap["seal_ring"]["cell"]
+        cell = self.instance(name).cell_index
+        duplicate = self.top.insert(kdb.CellInstArray(cell, kdb.Trans()))
+        with self.assertRaisesRegex(ValueError, "instantiated 2 times"):
+            gdt.check_seal_ring(self.ly, self.top, self.pinmap)
+        self.top.erase(duplicate)
+        self.top.erase(self.instance(name))
+        self.top.insert(
+            kdb.CellInstArray(cell, kdb.Trans(0, False, kdb.Point(1000, 0)))
+        )
+        with self.assertRaisesRegex(ValueError, "does not span the slot"):
+            gdt.check_seal_ring(self.ly, self.top, self.pinmap)
+        self.top.erase(self.instance(name))
+        self.top.insert(kdb.CellInstArray(cell, kdb.Trans()))
+        # A via array lost on the way into the die leaves band and marker intact.
+        contacts = self.ly.layer(33, 0)
+        (cut_cell,) = [
+            c
+            for c in self.ly.each_cell()
+            if c.name.startswith("cont_via") and c.shapes(contacts).size()
+        ][:1]
+        cut_cell.shapes(contacts).clear()
+        with self.assertRaisesRegex(ValueError, "layers differ"):
+            gdt.check_seal_ring(self.ly, self.top, self.pinmap)
+
+    def test_seal_ring_stream_must_be_the_ring_alone_at_the_slot_size(self):
+        ly = kdb.Layout()
+        ly.dbu = 0.001
+        ring = ly.create_cell(self.pinmap["seal_ring"]["cell"])
+        ring.shapes(ly.layer(0, 0)).insert(kdb.Box(0, 0, 1936000, 2531000))
+        gdt.check_seal_ring_stream(ly, self.pinmap)
+        stray = ly.create_cell("sealring_edge")
+        with self.assertRaisesRegex(ValueError, "top cells"):
+            gdt.check_seal_ring_stream(ly, self.pinmap)
+        ly.delete_cell(stray.cell_index())
+        ring.shapes(ly.layer(0, 0)).clear()
+        ring.shapes(ly.layer(0, 0)).insert(kdb.Box(0, 0, 1935000, 2531000))
+        with self.assertRaisesRegex(ValueError, "does not match the slot"):
+            gdt.check_seal_ring_stream(ly, self.pinmap)
+
+    def test_id_cells_sit_at_the_precheck_boxes_and_a_shift_is_rejected(self):
+        cells = gdt.check_id_cells(self.ly, self.top, self.pinmap)
+        self.assertEqual(
+            {name: cell["bbox_um"] for name, cell in cells.items()}, ID_CELL_BOXES
+        )
+        self.assertEqual(
+            {name: cell["orientation"] for name, cell in cells.items()},
+            {
+                "gf180mcu_ws_ip__qrcode_id": "N",
+                "gf180mcu_ws_ip__shuttle_id": "E",
+                "gf180mcu_ws_ip__project_id": "N",
+                "gf180mcu_ws_ip__marker": "N",
+            },
+        )
+        # generate_id.py sizes the inserted content against each cell's own box.
+        for name, size in (
+            ("gf180mcu_ws_ip__qrcode_id", (142.8, 142.8)),
+            ("gf180mcu_ws_ip__shuttle_id", (195.5, 59.5)),
+            ("gf180mcu_ws_ip__project_id", (195.5, 59.5)),
+            ("gf180mcu_ws_ip__marker", (245.0, 245.0)),
+        ):
+            box = self.ly.cell(name).dbbox()
+            self.assertEqual((box.width(), box.height()), size, name)
+        qrcode = self.instance("gf180mcu_ws_ip__qrcode_id")
+        cell = qrcode.cell_index
+        self.top.erase(qrcode)
+        self.top.insert(
+            kdb.CellInstArray(cell, kdb.Trans(0, False, kdb.Point(26001, 26000)))
+        )
+        with self.assertRaisesRegex(ValueError, "qrcode_id sits at"):
+            gdt.check_id_cells(self.ly, self.top, self.pinmap)
+        self.top.erase(self.instance("gf180mcu_ws_ip__qrcode_id"))
+        with self.assertRaisesRegex(ValueError, "instantiated 0 times"):
+            gdt.check_id_cells(self.ly, self.top, self.pinmap)
+
+    def test_pad_mask_xor_is_empty_and_a_lost_perimeter_or_pad_fails_it(self):
+        mask = gdt.check_pad_mask(self.ly, self.top, self.pinmap, WS_DIR)
+        self.assertEqual(mask["xor_um2"], 0.0)
+        self.assertEqual((mask["mask_polygons"], mask["bond_openings"]), (57, 56))
+        self.assertEqual(mask["perimeter_opening_um2"], 79736.0)
+        self.assertEqual(mask["perimeter_bbox_um"], [3.0, 3.0, 1933.0, 2528.0])
+        # The curation's control: all 56 openings intact, only the perimeter gone.
+        self.top.erase(self.instance(self.pinmap["seal_ring"]["cell"]))
+        with self.assertRaisesRegex(
+            ValueError, r"79736\.0 um\^2 missing, 0\.0 um\^2 extra"
+        ):
+            gdt.check_pad_mask(self.ly, self.top, self.pinmap, WS_DIR)
+        # One 60 x 60 um bond opening gone adds its hole to the XOR.
+        self.top.erase(self.instance("gf180mcu_fd_io__in_s"))
+        with self.assertRaisesRegex(ValueError, r"83336\.0 um\^2 missing"):
+            gdt.check_pad_mask(self.ly, self.top, self.pinmap, WS_DIR)
+
+    @unittest.skipUnless(pdk_pymacros(), "pinned PDK tree is not installed")
+    def test_pinned_pdk_generator_redraws_the_committed_seal_ring(self):
+        built = gdt.build_seal_ring(self.pinmap, pdk_pymacros())
+        self.assertEqual([c.name for c in built.top_cells()], ["sealring"])
+        self.assertTrue(
+            gdt.same_geometry(
+                built, built.top_cell(), self.ly, self.ly.cell("sealring")
+            )
+        )
+        # The cuts stay array instances: the flat generator form has ~305k shapes.
+        shapes = sum(
+            c.shapes(li).size()
+            for c in built.each_cell()
+            for li in built.layer_indexes()
+        )
+        self.assertLess(shapes, 100)
+
+
+class DieFillTests(unittest.TestCase):
+    """Die-level dummy fill on the committed stream: floors, extent and spacing."""
+
+    def setUp(self):
+        self.pinmap = gdt.load_pinmap(PINMAP_PATH)
+        self.ly = kdb.Layout()
+        self.ly.read(str(ROOT / "layout/die_top.gds"))
+        self.top = self.ly.top_cell()
+        (inst,) = [i for i in self.top.each_inst() if i.cell.name == gdt.DIE_FILL_CELL]
+        self.inst, self.cell = inst, inst.cell
+
+    def layer(self, name):
+        return tuple(map(int, name.split("/")))
+
+    def dummy(self, name):
+        return kdb.Region(self.cell.shapes(self.ly.layer(*self.layer(name)))).merged()
+
+    def test_floors_hold_match_the_report_and_fail_once_the_fill_is_gone(self):
+        rows = gdt.check_die_density(self.ly, self.top, self.pinmap)
+        report = json.loads((ROOT / "layout/die_top.report.json").read_text())
+        self.assertEqual(report["die_fill"]["density"], rows)
+        self.assertEqual(
+            [row["name"] for row in rows if row["die_fill_pct"]],
+            ["COMP", "Poly2", "Metal1", "Metal2"],
+        )
+        for row in rows:
+            self.assertGreaterEqual(row["total_pct"], row["floor_pct"], row["name"])
+            if row["ceiling_pct"] is not None:
+                self.assertLessEqual(row["total_pct"], row["ceiling_pct"])
+        without = {row["name"]: row["total_pct"] - row["die_fill_pct"] for row in rows}
+        self.assertLess(without["Metal1"], 30)
+        self.assertLess(without["Poly2"], 14)
+        # Without the fill the stream misses its floors again; PL.8 is checked first.
+        self.top.erase(self.inst)
+        with self.assertRaisesRegex(ValueError, "PL.8: Poly2 covers"):
+            gdt.check_die_density(self.ly, self.top, self.pinmap)
+        self.ly.delete_cell(self.cell.cell_index())
+        with self.assertRaisesRegex(ValueError, "missing die fill cell"):
+            gdt.check_die_density(self.ly, self.top, self.pinmap)
+
+    def test_fill_stays_in_the_core_clear_of_macros_and_fuses(self):
+        cfg = self.pinmap["die_fill"]
+        drawn = sorted(
+            f"{self.ly.get_info(li).layer}/{self.ly.get_info(li).datatype}"
+            for li in self.ly.layer_indexes()
+            if self.cell.shapes(li).size()
+        )
+        self.assertEqual(drawn, sorted(cfg["layers"]))
+        self.assertTrue(all(layer.endswith("/4") for layer in drawn))
+        extent = kdb.Region(kdb.Box(*map(gdt._dbu, cfg["extent_um"])))
+        everything = kdb.Region()
+        for name in cfg["layers"]:
+            region = self.dummy(name)
+            self.assertTrue((region - extent).is_empty(), name)
+            self.assertTrue(all(p.is_box() for p in region.each()), name)
+            everything += region
+        margin = round(gdt.DIE_FILL_MACRO_MARGIN_UM / self.ly.dbu)
+        for name, macro in self.pinmap["macros"].items():
+            box = kdb.Box(*map(gdt._dbu, macro["expected_bbox_um"]))
+            self.assertTrue(
+                (everything & kdb.Region(box).sized(margin)).is_empty(), name
+            )
+        # The array's four fuses mark themselves on both eFuse layers.
+        for ld in ((125, 5), (80, 5)):
+            self.assertEqual(gdt._region(self.top, ld).count(), 4)
+        fuse = kdb.Region()
+        for ld in gdt.fill_partitions.FUSE_MARKS:
+            fuse += gdt._region(self.top, ld)
+        keep = round(gdt.fill_partitions.FUSE_KEEPOUT_UM / self.ly.dbu)
+        self.assertTrue((everything & fuse.sized(keep)).is_empty())
+
+    def test_fill_keeps_the_decks_spacing_to_circuit_layers_and_other_fill(self):
+        fp = gdt.fill_partitions
+        comp, poly2 = self.dummy("22/4"), self.dummy("30/4")
+        m1, m2 = self.dummy("34/4"), self.dummy("36/4")
+        dbu = self.ly.dbu
+        core = kdb.Region(
+            kdb.Box(*map(gdt._dbu, self.pinmap["geometry_um"]["core_area"]))
+        )
+        # DPF.1: every poly2 dummy polygon covers a comp dummy polygon.
+        self.assertTrue(poly2.not_covering(comp).is_empty())
+        # (fill, circuit layer, deck space): DCF.4/5/6a, DPF.4/5/6a, DM.1.3, DM.2.3.
+        # The fill lies in the core, so only circuit geometry within the core
+        # plus the space can be closer than the space.
+        for fill, ld, um in (
+            (comp, fp.COMP, 3.5),
+            (comp, fp.POLY2, 1.5),
+            (comp, (21, 0), 1.3),
+            (poly2, fp.COMP, 3.2),
+            (poly2, fp.POLY2, 5.0),
+            (poly2, (21, 0), 1.0),
+            (m1, fp.METALS[1], fp.METAL_SPACE_UM),
+            (m2, fp.METALS[2], fp.METAL_SPACE_UM),
+        ):
+            space = round(um / dbu)
+            circuit = gdt._region(self.top, ld) & core.sized(space)
+            self.assertTrue(fill.separation_check(circuit, space).is_empty(), (ld, um))
+        # Dummy to dummy, within the fill and to the macros' own fill:
+        # DCF.2b 1.9, DPF.2b 1.1, DM.n.2b 0.98.
+        for fill, ld, um in (
+            (comp, fp.COMP_DUMMY, 1.9),
+            (poly2, fp.POLY2_DUMMY, 1.1),
+            (m1, fp.METAL_DUMMY[1], 0.98),
+            (m2, fp.METAL_DUMMY[2], 0.98),
+        ):
+            space = round(um / dbu)
+            self.assertTrue(fill.space_check(space).is_empty(), (ld, um))
+            others = gdt._region(self.top, ld) - fill
+            self.assertFalse(others.is_empty(), ld)
+            self.assertTrue(fill.separation_check(others, space).is_empty(), ld)
 
 
 if __name__ == "__main__":

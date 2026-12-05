@@ -7,7 +7,60 @@
     "revision": "01a69b1d2581e11bb1fa3cdd433ccd70d85929be",
     "slot": "0p5x0p5",
     "slot_file": "librelane/slots/slot_0p5x0p5.yaml",
-    "pad_library": "gf180mcu_fd_io"
+    "pad_library": "gf180mcu_fd_io",
+    "id_cell_file": "librelane/macros/macros_3v3.yaml"
+  },
+  "wafer_space": {
+    "precheck": {
+      "repository": "wafer-space/gf180mcu-precheck",
+      "revision": "493be696a6573dc3ff0431f2c5eca061cdbe3733"
+    },
+    "assets_dir": "layout/wafer-space",
+    "golden_mask": {
+      "file": "mask_0p5x0p5.gds",
+      "layer": [37, 0],
+      "sha256": "5b206693fcb5d56b714ee2284c064f32658fead0132d77a5f1c77214dc58cc65",
+      "source": "assets/golden_masks/mask_0p5x0p5.gds at the precheck revision"
+    },
+    "id_cells": [
+      {
+        "name": "gf180mcu_ws_ip__qrcode_id",
+        "file": "gf180mcu_ws_ip__qrcode_id.gds",
+        "sha256": "41080172af7f444881dba5d7c9521042ef0e996400f21dd7f68aa428d17ff684",
+        "template_instance": "qrcode_id",
+        "location_um": [26.0, 26.0],
+        "orientation": "N",
+        "precheck_bbox_um": [26.0, 26.0, 168.8, 168.8]
+      },
+      {
+        "name": "gf180mcu_ws_ip__shuttle_id",
+        "file": "gf180mcu_ws_ip__shuttle_id.gds",
+        "sha256": "6c112fbba8bf3b65f4a22fd5a51ef5bd077a029aca165c60cb4d0bcf13dec51a",
+        "template_instance": "shuttle_id",
+        "location_um": [26.0, 175.6],
+        "orientation": "E",
+        "precheck_bbox_um": [26.0, 175.6, 85.5, 371.1]
+      },
+      {
+        "name": "gf180mcu_ws_ip__project_id",
+        "file": "gf180mcu_ws_ip__project_id.gds",
+        "sha256": "31e1e27e0e4ba5f881933f3fd73eb2e3a97c8f1b8ac4e5a2f0eb97207eec1f31",
+        "template_instance": "project_id",
+        "location_um": [175.6, 26.0],
+        "orientation": "N",
+        "precheck_bbox_um": [175.6, 26.0, 371.1, 85.5]
+      },
+      {
+        "name": "gf180mcu_ws_ip__marker",
+        "file": "gf180mcu_ws_ip__marker.gds",
+        "sha256": "5621522f25558d6850c7355a28caa7c7d7fc923640352a20165646a565f0638f",
+        "template_instance": "marker",
+        "location_um": [1655.0, 2250.0],
+        "template_location": "expr::($DIE_AREA[2] - (245 + 36)) x ($DIE_AREA[3] - (245 + 36))",
+        "orientation": "N",
+        "precheck_bbox_um": [1655.0, 2250.0, 1900.0, 2495.0]
+      }
+    ]
   },
   "geometry_um": {
     "dbu_um": 0.001,
@@ -34,6 +87,37 @@
       "expected_size_um": [121.43, 121.43],
       "expected_bbox_um": [880.0, 1060.0, 1001.43, 1181.43]
     }
+  },
+  "seal_ring": {
+    "cell": "sealring",
+    "source": "The pinned PDK's own generator, libs.tech/klayout/tech/pymacros/sealring_cells (draw_sealring): the cell LibreLane's KLayout.SealRing step inserts through libs.tech/klayout/tech/scripts/sealring.py at the DIE_AREA size, with the PCell's default metal level and packaging type.",
+    "metal_level": "Metal5",
+    "sealring_type": "bonding",
+    "edge_width_um": 16.0,
+    "guard_ring_mk": [167, 5],
+    "keepout_um": 26.0,
+    "layers": {
+      "37/0": {"area_um2": 79736.0, "polygons": 1},
+      "22/0": {"area_um2": 141758.0, "polygons": 1},
+      "31/0": {"area_um2": 141758.0, "polygons": 1},
+      "167/5": {"area_um2": 141758.0, "polygons": 1},
+      "34/0": {"area_um2": 132950.0, "polygons": 1},
+      "36/0": {"area_um2": 141758.0, "polygons": 1},
+      "42/0": {"area_um2": 132950.0, "polygons": 1},
+      "46/0": {"area_um2": 141758.0, "polygons": 1},
+      "81/0": {"area_um2": 132950.0, "polygons": 1},
+      "33/0": {"area_um2": 3241.735, "polygons": 66978},
+      "35/0": {"area_um2": 3719.082, "polygons": 55016},
+      "38/0": {"area_um2": 4338.838, "polygons": 64184},
+      "40/0": {"area_um2": 3719.082, "polygons": 55016},
+      "41/0": {"area_um2": 4338.838, "polygons": 64184}
+    },
+    "layers_note": "Merged area and polygon count of every layer the generator draws for this slot: glass opening (37/0), COMP, Pplus and GUARD_RING_MK bands, Metal1..Metal5 bands, and the contact and via cuts (polygons = cuts) that stack them."
+  },
+  "die_fill": {
+    "cell": "die_top__density_fill",
+    "extent_um": [442.0, 442.0, 1494.0, 2089.0],
+    "layers": ["22/4", "30/4", "34/4", "36/4"]
   },
   "assigned_pads": [
     {
@@ -349,8 +433,8 @@
       "detail": "56 pads, two breakers and 361 fillers. The North[5] program bond is isolated from both logic rails. All 56 openings match the 0p5x0p5 mask."
     },
     "seal_ring": {
-      "status": "not handled",
-      "detail": "26 um perimeter keepout margin is reserved inside [0, 0, 1936, 2531] um, but seal-ring geometry and GUARD_RING_MK (167/5) are not inserted."
+      "status": "handled",
+      "detail": "The PDK generator's seal ring fills the 16 um band inside the 26 um perimeter margin on all four edges, with GUARD_RING_MK (167/5) and its 4 to 13 um glass opening. The complete 37/0 mask, 56 bond openings plus the perimeter, XORs empty against the 0p5x0p5 golden mask."
     },
     "esd": {
       "status": "not handled",
@@ -384,31 +468,32 @@
       "id": "forbidden_layers",
       "requirement": "Max metal Metal5; no Via5 (82/0), MetalTop (53/0), ESD (24/0), or FuseWindow_D/POLYFUSE (96/0) (precheck scripts/klayout/check_size.py)",
       "status": "met",
-      "evidence": "All four forbidden layers have 0 shapes in die_top.gds (eFuse uses PLFUSE 80/5 and EFUSE_MK 125/5; IO pads use ESD_MK 24/5)."
+      "evidence": "All four forbidden layers have 0 shapes in die_top.gds (the deck names plfuse 125/5 and efuse_mk 80/5; IO pads use ESD_MK 24/5)."
     },
     {
       "id": "seal_ring_guard_ring_mk",
       "requirement": "Seal ring present with required GUARD_RING_MK (167/5) layer (precheck scripts/klayout/check_size.py)",
-      "status": "not met",
-      "evidence": "GUARD_RING_MK (167/5) shape count is 0; 26 um seal-ring keepout is reserved around all 4 edges (spec/demo-variant.md section 8)."
+      "status": "met",
+      "evidence": "One closed GUARD_RING_MK (167/5) band, 16 um wide on all four edges (141758 um^2), enclosing (16, 16) to (1920, 2515) um. The pinned precheck's check_size.py passes at 493be696, and the native DRC deck's GR.* rules are clean."
     },
     {
       "id": "cob_id_and_marker_cells",
       "requirement": "CoB ID/marker cells present at template coordinates: gf180mcu_ws_ip__qrcode_id, __shuttle_id, __project_id, __marker (precheck scripts/klayout/generate_id.py --cob)",
-      "status": "not met",
-      "evidence": "None of the four wafer.space ID/marker IP cells are instantiated yet."
+      "status": "met",
+      "evidence": "Each cell is instantiated once at the bounding box generate_id.py names. The pinned step passes at 493be696 with test ID FEEDFACE under --cob and changes only the three ID cells' contents. die_top.report.json id_cells records the four boxes. Placement is met; the cell CONTENTS are not final: no wafer.space slot or ID is assigned as of 2026-12-05, so the three ID cells carry the pinned template's placeholder content and must be regenerated with the assigned ID (generate_id.py --id <assigned> --cob) before submission. See open_item.",
+      "open_item": "Placeholder ID content. No wafer.space slot/ID assigned as of 2026-12-05. Open until the ID cells are regenerated with the assigned ID and the committed stream, digest and reports are refreshed. Tracked as an acceptance item on #525: its end-to-end precheck must not be recorded as final while this stays open."
     },
     {
       "id": "cob_pad_mask",
       "requirement": "Pad openings (37/0) match golden mask_0p5x0p5.gds (precheck scripts/klayout/check_mask.drc)",
-      "status": "not met",
-      "evidence": "Zero XOR on all 56 openings. The full upstream deck reports one missing perimeter glass polygon, 79736 um^2, identical to baseline."
+      "status": "met",
+      "evidence": "XOR is empty on all 57 mask polygons: 56 bond openings and the 79736 um^2 perimeter glass opening, bbox (3, 3) to (1933, 2528) um. The pinned deck prints 'Success: Pad mask matches!' at 493be696; without the seal ring it prints 'Error: Pad mask does not match!'."
     },
     {
       "id": "zero_area_polygons",
       "requirement": "Zero polygons with area == 0.0 across all layers (precheck scripts/klayout/zero_area.drc)",
       "status": "met",
-      "evidence": "After the CoB run stopped, the upstream zero_area.drc deck run directly on the island found 0 markers."
+      "evidence": "The upstream zero_area.drc deck, run directly on the sealed die with klayout 0.30.12 at precheck revision 493be696, reports 0 items."
     },
     {
       "id": "klayout_drc",
@@ -425,8 +510,8 @@
     {
       "id": "klayout_density",
       "requirement": "KLayout density deck clean across full die (precheck KLayout.Density)",
-      "status": "not met",
-      "evidence": "layout/drc-die-top.density.report.json: 3 violations (M1.4, M2.4, PL.8) because die-level dummy fill across the empty slot core is not yet inserted."
+      "status": "met",
+      "evidence": "layout/drc-die-top.density.report.json: 0 findings (violation_count 0). klt reports the finding-free deck as coverage_unknown (exit 4) because density.rb declares a rule category only when it fires; layout/die-top.sh --verify pairs it with a negative control in which the stream without its seal ring and die fill draws M1.4, M2.4 and PL.8. Layer percentages are in die_top.report.json die_fill.density."
     },
     {
       "id": "magic_drc",
@@ -438,7 +523,7 @@
       "id": "pdk_variant_gf180mcuD",
       "requirement": "Precheck enforces PDK=gf180mcuD (precheck.py)",
       "status": "met",
-      "evidence": "precheck.py at 493be696 ran with gf180mcuD and --cob. ReadLayout and CheckTopLevel passed. CheckSize rejected missing GUARD_RING_MK on baseline and island. See die-top.md section 7."
+      "evidence": "The pinned precheck's own scripts at 493be696 pass on this stream: check_top.py (one top cell named die_top), check_size.py (origin, 0.001 um DBU, GUARD_RING_MK present, forbidden layers absent, 1936 x 2531 um slot) and generate_id.py --cob with test ID FEEDFACE. The full precheck.py flow is #525's. See die-top.md section 7."
     },
     {
       "id": "top_level_routing_and_pdn",
