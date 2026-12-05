@@ -4,6 +4,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-05
+
+- **Issue #506** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
+
 ### 2026-12-03
 
 - **Issue #522** (closed): Route the 2 × 2 pad signals, macro interconnect and core supplies
@@ -18,7 +22,6 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-02
 
-- **Issue #506** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
 - **Issue #510** (closed): Deduplicate the committed-record test harness across the three sim/*/test_summarize.py self-tests
 - **PR #512**: test(sim): dedupe the committed-record harness into sim/lib/summarize_fixture.py
 - **PR #509**: ci: publish a rolling layout overview and link it from the README
