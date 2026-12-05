@@ -8,6 +8,10 @@ METAL = {1: 34, 2: 36, 3: 42, 4: 46, 5: 81}
 VIA = {1: 35, 2: 38, 3: 40, 4: 41}
 CTRL = "efuse_otp_ctrl"
 ARRAY = "efuse_otp_array"
+# Where the core ring meets the array's south Metal4 supply buses (route_array):
+# 14 um west of the array origin, at each bus's own y.
+ARRAY_BUS_TAP_X = -14.0
+ARRAY_BUS_TAP_Y = {"vss": -78.0, "vdd33": -120.0}
 
 
 def instances(top, pinmap):
@@ -164,8 +168,7 @@ def route_power(w, pinmap, placed, ports):
         w.stack(3, 5, left, p.y, cols=5, rows=5)
         # Array south M4 buses from route_array: contact their west ends,
         # independently checked at the sense macro's labeled M1 supply pins.
-        offset_y = -78 if net == "vss" else -120
-        tap = placed[ARRAY].dtrans * kdb.DPoint(-14, offset_y)
+        tap = placed[ARRAY].dtrans * kdb.DPoint(ARRAY_BUS_TAP_X, ARRAY_BUS_TAP_Y[net])
         w.wire(4, width if net == "vss" else 4, (left, tap.y), (tap.x, tap.y))
         w.stack(
             3,

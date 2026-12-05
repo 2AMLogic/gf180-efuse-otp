@@ -19,29 +19,37 @@ over the empty core (§ 2, "Seal ring, CoB ID cells and die fill").
 One committed command builds and checks the stream through the pinned `klt`
 (`signoff/klt-pin.txt`) and pinned PDK (`sim/pdk.json`,
 `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). It needs the vendored
-wafer.space assets in `layout/wafer-space/` beside the sources:
+wafer.space assets in `layout/wafer-space/` beside the sources. Three of the
+reports have another producer than that pin, recorded in each report and in
+§ 5.
 
 ```sh
 ./layout/die-top.sh            # regenerate die_top.gds, .sha256, .report.json, .spice
 ./layout/die-top.sh --verify   # also regenerate the top-level DRC and LVS reports
-./layout/die-top.sh --check    # verify byte-identical GDS/report/spice + report hashes
+./layout/die-top.sh --check    # byte-identical GDS/report/spice, every report's hashes
+                               # replayed, their verdicts and die digest re-asserted
+./layout/die-top.sh --negative-control  # two scratch faults must lose the die-level match
 ```
 
 | Artifact | Purpose |
 |---|---|
 | `layout/die_top_pinmap.json` | Machine-readable pin map (11 assigned pads, all 56 ring slots, `vprog`/DV3 rating analysis, §8 status, precheck checklist, seal ring, wafer.space assets and die fill) |
-| `layout/gen_die_top.py`, `layout/route_die_top.py` | KLayout assembly, seal ring, ID cells, die fill, pad and macro routing, conductor extraction, and the checks of each |
-| `layout/die-top.sh` | Single-command build, `--verify`, and `--check` driver |
+| `layout/gen_die_top.py`, `layout/route_die_top.py` | KLayout assembly, seal ring, ID cells, die fill, pad and macro routing, conductor extraction, the checks of each, and the die-level reference netlist |
+| `layout/die-top.sh` | Single-command build, `--verify`, `--check` and `--negative-control` driver |
 | `layout/wafer-space/` | Vendored wafer.space assets at the pinned template and precheck revisions: the golden 37/0 mask and the four CoB ID/marker cells, SHA-256 pinned in the pin map |
 | `layout/die_top.gds` | Top-level GDSII stream (`die_top`, `0.001 µm` DBU, `0,0 → 1936,2531 µm`) |
 | `layout/die_top.gds.sha256` | Sealed die with ID cells and die fill, SHA-256 `a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff` |
 | `layout/die_top.report.json` | Placement, seal ring, ID-cell boxes, pad-mask XOR, probed ports by net and metal layer, measured program-trunk sections, and die-fill shape counts and layer densities |
-| `layout/die_top.spice` | Island reference circuit (`die_top` port list, North[5] DVDD pad and both breakers) |
+| `layout/die_top.spice` | Populated die-level reference: all 425 instances of `die_top` (423 ring cells, the controller, the array) as pin-only black boxes, wired as the pin map intends (§ 5) |
 | `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna,-cup`), 0 violations, 27 `EF.*` rules checked |
 | `layout/drc-die-top.antenna.report.json` | Native PDK `gf180mcu.drc` (`decks=antenna`), 0 violations |
 | `layout/drc-die-top.density.report.json` | Native PDK `gf180mcu.drc` (`decks=density`), 0 findings; klt reports the finding-free deck as `coverage_unknown` (§ 5) |
+| `layout/drc-die-top-array.native.report.json` | Native PDK DRC of the array as placed (`top: efuse_otp_array`, recorded in the report; `decks=all`): `clean`, 763 rules checked, the 27 `EF.*` rules among them (producer klayout-tools 0.10.0, not the signoff pin; § 5) |
 | `layout/lvs-die-top-ctrl.report.json` | In-die `klt lvs` of `efuse_otp_ctrl` extracted from `die_top.gds`: `match`, `power_connectivity: match` |
-| `layout/lvs-die-top.report.json` | Top-level `klt lvs` (`engine: klayout-runset`, `gf180mcu.lvs`) probe on `die_top` (13 checked device classes including `efuse`) |
+| `layout/lvs-die-top.report.json` | Die-level `klt lvs` of `die_top` against `die_top.spice`, every cell abstracted to its in-cell labels: `match`, 0 errors (producer klayout-tools 0.10.0, not the signoff pin; § 5) |
+| `layout/lvs-die-top-array.report.json` | Fuse-aware `klt lvs` of the placed array against its netlist: `match`, four fuses compared (candidate producer; § 5) |
+| `layout/lvs-die-top-probe.report.json` | Die-level probe through the PDK's own `gf180mcu.lvs` at the pinned klt: a probe, not the compare. It records the four placed eFuses and the die's supply-pin audit (§ 5) |
+| `layout/lvs-die-top-power.refusal.json` | Not a report: the pinned klt's verbatim refusal of `options.power_connectivity` on the runset engine, the declaration the power audit asks for (§ 5) |
 
 ## 2. Floorplan and placement
 
@@ -206,19 +214,86 @@ The width check merges the streamed trunk with the placed array's Metal4 program
 
 ## 5. Top-level DRC and LVS results (and `klayout-tools` findings)
 
-| Check | Command / Engine | Report | Verdict | Notes |
+Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every report in this section names the same stream, `layout/die_top.gds` SHA-256 `a3875415…`, and `layout/die-top.sh --check` fails if the input digest any of them records is another. `scripts/ci/check_report_inputs.py` gates the same digest in CI.
+
+| Check | Producer | Report | Verdict | Notes |
 |---|---|---|---|---|
-| Native DRC (geometry + `EF.*`) | `klt drc --engine klayout` (`gf180mcu.drc`, `decks=all,-density,-antenna,-cup`, `run_mode=deep`) | `layout/drc-die-top.native.report.json` | **`clean`** (0 violations) | All **27 `EF.*` rules** (`EF.01`..`EF.22b`) verified checked, together with the seal ring's `GR.1`..`GR.11`, the dummy-metal `DM1.2b`..`DM5.8`, the dummy COMP and Poly2 `DCF.*`/`DPF.*` rules and the `ndmy`/`pmndmy` grid rules the ID cells fall under |
-| Native Antenna | `klt drc --engine klayout` (`gf180mcu.drc`, `decks=antenna`, `run_mode=deep`) | `layout/drc-die-top.antenna.report.json` | **`clean`** (0 violations) | 24 antenna categories checked |
-| Native Density | `klt drc --engine klayout` (`gf180mcu.drc`, `decks=density`, `run_mode=deep`) | `layout/drc-die-top.density.report.json` | **0 findings** (`coverage_unknown`) | klt cannot report this deck `clean` (gap 4 below). `layout/die-top.sh --verify` gates the run on zero findings after a negative control: the same stream without seal ring and die fill draws `M1.4`, `M2.4` and `PL.8`. Before #523 it reported those 3 violations. |
-| In-die Controller LVS | `klt lvs` (curated, `--top efuse_otp_ctrl` from `die_top.gds`) | `layout/lvs-die-top-ctrl.report.json` | **`match`** (`power: match`) | Verifies placed controller inside `die_top.gds` against `efuse_otp_ctrl.asbuilt.v` |
-| Die-top LVS probe | `klt lvs` (`engine: klayout-runset`, `gf180mcu.lvs`, `run_mode=deep`) | `layout/lvs-die-top.report.json` | **`mismatch`** | 13 checked device classes including `efuse`. The runset reports unmatched pad devices, nets and pins, and skips the die_top comparison. #524 tracks full die LVS. |
+| Native DRC (geometry + `EF.*`) | klt 0.9.2 (pin) | `layout/drc-die-top.native.report.json` | **`clean`** (0 violations) | All **27 `EF.*` rules** (`EF.01`..`EF.22b`) verified checked, together with the seal ring's `GR.1`..`GR.11`, the dummy-metal `DM1.2b`..`DM5.8`, the dummy COMP and Poly2 `DCF.*`/`DPF.*` rules and the `ndmy`/`pmndmy` grid rules the ID cells fall under |
+| Native Antenna | klt 0.9.2 (pin) | `layout/drc-die-top.antenna.report.json` | **`clean`** (0 violations) | 24 antenna categories checked |
+| Native Density | klt 0.9.2 (pin) | `layout/drc-die-top.density.report.json` | **0 findings** (`coverage_unknown`) | klt cannot report this deck `clean` (gap 4 below). `layout/die-top.sh --verify` gates the run on zero findings after a negative control: the same stream without seal ring and die fill draws `M1.4`, `M2.4` and `PL.8`. |
+| In-die Controller LVS | klt 0.9.2 (pin) | `layout/lvs-die-top-ctrl.report.json` | **`match`** (`power: match`) | Verifies the placed controller inside `die_top.gds` against `efuse_otp_ctrl.asbuilt.v` |
+| **Die-level LVS** | klt 0.10.0 (not the pin) | `layout/lvs-die-top.report.json` | **`match`** (0 errors) | 425 black-box instances against `layout/die_top.spice`; every pin of every cell compared, supplies included. `power_connectivity: unchecked` for this reference form (below) |
+| **Placed-array DRC** | klt 0.10.0 (not the pin) | `layout/drc-die-top-array.native.report.json` | **`clean`** (0 violations) | The report names the cell it checked (`top: efuse_otp_array`), `decks=all`: the standalone baseline's 763 rules, none skipped, the same 27 `EF.*` rules |
+| **Placed-array LVS** | klt `0.9.3.dev5717+g25da22a11805` (candidate) | `layout/lvs-die-top-array.report.json` | **`match`** (0 errors) | 53 nets and 84 devices paired, 4 layout and 4 reference fuses, against `design/variant-2x2/efuse_otp_array.spice` |
+| Die-level runset probe | klt 0.9.2 (pin) | `layout/lvs-die-top-probe.report.json` | `mismatch` (a probe) | The PDK runset recognizes the 4 placed eFuses; its supply-pin walk records the two `DVDD` nets (below) |
+| Power-audit declaration | klt 0.9.2 (pin) | `layout/lvs-die-top-power.refusal.json` | refused (exit 1) | The probe's request with `options.power_connectivity.expected_nets`: the runset engine takes no such option (below) |
+
+### Die-level LVS against the populated reference (#524)
+
+**The reference.** `write_top_spice` derives `layout/die_top.spice` from `layout/die_top_pinmap.json` alone; it reads no GDS, so a wiring fault in the stream cannot write itself into the reference. It instantiates everything the assembler places: the 423 ring cells (56 pads, 2 breakers, 361 fillers and 4 corners, enumerated by the assembler's own placement arithmetic), the controller (its as-built ports and its `VDD`/`VSS`) and the array (its netlist header and the five internal nodes it labels: `bl[0]`, `bl[1]`, `wl[0]`, `wl[1]`, `sbl`). Every cell is a pin-only stub carrying the foundry library's own pin order, wired pin by pin as the pin map intends:
+
+- An assigned signal reaches its pad's bond (`PAD`) as `<net>_bond` and its core pin and macro pins as `<net>`. Each input pad's `PU` and `PD` are on `vss`; each output pad has `OE` on `vdd33` and `IE`, `CS`, `SL`, `PU` and `PD` on `vss`.
+- Every ring cell's `DVDD` and `VDD` are on `vdd33`, its `DVSS` and `VSS` on `vss`, with one exception: the North[5] DVDD pad, the 5 V island, has `DVDD` on `vprog`.
+- The 39 unused signal pads keep their signal pins open, each on a net of its own, as do the output pads' `Y` and the array's five labelled internal nodes.
+- `die_top` has no ports: the die draws no top-level label, so its terminals are the `PAD` pins of its pad cells.
+
+**The IO-cell abstraction.** The compare abstracts every cell the die instantiates (`layout.abstract_cells`: `gf180mcu_fd_io__*`, `efuse_otp_ctrl`, `efuse_otp_array`). A cell's device layers are erased, its metal stays so that the die's wiring reaches its pins, and its pins are its in-cell labels, which for the IO library are exactly the foundry pin lists. The pad cells are therefore not compared against their CDL (gap 3 below); their pins and everything the die wires to them are.
+
+**Result: `match`, 0 errors.** 361 extracted nets (the reference's 360 and the deck's substrate pin `vsubs`), 425 instances of 15 abstracted cell types. The 42 warnings are 39 notes that interchangeable single-pin nets were paired arbitrarily (the open pins of the unused pads) and 3 device classes with no device on either side. What the correspondences establish (reference net to extracted net):
+
+| Reference net | Extracted net carries |
+|---|---|
+| `clk` | the `in_s` pad's `Y`, the controller's `clk` and the array's `clk` |
+| `rst`, `prog_en`, `rd_en`, `addr[1]`, `addr[0]` | each `in_c` pad's `Y` and its one controller pin |
+| `dout`, `busy` | each controller output and its `bi_24t` pad's `A` |
+| `row_sel[1:0]`, `col_sel[1:0]`, `prog_strobe`, `sense_en` | the controller pin and the array pin of each §5 signal |
+| `sense_out` | the array's `sense_out` and the controller's `sense_in` |
+| `vdd33` | the `DVDD` of the four ring `dvdd` pads, the `DVDD` and `VDD` of the four `dvss` pads, every filler and corner, the output pads' `OE`, the controller's `VDD` and the array's `vdd33` |
+| `vss` | every `DVSS` and `VSS` pin of the ring, the island's `DVSS` and `VSS` included, the input and output tie-offs, the controller's `VSS` and the array's `vss` |
+| `vprog` | exactly two pins: the island pad's `DVDD` and the array's `vprog`, on a net of its own |
+
+So the pad supplies reach the intended macro pins, and the 5 V and 3.3 V rails are distinct nets.
+
+**What the compare can and cannot see.** Circuits and pins are matched by name and nets by topology. A wire that lands on the wrong named pin is a mismatch: with `clk` and `rst` cross-wired at their two pads the compare reports both pads without a counterpart and both nets paired despite a name conflict. Two pads of one cell type are interchangeable to it: a reference with `dout` and `busy` exchanged at the two `bi_24t` pads still matches. Which pad of one type carries which net is `check_routes`' evidence (§ 3): it probes the conductor at each named pin position on every build, and `layout/die-top.sh --check` rebuilds and runs it.
+
+**Producer.** klayout-tools 0.10.0 (`9152898a2cde84ba0ec2d95b1053ba3274053108`), KLayout 0.30.14. The pinned 0.9.2 cannot run this extraction: its dead-metal count is quadratic in the clusters the abstracted ring leaves behind (gap 2 below). Measured on this host, 2026-12-05: at 0.9.2 the full die is still in device extraction when stopped at 600 s, with nothing written; at 0.10.0 device extraction takes 30 s and the whole extraction about five minutes. `layout/die-top.sh` pins that producer for the two reports that need it, this one and the placed-array DRC below, and replays their hashes with it. The signoff pin is unchanged.
+
+**Controls.** `layout/die-top.sh --negative-control` runs two scratch faults through the same compare and requires each to lose the match:
+
+| Fault | Result |
+|---|---|
+| A 2 µm cut through the array's `vdd33` strap on Metal4, where it runs from the core ring to the array's bus | `mismatch`. `VDD33` is the one unmatched net while the controller's `clk`, `rst`, `dout` and `busy` nets keep theirs. With that net unpaired the comparer also reshuffles the interchangeable open-pin nets, so the report carries many further net errors; the control asserts the two facts named here |
+| `clk` and `rst` cross-wired at their two pads in the reference | `mismatch`, 4 errors: both pads (`SOUTH_0`, `SOUTH_1`) without a counterpart, and `clk` and `rst` paired despite a name conflict |
+
+### Power audit: open
+
+`klt lvs`' dedicated power audit cannot return `match` on this die, and no reference changes that. Three requests were made, at the pinned klt unless named:
+
+- **Curated engine, the die-level compare** (`layout/lvs-die-top.report.json`): the audit runs only for a `gate-level-verilog` reference. For this pin-only SPICE reference the report says `power_connectivity: unchecked`, in its own words because the audit "needs a library-derived power/ground pin universe, which only the 'gate-level-verilog' form has", and the stub pins, "power/ground pins included, were compared as ordinary subcircuit-pin connectivity".
+- **Runset engine, the probe** (`layout/lvs-die-top-probe.report.json`): its power walk does run, and it is keyed by pin *name* across instances: every instance's `DVDD` must reach one net. This die puts the `DVDD` pin of one `gf180mcu_fd_io__dvdd` on `vprog` by design and the other four on `vdd33`, so the walk reports `power.inconsistent_pin_net` on `DVDD`: 59 instances on one net and one on the other, across a 241-instance walk in which every other supply pin name reaches a single net.
+- **The audit's own remedy, refused.** The finding's text says to declare `options.power_connectivity.expected_nets`. The pinned klt refuses that option on the runset engine, exit 1 before anything runs: `options.power_connectivity is not supported by engine 'klayout-runset'`. `layout/lvs-die-top-power.refusal.json` is the answer verbatim, and `--check` draws it again. klayout-tools 0.10.0 refuses the same request the same way. Where an engine does take the option, `expected_nets` names one net per pin name, so on this die it would turn the finding into `power.unexpected_pin_net` for the island pad (the two-instance reproducer in the filed issue).
+
+Filed generically as gap 5 below.
+
+Supply connectivity is nevertheless compared here, pin by pin and against intent, in the die-level LVS above: the reference states the net of every supply pin of every cell, the island's included, and the compare pairs them. `layout/die-top.sh --check` re-asserts that `vprog`, `vdd33` and `vss` are three different extracted nets.
+
+### The array as placed
+
+The two placed-array reports select the `efuse_otp_array` cell inside `layout/die_top.gds`; the die-level metal that lands on the array belongs to `die_top` and is the die's own DRC and LVS. The standalone array reports under `layout/variant-2x2/` are their baselines, not this evidence.
+
+- **DRC** (`layout/drc-die-top-array.native.report.json`, klayout-tools 0.10.0): native PDK `gf180mcu.drc`, `decks=all`, the baseline's own deck options. `clean`, 0 violations, 763 rules checked and none skipped, the same rule set as the standalone array, the 27 `EF.*` rules among them. The report records the cell it checked, `top: efuse_otp_array`. Its producer is not the signoff pin for that reason: klt 0.9.2 does not echo `--top` in a report (2AMLogic/klayout-tools#7000, fixed for 0.10.0), and the baseline `layout/variant-2x2/drc-array.native.report.json` names its top only through its file name.
+- **LVS** (`layout/lvs-die-top-array.report.json`): `layout/check_fuse_lvs.py --placed` runs the fuse-aware candidate, klayout-tools commit `25da22a118053b44429be544e0ff0573250f8170`, against `design/variant-2x2/efuse_otp_array.spice` with the standalone variant's reference top, boundary pairings and four-fuse check. `match`, 0 errors, 53 nets and 84 devices paired, 4 layout and 4 reference fuses. As on the standalone array, the fuse class is paired on topology alone: its `R` is a placeholder and its geometry parameters are not compared. Its two controls run on scratch copies of the die: a Metal1 bridge over one fuse is a `mismatch` naming the bridged fuse and its merged net, and interchanged boundary pairings are a `mismatch`. The producer is candidate evidence, not the signoff pin (#32).
+
+### Replay
+
+`layout/die-top.sh --check` rebuilds the stream, the report and the reference and compares all three byte for byte. It then replays all eight reports of this section with the producer that wrote it, with no file-existence guard: `klt drc --check` or `klt lvs --check` names a missing report and exits nonzero itself. The placed-array LVS is replayed by fresh compares of the intact die and both of its controls (`layout/check_fuse_lvs.py --placed`). It then asks the pinned klt for the power-audit declaration again and requires the recorded refusal, byte for byte. Last it re-asserts, on the committed reports, the die digest each one names and what each verdict is: the three die DRC decks and the placed array's top and 27 `EF.*` rules; the controller's `match` with power `match`; the die-level compare's `match` with both tops resolved, every reference net paired once, the controller and the array among the compared instances, and `vprog`, `vdd33` and `vss` on three different extracted nets; the placed array's `match` with four layout and four reference fuses; and the probe's diagnostic, one `power.inconsistent_pin_net` finding on `DVDD` whose single-instance net is a `gf180mcu_fd_io__dvdd`. Negative control: with any one of the eight reports moved aside, `--check` exits 1 and names the file; restored, it exits 0.
 
 **`klayout-tools` gaps observed and tracked (generic issues filed without design detail):**
 1. **Curated `klt drc --deck gf180mcu`:** Does not include `EF.*` rules (only native `gf180mcu.drc` checks `EF.01`..`EF.22b`), and flattens all ~50M contact/via shapes across the 56 foundry pad cells (timing out past 180 s; tracked in `2AMLogic/klayout-tools#8307`). Native `klt drc --engine klayout` in `run_mode=deep` completes cleanly in ~2m22s.
-2. **Curated `klt lvs` with `abstract_cells: ["gf180mcu_fd_io__*"]`:** Resolves pad pins from labels on small samples, but retains internal routing/via shapes (~900k raw contact/via polygons per foundry pad cell) and times out in `_detect_dead_metal` on a full 56-pad ring (tracked in `2AMLogic/klayout-tools#8419`).
-3. **Native `klt lvs --engine klayout-runset`:** Completes extraction on the full 56-pad die in ~95 s (recognizing all 4 `efuse` devices), but has no `abstract_cells` / black-box option for foundry IO pad cells, and raw pad extraction mismatches `gf180mcu_fd_io.cdl` even on a single unmodified pad cell (`$[cap_nmos_06v0]`, `diode_nd2ps_06v0`). Filed generically as **`2AMLogic/klayout-tools#8427`**.
+2. **Curated `klt lvs` with `abstract_cells` on a full pad ring (the pinned 0.9.2):** resolves pad pins from in-cell labels on small samples, but keeps the abstracted cells' routing and via shapes, and its dead-metal count spends quadratic time on them. Fixed for klayout-tools 0.10.0 (`2AMLogic/klayout-tools#8419`, `#8429`), the producer of `layout/lvs-die-top.report.json`. The signoff pin stays at 0.9.2 until #32 moves it.
+3. **Native `klt lvs --engine klayout-runset`:** extracts the full die in under a minute and recognizes all 4 placed `efuse` devices, but has no abstract-cell option for foundry IO cells, and raw pad extraction mismatches `gf180mcu_fd_io.cdl` even on a single unmodified pad cell (`$[cap_nmos_06v0]`, `diode_nd2ps_06v0`). A pin-only reference cannot pair with it either: KLayout flattens a circuit that has neither devices nor subcircuits, so every extracted layout circuit is left without a counterpart. Filed generically as **`2AMLogic/klayout-tools#8427`**.
 4. **Native `klt drc` on a deck that declares a rule category only on a finding (`density.rb`):** a finding-free run is `status: coverage_unknown`, exit 4, never `clean`; `--expect-rule-categories` needs a positive count while the clean run declares none; `--negative-control` passes but leaves the status unchanged. `layout/die-top.sh --verify` therefore accepts exit 4 for this deck only with `violation_count == 0` and runs the control itself. Filed generically as **`2AMLogic/klayout-tools#8979`**.
+5. **`klt lvs` power audit on a design with two supply domains on one pin name:** `power_connectivity` is keyed by pin name with at most one expected net, so a second domain on one instance of a shared cell type can only be reported as `mismatch` or opted out of (`unchecked`); there is no per-instance or per-domain declaration. The audit also runs only for a `gate-level-verilog` reference, and the one engine whose power walk does run on a SPICE reference, `klayout-runset`, refuses `options.power_connectivity` outright (`layout/lvs-die-top-power.refusal.json`). Filed generically as **`2AMLogic/klayout-tools#8996`**.
 
 ## 6. `spec/demo-variant.md` §8 status
 
