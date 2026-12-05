@@ -13,6 +13,10 @@ and dummy fill over the empty core (#523).
 Inputs are driven by layout/die_top_pinmap.json. Disambiguates the shared
 `density_fill` cell name between the array and controller streams before
 importing so neither partition's fill leaks into the other.
+
+Also writes the die-level reference netlist the assembled stream is compared
+against (write_top_spice): every instance as a pin-only black box, wired as
+the pad map intends.
 """
 
 import argparse
@@ -1234,40 +1238,295 @@ def assemble_die_top(
     }
 
 
-def write_top_spice(pinmap, out_spice, io_spice):
-    """Write a structural top-level SPICE netlist for die_top."""
+#: Die supplies by the name each cell gives its supply pin. The foundry IO
+#: library carries DVDD/VDD and DVSS/VSS as separate pins of one ring domain;
+#: the controller's standard cells name their rails VDD and VSS.
+IO_RAIL_NETS = {"DVDD": "vdd33", "VDD": "vdd33", "DVSS": "vss", "VSS": "vss"}
+CTRL_RAIL_NETS = {"VDD": "vdd33", "VSS": "vss"}
+
+
+class _CellName(str):
+    """A cell name where the ring placer asks for a cell index."""
+
+    def cell_index(self):
+        return str(self)
+
+
+def subckt_pins(library, cell):
+    """Pin list of a foundry `.SUBCKT` header, in the library's own order."""
+    header = re.search(
+        rf"^\.SUBCKT\s+{re.escape(cell)}(?:\s+([^\n]*))?",
+        library,
+        flags=re.MULTILINE | re.IGNORECASE,
+    )
+    if header is None:
+        raise ValueError(f"missing foundry subcircuit {cell}")
+    return (header[1] or "").split()
+
+
+def verilog_ports(text, module):
+    """Expanded port list of a gate-level module in declaration order: a bus
+    declared `[1:0]` becomes `addr[1]` and `addr[0]`."""
+    header = re.search(
+        rf"\bmodule\s+{re.escape(module)}\s*\((.*?)\)\s*;",
+        text,
+        flags=re.DOTALL,
+    )
+    if header is None:
+        raise ValueError(f"missing gate-level module {module}")
+    widths = {
+        name: (int(hi), int(lo))
+        for hi, lo, name in re.findall(
+            r"\b(?:input|output|inout)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*(\w+)",
+            text,
+        )
+    }
+    ports = []
+    for name in (port.strip() for port in header[1].split(",")):
+        if not name:
+            continue
+        if name in widths:
+            hi, lo = widths[name]
+            step = -1 if hi >= lo else 1
+            ports.extend(f"{name}[{bit}]" for bit in range(hi, lo + step, step))
+        else:
+            ports.append(name)
+    return ports
+
+
+def commented_subckt_pins(netlist, name):
+    """Pin list of an xschem top header, which the file comments out
+    (`**.subckt name` followed by `*+ ...` continuation lines)."""
+    lines = netlist.splitlines()
+    marker = f"**.subckt {name}"
+    if marker not in lines:
+        raise ValueError(f"missing commented subcircuit header {name}")
+    pins = []
+    for line in lines[lines.index(marker) + 1 :]:
+        if not line.startswith("*+ "):
+            break
+        pins.extend(line[3:].replace(",", " ").split())
+    return pins
+
+
+def array_probe_pins(pins):
+    """The array's labelled internal nodes for its own shape: `bl[c]` under
+    each column driver, `wl[r]` beside each row driver and `sbl`. The array
+    top labels them on Metal1 beside its pins, so the black-box abstraction
+    exposes them as pins; the shape is the header's own `col_sel` and
+    `row_sel` pins."""
+    shape = {}
+    for bus, select in (("bl", "col_sel"), ("wl", "row_sel")):
+        bits = [p for p in pins if p.startswith(select + "[")]
+        if not bits:
+            raise ValueError(f"the array header declares no {select} pins")
+        shape[bus] = 1 + max(int(p[len(select) + 1 : -1]) for p in bits)
+    return (
+        [f"bl[{c}]" for c in range(shape["bl"])]
+        + [f"wl[{r}]" for r in range(shape["wl"])]
+        + ["sbl"]
+    )
+
+
+class _RingPlan:
+    """Names the instances of one edge as the ring placer calls back: a pad
+    `<edge>_<n>`, a breaker `<edge>_brk<n>`, a filler `<edge>_fill<n>`."""
+
+    def __init__(self, plan, edge):
+        self.plan = plan
+        self.edge = edge
+        self.counters = {
+            "": itertools.count(),
+            "brk": itertools.count(),
+            "fill": itertools.count(),
+        }
+
+    def place(self, pos, width, cell):
+        kind = (
+            ""
+            if cell in ALLOWED_PAD_CELLS
+            else "brk"
+            if cell in BREAKER_WIDTH
+            else "fill"
+        )
+        self.plan.append((f"{self.edge}_{kind}{next(self.counters[kind])}", cell))
+
+
+def ring_cell_plan(pinmap):
+    """Every pad-ring instance the assembly places, in placement order, as
+    (instance name, cell): the four corners, then each edge's slot pads, the
+    island breakers and the fillers that close every span to 0.1 um."""
+    geom = pinmap["geometry_um"]
+    corner_x, corner_y = geom["corner_size"]
+    inset = geom["pad_edge_spacing"]
+    right = geom["die_area"][2] - inset
+    top = geom["die_area"][3] - inset
+    names = (
+        *ALLOWED_PAD_CELLS,
+        *BREAKER_WIDTH,
+        CORNER_CELL,
+        *(name for _, name in FILLER_CELLS),
+    )
+    cells = {name: _CellName(name) for name in names}
+    plan = [(f"cor_{corner}", CORNER_CELL) for corner in ("sw", "se", "ne", "nw")]
+    horizontal = (inset + corner_x, right - corner_x)
+    vertical = (inset + corner_y, top - corner_y)
+    edges = (
+        (
+            "south",
+            *horizontal,
+            geom["horizontal_pad_start"],
+            geom["horizontal_pad_pitch"],
+        ),
+        (
+            "north",
+            *horizontal,
+            geom["horizontal_pad_start"],
+            geom["horizontal_pad_pitch"],
+        ),
+        ("east", *vertical, geom["vertical_pad_start"], geom["vertical_pad_pitch"]),
+        ("west", *vertical, geom["vertical_pad_start"], geom["vertical_pad_pitch"]),
+    )
+    for edge, start, end, pad_start, pitch in edges:
+        _place_ring_edge(
+            pinmap["ring_slots"][edge],
+            _dbu(start),
+            _dbu(end),
+            pad_start,
+            pitch,
+            _dbu(geom["pad_size"][0]),
+            _RingPlan(plan, edge).place,
+            cells,
+        )
+    return plan
+
+
+def floating_net(instance, pin):
+    """The net of a pin the design leaves open: one per instance and pin, so
+    two open pins never share a net."""
+    return f"nc_{instance}_{pin}"
+
+
+def reference_pins(pinmap, io_spice, ctrl_verilog, array_netlist):
+    """Pin list of every cell type the die instantiates: the foundry IO cells
+    by their library pin order, the controller by its as-built ports behind
+    its two rails, the array by its netlist header and labelled internal
+    nodes, {cell: [pin, ...]}."""
+    pins = {
+        cell: subckt_pins(io_spice, cell)
+        for cell in sorted({cell for _, cell in ring_cell_plan(pinmap)})
+    }
+    pins[routing.CTRL] = [*CTRL_RAIL_NETS, *verilog_ports(ctrl_verilog, routing.CTRL)]
+    header = commented_subckt_pins(array_netlist, routing.ARRAY)
+    pins[routing.ARRAY] = [*header, *array_probe_pins(header)]
+    return pins
+
+
+def reference_intent(pinmap, stubs):
+    """The die's design intent, {instance: (cell, {pin: net})}: every instance
+    the assembly places and, for each of its pins, the net it is meant to
+    reach. Ring cells take the die rails, an assigned pad its net on the bond
+    and core pins and its tie-offs on their rails, the North[5] DVDD pad the
+    5 V island, and the macros the nets the pad map routes to them. A pin the
+    design leaves open keeps a net of its own. A pad-map entry naming a pin
+    its cell does not declare is refused."""
+    intent = {
+        name: (
+            cell,
+            {
+                pin: IO_RAIL_NETS.get(pin, floating_net(name, pin))
+                for pin in stubs[cell]
+            },
+        )
+        for name, cell in ring_cell_plan(pinmap)
+    }
+    slots = {
+        slot["slot"]: f"{edge}_{idx}"
+        for edge, entries in pinmap["ring_slots"].items()
+        for idx, slot in enumerate(entries)
+    }
+    rails = {routing.CTRL: dict(CTRL_RAIL_NETS), routing.ARRAY: {}}
+    for pad in pinmap["assigned_pads"]:
+        name = slots[pad["ring_slot"]]
+        nets = intent[name][1]
+        named = {pad["pad_pin"], pad.get("core_pin"), *pad.get("tie_offs", {})} - {None}
+        if missing := named - set(nets):
+            raise ValueError(
+                f"{pad['net']}: pins its cell {intent[name][0]} does not declare: {sorted(missing)}"
+            )
+        if pad["group"] == "supply":
+            nets[pad["pad_pin"]] = pad["net"]
+            for shared in pad.get("shared_ring_slots", []):
+                intent[slots[shared]][1][pad["pad_pin"]] = pad["net"]
+        else:
+            nets[pad["pad_pin"]] = f"{pad['net']}_bond"
+            nets[pad["core_pin"]] = pad["net"]
+        for pin, rail in pad.get("tie_offs", {}).items():
+            if rail not in IO_RAIL_NETS:
+                raise ValueError(
+                    f"{pad['net']}: tie-off {pin} names unknown rail {rail!r}"
+                )
+            nets[pin] = IO_RAIL_NETS[rail]
+        for macro, pin in (target.split("/") for target in pad["core_targets"]):
+            rails[macro][pin] = pad["net"]
+    for net, targets in pinmap["macro_interconnect"].items():
+        for macro, pin in (target.split("/") for target in targets):
+            rails[macro][pin] = net
+    for macro, nets in rails.items():
+        if missing := sorted(set(nets) - set(stubs[macro])):
+            raise ValueError(
+                f"{macro}: the pad map routes nets to undeclared pins {missing}"
+            )
+        intent[macro] = (
+            macro,
+            {pin: nets.get(pin, floating_net(macro, pin)) for pin in stubs[macro]},
+        )
+    return intent
+
+
+def write_top_spice(pinmap, out_spice, io_spice, ctrl_verilog, array_netlist):
+    """Write the populated die-level reference: every instance of `die_top`
+    as a pin-only black box, wired as the pad map intends."""
     validate_pinmap(pinmap)
-    pins = [p["net"] for p in pinmap["assigned_pads"]]
+    stubs = reference_pins(
+        pinmap,
+        Path(io_spice).read_text(),
+        Path(ctrl_verilog).read_text(),
+        Path(array_netlist).read_text(),
+    )
+    intent = reference_intent(pinmap, stubs)
+    assigned = {pad["ring_slot"]: pad for pad in pinmap["assigned_pads"]}
+    slots = {
+        f"{edge}_{idx}": slot["slot"]
+        for edge, entries in pinmap["ring_slots"].items()
+        for idx, slot in enumerate(entries)
+    }
     lines = [
         "* Structural die-level reference netlist for the 2 x 2 demo variant.",
         "* Generated by layout/gen_die_top.py from layout/die_top_pinmap.json.",
         "* Template: wafer-space/gf180mcu-project-template @ 01a69b1d (slot 0p5x0p5).",
-        "* Island reference. Core routing and the remaining ring are outside this subcircuit.",
-        "* Xprog ports in foundry order: DVDD (bond), DVSS (clamp return), VSS.",
+        "* Every cell is a pin-only black box: the foundry IO cells by their library",
+        "* pin order, the controller by its as-built ports behind its VDD and VSS,",
+        "* the array by its netlist header and the internal nodes it labels (bl, wl, sbl).",
+        "* A pin the design leaves open is wired to a net of its own, nc_<instance>_<pin>.",
+        "* Ring rails are vdd33 (DVDD, VDD) and vss (DVSS, VSS); the North[5] DVDD pad",
+        "* is the 5 V island, vprog. An assigned signal reaches its pad's bond as",
+        "* <net>_bond and its core pin and macros as <net>.",
         "",
-        f".subckt {pinmap['top_cell']} {' '.join(pins)}",
+        f".subckt {pinmap['top_cell']}",
     ]
-    island = pinmap["ring_slots"]["north"][5]
-    instances = [
-        ("Xwest", "vss", island["breaker_before"]),
-        ("Xprog", "vprog vss vss", island["cell"]),
-        ("Xeast", "vss", island["breaker_after"]),
-    ]
-    lines.extend(f"{name} {nets} {cell}" for name, nets, cell in instances)
-    lines.extend([".ends", ""])
-
-    # Keep the reference self-contained and byte-reproducible across PDK roots.
-    library = Path(io_spice).read_text()
-    lines.append(library.split(".SUBCKT", 1)[0].rstrip())
-    for cell in dict.fromkeys(cell for _, _, cell in instances):
-        match = re.search(
-            rf"^\.SUBCKT {re.escape(cell)} .*?^\.ENDS\b[^\n]*",
-            library,
-            flags=re.MULTILINE | re.DOTALL | re.IGNORECASE,
+    for name, (cell, nets) in intent.items():
+        if slots.get(name) in assigned:
+            pad = assigned[slots[name]]
+            lines.append(
+                f"* {pad['edge']}[{pad['edge_index']}] {pad['ring_slot']}: {pad['net']}"
+            )
+        lines.append(
+            f"X{name} " + " ".join(nets[pin] for pin in stubs[cell]) + f" {cell}"
         )
-        if match is None:
-            raise ValueError(f"missing foundry subcircuit {cell}")
-        lines.extend(["", match[0], ""])
+    lines.extend([".ends", ""])
+    for cell, pins in sorted(stubs.items()):
+        lines.extend([f".subckt {cell} {' '.join(pins)}", f".ends {cell}", ""])
     Path(out_spice).write_text("\n".join(lines))
 
 
@@ -1286,7 +1545,11 @@ def main(argv=None):
         help="The pinned PDK's libs.tech/klayout/tech/pymacros (seal ring generator)",
     )
     ap.add_argument("--io-gds", help="Path to PDK gf180mcu_fd_io.gds")
-    ap.add_argument("--io-spice", help="Foundry IO library for the island reference")
+    ap.add_argument(
+        "--io-spice", help="Foundry IO library: the pin order of the ring cells"
+    )
+    ap.add_argument("--ctrl-verilog", help="As-built controller netlist: its ports")
+    ap.add_argument("--array-netlist", help="Array netlist: its header pins")
     ap.add_argument("--array-gds", help="Path to 2x2 efuse_otp_array.gds")
     ap.add_argument("--ctrl-gds", help="Path to 2x2 efuse_otp_ctrl.gds")
     ap.add_argument(
@@ -1333,10 +1596,21 @@ def main(argv=None):
     if args.report:
         Path(args.report).write_text(json.dumps(report, indent=2) + "\n")
     if args.spice:
-        library = args.io_spice or (
-            Path(args.io_gds).parent.parent / "spice" / "gf180mcu_fd_io.spice"
+        inputs = {
+            "--io-spice": args.io_spice
+            or (Path(args.io_gds).parent.parent / "spice" / "gf180mcu_fd_io.spice"),
+            "--ctrl-verilog": args.ctrl_verilog,
+            "--array-netlist": args.array_netlist,
+        }
+        if missing := [flag for flag, value in inputs.items() if not value]:
+            ap.error(f"the following arguments are required: {', '.join(missing)}")
+        write_top_spice(
+            pinmap,
+            args.spice,
+            inputs["--io-spice"],
+            inputs["--ctrl-verilog"],
+            inputs["--array-netlist"],
         )
-        write_top_spice(pinmap, args.spice, library)
     print(json.dumps(report, indent=2))
     return 0
 

@@ -150,7 +150,7 @@ class Test(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_thirtyseven_reports(self):
+    def test_real_tree_gates_forty_reports(self):
         problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
@@ -160,8 +160,11 @@ class Test(unittest.TestCase):
         # variant's five under layout/variant-2x2/ (#466): drc-array{,.native}
         # and the fuse-aware candidate's intact, swap and bridge reports, plus
         # the 2 x 2 die-top's five under layout/ (#468):
-        # drc-die-top.{native,antenna,density} and lvs-die-top{,-ctrl}.
-        self.assertEqual(gated, 37)
+        # drc-die-top.{native,antenna,density} and lvs-die-top{,-ctrl}, plus
+        # three more die-top reports (#524), each naming layout/die_top.gds:
+        # the placed array's native DRC and fuse-aware LVS, and the die-level
+        # runset probe.
+        self.assertEqual(gated, 40)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
         # (generator report), die_top.report.json (#468 generator report), plus
         # the fill-*.report.json files, whose input is the generators' unwritten

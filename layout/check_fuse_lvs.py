@@ -8,24 +8,31 @@
 """Replay the fuse-aware candidate on the unchanged routed arrays and their netlists.
 
     uv run --script layout/check_fuse_lvs.py
-      Both committed streams, in signoff order. The 32 x 8 array
-      (layout/efuse_otp_array.gds against design/efuse_otp_array.spice): the
-      intact compare must match, the bridge and boundary-swap controls must
-      mismatch, and the fresh compare must equal the committed
-      layout/lvs-array-fuse-candidate.report.json; its controls run on a
-      scratch stream and are not written. Then the 2 x 2 demo variant
-      (layout/variant-2x2/efuse_otp_array.gds against
+      Both committed streams, in signoff order, then the array as placed in
+      the die. The 32 x 8 array (layout/efuse_otp_array.gds against
+      design/efuse_otp_array.spice): the intact compare must match, the
+      bridge and boundary-swap controls must mismatch, and the fresh compare
+      must equal the committed layout/lvs-array-fuse-candidate.report.json;
+      its controls run on a scratch stream and are not written. Then the
+      2 x 2 demo variant (layout/variant-2x2/efuse_otp_array.gds against
       design/variant-2x2/efuse_otp_array.spice, four fuses from its header),
       whose controls are committed beside its intact report and replayed
       against them: the swap as lvs-array-fuse-candidate.swap.report.json (on
       the intact stream) and the bridge as one-fuse-bridge.gds -- the
       fault-injected stream, which the check re-derives from the intact one --
-      with lvs-array-fuse-candidate.bridge.report.json. --write refreshes
-      every report and the bridge stream.
+      with lvs-array-fuse-candidate.bridge.report.json. Then the same variant
+      as placed in the die (cell efuse_otp_array of layout/die_top.gds, the
+      same netlist): the intact compare must equal the committed
+      layout/lvs-die-top-array.report.json, and its two controls run on
+      scratch copies of the die and are not written. --write refreshes every
+      report and the bridge stream.
 
     uv run --script layout/check_fuse_lvs.py --dir layout/variant-2x2 \
         --netlist design/variant-2x2/efuse_otp_array.spice [--write]
       The variant alone.
+
+    uv run --script layout/check_fuse_lvs.py --placed [--write]
+      The placed array in the die alone (layout/die-top.sh --verify/--check).
 
 Every report is candidate evidence: the producer is the klayout-tools commit
 pinned below, not the released signoff/klt-pin.txt. Exit 0 = every verdict
@@ -51,6 +58,9 @@ CONTROLS = ("swap", "bridge")  # a variant's control reports: <stem>.<control>.r
 BRIDGE = "one-fuse-bridge.gds"  # the committed fault-injected stream of the variant's bridge control
 VARIANT = Path("layout/variant-2x2")  # the 2 x 2 demo variant (design/variant-2x2/run.sh)
 VARIANT_NETLIST = Path("design/variant-2x2/efuse_otp_array.spice")
+DIE = Path("layout/die_top.gds")  # the die stream that carries the placed array
+DIE_REPORT = Path("layout/lvs-die-top-array.report.json")
+TOP = "efuse_otp_array"
 KLT = Path(sys.executable).with_name("klt")
 
 
@@ -77,7 +87,7 @@ def boundary_pairs(netlist):
 
 def compare(stream, netlist, pairs, expected, fuses):
     request = {
-        "layout": {"file": str(stream), "top": "efuse_otp_array", "deck": "gf180mcu"},
+        "layout": {"file": str(stream), "top": TOP, "deck": "gf180mcu"},
         "reference": {"netlist": str(netlist), "form": "subckt-call", "deck": "gf180mcu",
                       "top": ".TOP"},
         "options": {"anchor_top_level_pins": True, "flatten_reference": [".TOP"],
@@ -102,13 +112,16 @@ def compare(stream, netlist, pairs, expected, fuses):
 
 
 def short_one_fuse(path, stream):
+    """Bridge BL and N over one fuse of the array cell `stream` carries,
+    whether that cell is the stream's top (a standalone array) or placed in
+    a die, and write the fault-injected stream to `path`."""
     layout = kdb.Layout()
     layout.read(str(stream))
-    top = layout.top_cell()
+    top = layout.cell(TOP)
     row = next(i for i in top.each_inst() if i.cell.name == "efuse_row")
     bit = next(i for i in row.cell.each_inst() if i.cell.name == "efuse_bitcell")
-    # Place one shape on the top, over BL and N in one repetition. Modifying
-    # the shared bitcell master would short every fuse.
+    # Place one shape on the array top, over BL and N in one repetition.
+    # Modifying the shared bitcell master would short every fuse.
     bridge = row.trans * bit.trans * kdb.DBox(5.0, 2.1, 7.0, 2.3).to_itype(layout.dbu)
     m1 = layout.layer(34, 0)
     metal = kdb.Region(top.begin_shapes_rec(m1)).merged()
@@ -200,9 +213,13 @@ def main():
     parser.add_argument("--dir", help="replay only the variant in this directory (it holds "
                         "efuse_otp_array.gds, its reports and one-fuse-bridge.gds)")
     parser.add_argument("--netlist", help="with --dir: the variant's reference netlist")
+    parser.add_argument("--placed", action="store_true",
+                        help="replay only the array as placed in the die (layout/die_top.gds)")
     args = parser.parse_args()
     if (args.dir is None) != (args.netlist is None):
         parser.error("--dir and --netlist go together")
+    if args.placed and args.dir:
+        parser.error("--placed replays the die alone; it takes no --dir")
     os.chdir(ROOT)
     if args.dir:
         if Path(args.dir) == STREAM.parent:
@@ -210,11 +227,14 @@ def main():
         replay(Path(args.dir) / STREAM.name, Path(args.netlist), Path(args.dir) / REPORT.name,
                Path(args.dir) / BRIDGE, args.write)
         return
-    # Both committed streams, in signoff order: the 32 x 8 array (its controls
-    # in scratch, as before), then the 2 x 2 demo variant (its controls
-    # committed beside its report).
-    replay(STREAM, NETLIST, REPORT, write=args.write)
-    replay(VARIANT / STREAM.name, VARIANT_NETLIST, VARIANT / REPORT.name, VARIANT / BRIDGE, args.write)
+    if not args.placed:
+        # Both committed streams, in signoff order: the 32 x 8 array (its controls
+        # in scratch, as before), then the 2 x 2 demo variant (its controls
+        # committed beside its report).
+        replay(STREAM, NETLIST, REPORT, write=args.write)
+        replay(VARIANT / STREAM.name, VARIANT_NETLIST, VARIANT / REPORT.name, VARIANT / BRIDGE, args.write)
+    # The placed array: its controls run on scratch copies of the die.
+    replay(DIE, VARIANT_NETLIST, DIE_REPORT, write=args.write)
 
 
 if __name__ == "__main__":

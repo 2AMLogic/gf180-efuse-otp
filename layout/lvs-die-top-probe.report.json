@@ -1,0 +1,852 @@
+{
+  "schema_version": 3,
+  "engine": "klayout-runset",
+  "layout": {
+    "path": "layout/die_top.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/die_top.spice",
+    "scope": "repo"
+  },
+  "top": "die_top",
+  "reference_top": "die_top",
+  "deck_file": "pdk/gf180mcuC/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
+  "deck_vars": {
+    "metal_level": "5LM",
+    "metal_top": "9K",
+    "run_mode": "deep",
+    "simplify": "true",
+    "combine": "true",
+    "thr": "2"
+  },
+  "options": {},
+  "hints_applied": null,
+  "status": "mismatch",
+  "power_connectivity": {
+    "status": "mismatch",
+    "reason": null,
+    "power_pins": [
+      "DVDD",
+      "DVSS",
+      "VDD",
+      "VDD33",
+      "VSS"
+    ],
+    "power_pins_derivation": {
+      "rule": "named-power-ground-pin-of-extracted-subcircuit",
+      "masters": [
+        "EFUSE_OTP_ARRAY",
+        "EFUSE_OTP_CTRL",
+        "GF180MCU_FD_IO__ASIG_5P0",
+        "GF180MCU_FD_IO__BI_24T",
+        "GF180MCU_FD_IO__COR",
+        "GF180MCU_FD_IO__DVDD",
+        "GF180MCU_FD_IO__DVSS",
+        "GF180MCU_FD_IO__FILL10",
+        "GF180MCU_FD_IO__FILL5",
+        "GF180MCU_FD_IO__IN_C",
+        "GF180MCU_FD_IO__IN_S"
+      ],
+      "master_count": 11,
+      "corroborated": false,
+      "reason": "the runset's extracted netlist carries no library pin-order data, so power/ground pins are recognised by name only"
+    },
+    "instance_count": 241,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "findings": [
+      {
+        "rule": "power.inconsistent_pin_net",
+        "severity": "error",
+        "pin": "DVDD",
+        "expected_net": null,
+        "description": "standard-cell power/ground pin 'DVDD' reaches 2 distinct nets across 60 instance(s) -- '$3' (59 instance(s), e.g. $1); '$39' (1 instance(s), e.g. $241). A single-power-domain block must wire every instance's same-named supply pin to the same net; declare options.power_connectivity.expected_nets to state which one is correct, or set options.power_connectivity: false if this design is genuinely multi-domain. If this design has no power distribution network routed at all -- every instance's supply pin landing on its own net is the same signature as no PDN having been added -- the more likely fix is request.power in klt place-and-route rather than either option above",
+        "instance_count": 60,
+        "nets": [
+          {
+            "net": "$3",
+            "instance_count": 59,
+            "instances": [
+              {
+                "circuit": "die_top",
+                "instance": "$1",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$192",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$193",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$194",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$195",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$196",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$197",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$198",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$199",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              },
+              {
+                "circuit": "die_top",
+                "instance": "$200",
+                "cell": "gf180mcu_fd_io__bi_24t"
+              }
+            ],
+            "instances_truncated": true
+          },
+          {
+            "net": "$39",
+            "instance_count": 1,
+            "instances": [
+              {
+                "circuit": "die_top",
+                "instance": "$241",
+                "cell": "gf180mcu_fd_io__dvdd"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      }
+    ],
+    "finding_count": 1
+  },
+  "body_verification": null,
+  "device_parameter_coverage": null,
+  "coverage": {
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "cap_nmos_06v0",
+      "diode_pd2nw_06v0",
+      "efuse",
+      "nfet_03v3",
+      "nfet_05v0",
+      "nfet_06v0",
+      "nfet_06v0_dss",
+      "pfet_03v3",
+      "pfet_05v0",
+      "pfet_06v0",
+      "pfet_06v0_dss",
+      "ppolyf_u"
+    ],
+    "skipped": [
+      {
+        "id": "cap_mim_2f0fF",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_nmos_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_nmos_03v3_b",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_nmos_06v0_b",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_pmos_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_pmos_03v3_b",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_pmos_06v0",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "cap_pmos_06v0_b",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_dw2ps_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_dw2ps_06v0",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_nd2ps_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_nd2ps_06v0",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_nw2ps_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_nw2ps_06v0",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_pd2nw_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_pw2dw_03v3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "diode_pw2dw_06v0",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nfet_03v3_dss",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nfet_05v0_dss",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nfet_06v0_nvt",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nfet_10v0_asym",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nplus_s",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nplus_u",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npn_00p54x02p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npn_00p54x04p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npn_00p54x08p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npn_00p54x16p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npn_05p00x05p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npn_10p00x10p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npolyf_s",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "npolyf_u",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "nwell",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pfet_03v3_dss",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pfet_05v0_dss",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pfet_10v0_asym",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pnp_05p00x00p42",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pnp_05p00x05p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pnp_10p00x00p42",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pnp_10p00x10p00",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pplus_s",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pplus_u",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "ppolyf_s",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "ppolyf_u_1k",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "ppolyf_u_1k_6p0",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "pwell",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "rm1",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "rm2",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "rm3",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "rm4",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "sc_diode",
+        "reason": "declared_not_recognized"
+      },
+      {
+        "id": "tm9k",
+        "reason": "declared_not_recognized"
+      }
+    ],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "declared_device_classes": {
+      "layout": [
+        "cap_mim_2f0fF",
+        "cap_nmos_03v3",
+        "cap_nmos_03v3_b",
+        "cap_nmos_06v0",
+        "cap_nmos_06v0_b",
+        "cap_pmos_03v3",
+        "cap_pmos_03v3_b",
+        "cap_pmos_06v0",
+        "cap_pmos_06v0_b",
+        "diode_dw2ps_03v3",
+        "diode_dw2ps_06v0",
+        "diode_nd2ps_03v3",
+        "diode_nd2ps_06v0",
+        "diode_nw2ps_03v3",
+        "diode_nw2ps_06v0",
+        "diode_pd2nw_03v3",
+        "diode_pd2nw_06v0",
+        "diode_pw2dw_03v3",
+        "diode_pw2dw_06v0",
+        "efuse",
+        "nfet_03v3",
+        "nfet_03v3_dss",
+        "nfet_05v0",
+        "nfet_05v0_dss",
+        "nfet_06v0",
+        "nfet_06v0_dss",
+        "nfet_06v0_nvt",
+        "nfet_10v0_asym",
+        "nplus_s",
+        "nplus_u",
+        "npn_00p54x02p00",
+        "npn_00p54x04p00",
+        "npn_00p54x08p00",
+        "npn_00p54x16p00",
+        "npn_05p00x05p00",
+        "npn_10p00x10p00",
+        "npolyf_s",
+        "npolyf_u",
+        "nwell",
+        "pfet_03v3",
+        "pfet_03v3_dss",
+        "pfet_05v0",
+        "pfet_05v0_dss",
+        "pfet_06v0",
+        "pfet_06v0_dss",
+        "pfet_10v0_asym",
+        "pnp_05p00x00p42",
+        "pnp_05p00x05p00",
+        "pnp_10p00x00p42",
+        "pnp_10p00x10p00",
+        "pplus_s",
+        "pplus_u",
+        "ppolyf_s",
+        "ppolyf_u",
+        "ppolyf_u_1k",
+        "ppolyf_u_1k_6p0",
+        "pwell",
+        "rm1",
+        "rm2",
+        "rm3",
+        "rm4",
+        "sc_diode",
+        "tm9k"
+      ],
+      "reference": []
+    },
+    "recognized_device_classes": {
+      "layout": [
+        "cap_nmos_06v0",
+        "diode_pd2nw_06v0",
+        "efuse",
+        "nfet_03v3",
+        "nfet_05v0",
+        "nfet_06v0",
+        "nfet_06v0_dss",
+        "pfet_03v3",
+        "pfet_05v0",
+        "pfet_06v0",
+        "pfet_06v0_dss",
+        "ppolyf_u"
+      ],
+      "reference": []
+    },
+    "declared_not_recognized": [
+      "cap_mim_2f0fF",
+      "cap_nmos_03v3",
+      "cap_nmos_03v3_b",
+      "cap_nmos_06v0_b",
+      "cap_pmos_03v3",
+      "cap_pmos_03v3_b",
+      "cap_pmos_06v0",
+      "cap_pmos_06v0_b",
+      "diode_dw2ps_03v3",
+      "diode_dw2ps_06v0",
+      "diode_nd2ps_03v3",
+      "diode_nd2ps_06v0",
+      "diode_nw2ps_03v3",
+      "diode_nw2ps_06v0",
+      "diode_pd2nw_03v3",
+      "diode_pw2dw_03v3",
+      "diode_pw2dw_06v0",
+      "nfet_03v3_dss",
+      "nfet_05v0_dss",
+      "nfet_06v0_nvt",
+      "nfet_10v0_asym",
+      "nplus_s",
+      "nplus_u",
+      "npn_00p54x02p00",
+      "npn_00p54x04p00",
+      "npn_00p54x08p00",
+      "npn_00p54x16p00",
+      "npn_05p00x05p00",
+      "npn_10p00x10p00",
+      "npolyf_s",
+      "npolyf_u",
+      "nwell",
+      "pfet_03v3_dss",
+      "pfet_05v0_dss",
+      "pfet_10v0_asym",
+      "pnp_05p00x00p42",
+      "pnp_05p00x05p00",
+      "pnp_10p00x00p42",
+      "pnp_10p00x10p00",
+      "pplus_s",
+      "pplus_u",
+      "ppolyf_s",
+      "ppolyf_u_1k",
+      "ppolyf_u_1k_6p0",
+      "pwell",
+      "rm1",
+      "rm2",
+      "rm3",
+      "rm4",
+      "sc_diode",
+      "tm9k"
+    ]
+  },
+  "device_census": {
+    "layout": {
+      "diode_pd2nw_06v0": 26,
+      "ppolyf_u": 18,
+      "pfet_06v0": 265,
+      "nfet_06v0": 281,
+      "cap_nmos_06v0": 13,
+      "nfet_06v0_dss": 24,
+      "pfet_06v0_dss": 24,
+      "nfet_03v3": 25,
+      "pfet_03v3": 27,
+      "efuse": 4,
+      "pfet_05v0": 534,
+      "nfet_05v0": 504
+    },
+    "reference": {}
+  },
+  "mismatch_count": 12,
+  "error_count": 12,
+  "category_counts": {
+    "topology": 12
+  },
+  "category_error_counts": {
+    "topology": 12
+  },
+  "counts": {
+    "nets": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    },
+    "devices": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    },
+    "pins": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    }
+  },
+  "device_classes": [
+    "cap_mim_2f0fF",
+    "cap_nmos_03v3",
+    "cap_nmos_03v3_b",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_b",
+    "cap_pmos_03v3",
+    "cap_pmos_03v3_b",
+    "cap_pmos_06v0",
+    "cap_pmos_06v0_b",
+    "diode_dw2ps_03v3",
+    "diode_dw2ps_06v0",
+    "diode_nd2ps_03v3",
+    "diode_nd2ps_06v0",
+    "diode_nw2ps_03v3",
+    "diode_nw2ps_06v0",
+    "diode_pd2nw_03v3",
+    "diode_pd2nw_06v0",
+    "diode_pw2dw_03v3",
+    "diode_pw2dw_06v0",
+    "efuse",
+    "nfet_03v3",
+    "nfet_03v3_dss",
+    "nfet_05v0",
+    "nfet_05v0_dss",
+    "nfet_06v0",
+    "nfet_06v0_dss",
+    "nfet_06v0_nvt",
+    "nfet_10v0_asym",
+    "nplus_s",
+    "nplus_u",
+    "npn_00p54x02p00",
+    "npn_00p54x04p00",
+    "npn_00p54x08p00",
+    "npn_00p54x16p00",
+    "npn_05p00x05p00",
+    "npn_10p00x10p00",
+    "npolyf_s",
+    "npolyf_u",
+    "nwell",
+    "pfet_03v3",
+    "pfet_03v3_dss",
+    "pfet_05v0",
+    "pfet_05v0_dss",
+    "pfet_06v0",
+    "pfet_06v0_dss",
+    "pfet_10v0_asym",
+    "pnp_05p00x00p42",
+    "pnp_05p00x05p00",
+    "pnp_10p00x00p42",
+    "pnp_10p00x10p00",
+    "pplus_s",
+    "pplus_u",
+    "ppolyf_s",
+    "ppolyf_u",
+    "ppolyf_u_1k",
+    "ppolyf_u_1k_6p0",
+    "pwell",
+    "rm1",
+    "rm2",
+    "rm3",
+    "rm4",
+    "sc_diode",
+    "tm9k"
+  ],
+  "environment": {
+    "engine": "klayout-runset",
+    "engine_version": "0.30.12",
+    "klayout_binary": "klayout",
+    "netgen_binary": null,
+    "layout_sha256": "a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
+    "reference_sha256": "7be3462a833e0830534be5de52964dfa300115792d02376fbdb78f2934412ed2",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu.lvs",
+      "content_hash": "sha256:09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+      "released": null
+    },
+    "input": {
+      "content_hash": "sha256:a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
+      "role": "layout"
+    },
+    "runset": {
+      "deck_file": "pdk/gf180mcuC/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
+      "deck_vars": {
+        "metal_level": "5LM",
+        "metal_top": "9K",
+        "run_mode": "deep",
+        "simplify": "true",
+        "combine": "true",
+        "thr": "2"
+      },
+      "content_hash": "sha256:09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+      "klayout_application_version": "0.30.12",
+      "exit_status": 0,
+      "engine_error_lines": []
+    }
+  },
+  "mismatches": [
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'die_top' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "die_top",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'efuse_otp_array' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "efuse_otp_array",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'efuse_otp_ctrl' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "efuse_otp_ctrl",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__asig_5p0' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__asig_5p0",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__bi_24t' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__bi_24t",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__cor' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__cor",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__dvdd' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvdd",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__dvss' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__dvss",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__fill10' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__fill10",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__fill5' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__fill5",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__in_c' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__in_c",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "error",
+      "description": "circuit 'gf180mcu_fd_io__in_s' exists only on the layout side",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": {
+        "layout": "gf180mcu_fd_io__in_s",
+        "reference": null
+      },
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": []
+}

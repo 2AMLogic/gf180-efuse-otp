@@ -1,1094 +1,4327 @@
 {
   "schema_version": 3,
-  "engine": "klayout-runset",
+  "engine": "klayout",
   "layout": {
     "path": "layout/die_top.gds",
     "scope": "repo"
   },
+  "abstract_cells": [
+    "gf180mcu_fd_io__*",
+    "efuse_otp_ctrl",
+    "efuse_otp_array"
+  ],
+  "abstracted_cells": [
+    {
+      "cell": "efuse_otp_array",
+      "instance_count": 1,
+      "pin_count": 16,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "efuse_otp_ctrl",
+      "instance_count": 1,
+      "pin_count": 17,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__asig_5p0",
+      "instance_count": 3,
+      "pin_count": 5,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__bi_24t",
+      "instance_count": 38,
+      "pin_count": 13,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__brk2",
+      "instance_count": 1,
+      "pin_count": 1,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__brk5",
+      "instance_count": 1,
+      "pin_count": 1,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__cor",
+      "instance_count": 4,
+      "pin_count": 4,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__dvdd",
+      "instance_count": 5,
+      "pin_count": 3,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__dvss",
+      "instance_count": 4,
+      "pin_count": 3,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__fill1",
+      "instance_count": 162,
+      "pin_count": 4,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__fill10",
+      "instance_count": 124,
+      "pin_count": 4,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__fill5",
+      "instance_count": 55,
+      "pin_count": 4,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__fillnc",
+      "instance_count": 20,
+      "pin_count": 4,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__in_c",
+      "instance_count": 5,
+      "pin_count": 8,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    },
+    {
+      "cell": "gf180mcu_fd_io__in_s",
+      "instance_count": 1,
+      "pin_count": 8,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    }
+  ],
   "reference": {
     "path": "layout/die_top.spice",
     "scope": "repo"
   },
   "top": "die_top",
-  "reference_top": "die_top",
-  "deck_file": "pdk/gf180mcuC/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
-  "deck_vars": {
-    "metal_level": "5LM",
-    "metal_top": "9K",
-    "run_mode": "deep",
-    "simplify": "true",
-    "combine": "true",
-    "thr": "2"
-  },
-  "options": {},
-  "hints_applied": null,
-  "status": "mismatch",
-  "power_connectivity": {
-    "status": "mismatch",
-    "reason": null,
-    "power_pins": [
-      "DVDD",
-      "DVSS"
+  "reference_top": "DIE_TOP",
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
     ],
-    "power_pins_derivation": {
-      "rule": "named-power-ground-pin-of-extracted-subcircuit",
-      "masters": [
-        "GF180MCU_FD_IO__DVDD"
-      ],
-      "master_count": 1,
-      "corroborated": false,
-      "reason": "the runset's extracted netlist carries no library pin-order data, so power/ground pins are recognised by name only"
-    },
-    "instance_count": 5,
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare. That includes the pin-only black-box cell(s) this layout instantiates (efuse_otp_array, efuse_otp_ctrl, gf180mcu_fd_io__asig_5p0, gf180mcu_fd_io__bi_24t, gf180mcu_fd_io__brk2, ... (15 total)): every stub pin, power/ground pins included, was compared as ordinary subcircuit-pin connectivity, paired by pin name (stub pin order does not matter), so a power pin wired to the wrong net is a compare mismatch, not a silent pass. No separate per-instance power-pin audit ran: that audit needs a library-derived power/ground pin universe, which only the 'gate-level-verilog' form has",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
-    "findings": [
-      {
-        "rule": "power.inconsistent_pin_net",
-        "severity": "error",
-        "pin": "DVDD",
-        "expected_net": null,
-        "description": "standard-cell power/ground pin 'DVDD' reaches 2 distinct nets across 5 instance(s) -- '$3' (4 instance(s), e.g. $1); '$39' (1 instance(s), e.g. $5). A single-power-domain block must wire every instance's same-named supply pin to the same net; declare options.power_connectivity.expected_nets to state which one is correct, or set options.power_connectivity: false if this design is genuinely multi-domain. If this design has no power distribution network routed at all -- every instance's supply pin landing on its own net is the same signature as no PDN having been added -- the more likely fix is request.power in klt place-and-route rather than either option above",
-        "instance_count": 5,
-        "nets": [
-          {
-            "net": "$3",
-            "instance_count": 4,
-            "instances": [
-              {
-                "circuit": "die_top",
-                "instance": "$1",
-                "cell": "gf180mcu_fd_io__dvdd"
-              },
-              {
-                "circuit": "die_top",
-                "instance": "$2",
-                "cell": "gf180mcu_fd_io__dvdd"
-              },
-              {
-                "circuit": "die_top",
-                "instance": "$3",
-                "cell": "gf180mcu_fd_io__dvdd"
-              },
-              {
-                "circuit": "die_top",
-                "instance": "$4",
-                "cell": "gf180mcu_fd_io__dvdd"
-              }
-            ],
-            "instances_truncated": false
-          },
-          {
-            "net": "$39",
-            "instance_count": 1,
-            "instances": [
-              {
-                "circuit": "die_top",
-                "instance": "$5",
-                "cell": "gf180mcu_fd_io__dvdd"
-              }
-            ],
-            "instances_truncated": false
-          }
-        ]
-      }
-    ],
-    "finding_count": 1
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
   },
-  "body_verification": null,
-  "device_parameter_coverage": null,
-  "coverage": {
-    "schema_version": 1,
-    "known": true,
-    "checked": [
-      "DIODE_ND2PS_06V0",
-      "cap_nmos_06v0",
-      "diode_pd2nw_06v0",
-      "efuse",
-      "nfet_03v3",
-      "nfet_05v0",
-      "nfet_06v0",
-      "nfet_06v0_dss",
-      "pfet_03v3",
-      "pfet_05v0",
-      "pfet_06v0",
-      "pfet_06v0_dss",
-      "ppolyf_u"
-    ],
-    "skipped": [
-      {
-        "id": "cap_mim_2f0fF",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_nmos_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_nmos_03v3_b",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_nmos_06v0_b",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_pmos_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_pmos_03v3_b",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_pmos_06v0",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "cap_pmos_06v0_b",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_dw2ps_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_dw2ps_06v0",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_nd2ps_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_nd2ps_06v0",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_nw2ps_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_nw2ps_06v0",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_pd2nw_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_pw2dw_03v3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "diode_pw2dw_06v0",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nfet_03v3_dss",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nfet_05v0_dss",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nfet_06v0_nvt",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nfet_10v0_asym",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nplus_s",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nplus_u",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npn_00p54x02p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npn_00p54x04p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npn_00p54x08p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npn_00p54x16p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npn_05p00x05p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npn_10p00x10p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npolyf_s",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "npolyf_u",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "nwell",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pfet_03v3_dss",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pfet_05v0_dss",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pfet_10v0_asym",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pnp_05p00x00p42",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pnp_05p00x05p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pnp_10p00x00p42",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pnp_10p00x10p00",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pplus_s",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pplus_u",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "ppolyf_s",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "ppolyf_u_1k",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "ppolyf_u_1k_6p0",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "pwell",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "rm1",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "rm2",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "rm3",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "rm4",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "sc_diode",
-        "reason": "declared_not_recognized"
-      },
-      {
-        "id": "tm9k",
-        "reason": "declared_not_recognized"
-      }
-    ],
-    "inapplicable": [],
-    "unknown": [],
-    "nothing_checked": false,
-    "nothing_checked_reasons": [],
-    "declared_device_classes": {
-      "layout": [
-        "cap_mim_2f0fF",
-        "cap_nmos_03v3",
-        "cap_nmos_03v3_b",
-        "cap_nmos_06v0",
-        "cap_nmos_06v0_b",
-        "cap_pmos_03v3",
-        "cap_pmos_03v3_b",
-        "cap_pmos_06v0",
-        "cap_pmos_06v0_b",
-        "diode_dw2ps_03v3",
-        "diode_dw2ps_06v0",
-        "diode_nd2ps_03v3",
-        "diode_nd2ps_06v0",
-        "diode_nw2ps_03v3",
-        "diode_nw2ps_06v0",
-        "diode_pd2nw_03v3",
-        "diode_pd2nw_06v0",
-        "diode_pw2dw_03v3",
-        "diode_pw2dw_06v0",
-        "efuse",
-        "nfet_03v3",
-        "nfet_03v3_dss",
-        "nfet_05v0",
-        "nfet_05v0_dss",
-        "nfet_06v0",
-        "nfet_06v0_dss",
-        "nfet_06v0_nvt",
-        "nfet_10v0_asym",
-        "nplus_s",
-        "nplus_u",
-        "npn_00p54x02p00",
-        "npn_00p54x04p00",
-        "npn_00p54x08p00",
-        "npn_00p54x16p00",
-        "npn_05p00x05p00",
-        "npn_10p00x10p00",
-        "npolyf_s",
-        "npolyf_u",
-        "nwell",
-        "pfet_03v3",
-        "pfet_03v3_dss",
-        "pfet_05v0",
-        "pfet_05v0_dss",
-        "pfet_06v0",
-        "pfet_06v0_dss",
-        "pfet_10v0_asym",
-        "pnp_05p00x00p42",
-        "pnp_05p00x05p00",
-        "pnp_10p00x00p42",
-        "pnp_10p00x10p00",
-        "pplus_s",
-        "pplus_u",
-        "ppolyf_s",
-        "ppolyf_u",
-        "ppolyf_u_1k",
-        "ppolyf_u_1k_6p0",
-        "pwell",
-        "rm1",
-        "rm2",
-        "rm3",
-        "rm4",
-        "sc_diode",
-        "tm9k"
-      ],
-      "reference": [
-        "DIODE_ND2PS_06V0"
-      ]
-    },
-    "recognized_device_classes": {
-      "layout": [
-        "cap_nmos_06v0",
-        "diode_pd2nw_06v0",
-        "efuse",
-        "nfet_03v3",
-        "nfet_05v0",
-        "nfet_06v0",
-        "nfet_06v0_dss",
-        "pfet_03v3",
-        "pfet_05v0",
-        "pfet_06v0",
-        "pfet_06v0_dss",
-        "ppolyf_u"
-      ],
-      "reference": [
-        "DIODE_ND2PS_06V0"
-      ]
-    },
-    "declared_not_recognized": [
-      "cap_mim_2f0fF",
-      "cap_nmos_03v3",
-      "cap_nmos_03v3_b",
-      "cap_nmos_06v0_b",
-      "cap_pmos_03v3",
-      "cap_pmos_03v3_b",
-      "cap_pmos_06v0",
-      "cap_pmos_06v0_b",
-      "diode_dw2ps_03v3",
-      "diode_dw2ps_06v0",
-      "diode_nd2ps_03v3",
-      "diode_nd2ps_06v0",
-      "diode_nw2ps_03v3",
-      "diode_nw2ps_06v0",
-      "diode_pd2nw_03v3",
-      "diode_pw2dw_03v3",
-      "diode_pw2dw_06v0",
-      "nfet_03v3_dss",
-      "nfet_05v0_dss",
-      "nfet_06v0_nvt",
-      "nfet_10v0_asym",
-      "nplus_s",
-      "nplus_u",
-      "npn_00p54x02p00",
-      "npn_00p54x04p00",
-      "npn_00p54x08p00",
-      "npn_00p54x16p00",
-      "npn_05p00x05p00",
-      "npn_10p00x10p00",
-      "npolyf_s",
-      "npolyf_u",
-      "nwell",
-      "pfet_03v3_dss",
-      "pfet_05v0_dss",
-      "pfet_10v0_asym",
-      "pnp_05p00x00p42",
-      "pnp_05p00x05p00",
-      "pnp_10p00x00p42",
-      "pnp_10p00x10p00",
-      "pplus_s",
-      "pplus_u",
-      "ppolyf_s",
-      "ppolyf_u_1k",
-      "ppolyf_u_1k_6p0",
-      "pwell",
-      "rm1",
-      "rm2",
-      "rm3",
-      "rm4",
-      "sc_diode",
-      "tm9k"
-    ]
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no MOS device was eligible for the body check: the layout's top circuit extracted no 'nfet' or 'pfet' device, under either the deck's generic class names or their compare_mos_flavour-suffixed variants (e.g. 'nfet__<flavour>'), so there was no body terminal to inspect and this run verified nothing about the device bodies",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
   },
-  "device_census": {
-    "layout": {
-      "pfet_06v0": 3681,
-      "nfet_06v0": 3720,
-      "cap_nmos_06v0": 15,
-      "ppolyf_u": 191,
-      "diode_pd2nw_06v0": 396,
-      "pfet_05v0": 534,
-      "nfet_05v0": 504,
-      "pfet_06v0_dss": 352,
-      "nfet_06v0_dss": 352,
-      "nfet_03v3": 25,
-      "pfet_03v3": 27,
-      "efuse": 4
-    },
-    "reference": {
-      "DIODE_ND2PS_06V0": 1
-    }
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
   },
-  "mismatch_count": 24,
-  "error_count": 24,
+  "device_parameter_coverage": [],
+  "mismatches_omitted": false,
+  "mismatch_count": 42,
+  "error_count": 0,
   "category_counts": {
-    "device.unmatched": 11,
-    "net.unmatched": 8,
-    "pin.unmatched": 4,
-    "runset.incomplete": 1
+    "topology": 42
   },
-  "category_error_counts": {
-    "device.unmatched": 11,
-    "net.unmatched": 8,
-    "pin.unmatched": 4,
-    "runset.incomplete": 1
-  },
+  "category_error_counts": {},
   "counts": {
     "nets": {
-      "layout": 6,
-      "reference": 2,
-      "matched": 0
+      "layout": 361,
+      "reference": 360,
+      "matched": 456
     },
     "devices": {
-      "layout": 10,
-      "reference": 1,
+      "layout": 0,
+      "reference": 0,
       "matched": 0
     },
     "pins": {
-      "layout": 2,
-      "reference": 2,
-      "matched": 0
+      "layout": 1,
+      "reference": 0,
+      "matched": 96
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [
+      "vsubs"
+    ],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 0,
+      "datatype": 0,
+      "shapes": 72
+    },
+    {
+      "layer": 21,
+      "datatype": 10,
+      "shapes": 36
+    },
+    {
+      "layer": 22,
+      "datatype": 4,
+      "shapes": 25804
+    },
+    {
+      "layer": 23,
+      "datatype": 5,
+      "shapes": 37
+    },
+    {
+      "layer": 30,
+      "datatype": 4,
+      "shapes": 25804
+    },
+    {
+      "layer": 34,
+      "datatype": 4,
+      "shapes": 34417
+    },
+    {
+      "layer": 36,
+      "datatype": 4,
+      "shapes": 35087
+    },
+    {
+      "layer": 37,
+      "datatype": 0,
+      "shapes": 4
+    },
+    {
+      "layer": 42,
+      "datatype": 4,
+      "shapes": 603
+    },
+    {
+      "layer": 46,
+      "datatype": 4,
+      "shapes": 594
+    },
+    {
+      "layer": 58,
+      "datatype": 0,
+      "shapes": 127
+    },
+    {
+      "layer": 63,
+      "datatype": 63,
+      "shapes": 204
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 677
+    },
+    {
+      "layer": 111,
+      "datatype": 5,
+      "shapes": 2
+    },
+    {
+      "layer": 112,
+      "datatype": 1,
+      "shapes": 38
+    },
+    {
+      "layer": 119,
+      "datatype": 5,
+      "shapes": 4
+    },
+    {
+      "layer": 137,
+      "datatype": 5,
+      "shapes": 12
+    },
+    {
+      "layer": 152,
+      "datatype": 5,
+      "shapes": 3
+    },
+    {
+      "layer": 167,
+      "datatype": 5,
+      "shapes": 3
+    },
+    {
+      "layer": 204,
+      "datatype": 10,
+      "shapes": 36
+    }
+  ],
+  "warnings": [],
   "device_classes": [
-    "cap_mim_2f0fF",
+    "nfet",
+    "pfet",
+    "bjt",
+    "cap_mim_2f0_m4m5_noshield",
     "cap_nmos_03v3",
-    "cap_nmos_03v3_b",
-    "cap_nmos_06v0",
-    "cap_nmos_06v0_b",
+    "cap_nmos_03v3_dn",
     "cap_pmos_03v3",
-    "cap_pmos_03v3_b",
+    "cap_pmos_03v3_dn",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_dn",
     "cap_pmos_06v0",
+    "cap_pmos_06v0_dn",
+    "cap_nmos_03v3_b",
+    "cap_pmos_03v3_b",
+    "cap_nmos_06v0_b",
     "cap_pmos_06v0_b",
-    "diode_dw2ps_03v3",
-    "diode_dw2ps_06v0",
-    "diode_nd2ps_03v3",
+    "resistor",
     "diode_nd2ps_06v0",
-    "diode_nw2ps_03v3",
-    "diode_nw2ps_06v0",
-    "diode_pd2nw_03v3",
-    "diode_pd2nw_06v0",
-    "diode_pw2dw_03v3",
-    "diode_pw2dw_06v0",
-    "efuse",
-    "nfet_03v3",
-    "nfet_03v3_dss",
-    "nfet_05v0",
-    "nfet_05v0_dss",
-    "nfet_06v0",
-    "nfet_06v0_dss",
-    "nfet_06v0_nvt",
-    "nfet_10v0_asym",
-    "nplus_s",
-    "nplus_u",
-    "npn_00p54x02p00",
-    "npn_00p54x04p00",
-    "npn_00p54x08p00",
-    "npn_00p54x16p00",
-    "npn_05p00x05p00",
-    "npn_10p00x10p00",
-    "npolyf_s",
-    "npolyf_u",
-    "nwell",
-    "pfet_03v3",
-    "pfet_03v3_dss",
-    "pfet_05v0",
-    "pfet_05v0_dss",
-    "pfet_06v0",
-    "pfet_06v0_dss",
-    "pfet_10v0_asym",
-    "pnp_05p00x00p42",
-    "pnp_05p00x05p00",
-    "pnp_10p00x00p42",
-    "pnp_10p00x10p00",
-    "pplus_s",
-    "pplus_u",
-    "ppolyf_s",
-    "ppolyf_u",
-    "ppolyf_u_1k",
-    "ppolyf_u_1k_6p0",
-    "pwell",
-    "rm1",
-    "rm2",
-    "rm3",
-    "rm4",
-    "sc_diode",
-    "tm9k"
+    "diode_pd2nw_06v0"
   ],
   "environment": {
-    "engine": "klayout-runset",
-    "engine_version": "0.30.12",
-    "klayout_binary": "klayout",
+    "engine": "klayout",
+    "engine_version": "0.30.14",
     "netgen_binary": null,
     "layout_sha256": "a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
-    "reference_sha256": "b657074fd7be146490042046558b56556f7b7c70199fcacc80c2afaa85b1bcd0",
+    "reference_sha256": "7be3462a833e0830534be5de52964dfa300115792d02376fbdb78f2934412ed2",
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
-      "name": "gf180mcu.lvs",
-      "content_hash": "sha256:09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
-      "released": null
+      "name": "gf180mcu",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "1k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": false
+      },
+      "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
       "content_hash": "sha256:a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
       "role": "layout"
     },
-    "runset": {
-      "deck_file": "pdk/gf180mcuC/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
-      "deck_vars": {
-        "metal_level": "5LM",
-        "metal_top": "9K",
-        "run_mode": "deep",
-        "simplify": "true",
-        "combine": "true",
-        "thr": "2"
-      },
-      "content_hash": "sha256:09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
-      "klayout_application_version": "0.30.12",
-      "exit_status": 0,
-      "engine_error_lines": []
-    }
+    "klayout_version_mismatch": true
   },
   "mismatches": [
     {
-      "category": "runset.incomplete",
-      "severity": "error",
-      "description": "circuit 'die_top' was not compared by the runset (status Skipped)",
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
-      "net": null,
+      "net": {
+        "layout": "\\$1021",
+        "layout_id": 137,
+        "reference": "NC_WEST_1_Y",
+        "reference_id": 353
+      },
       "device": null,
       "property": null,
       "details": null,
-      "circuit": {
-        "layout": "die_top",
-        "reference": "DIE_TOP"
-      },
+      "circuit": null,
       "instance": null,
       "subcircuit": null
     },
     {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "reference device '20' (class 'DIODE_ND2PS_06V0') has no counterpart",
-      "side": "reference",
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1023",
+        "layout_id": 138,
+        "reference": "NC_NORTH_9_Y",
+        "reference_id": 191
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1025",
+        "layout_id": 139,
+        "reference": "NC_SOUTH_10_Y",
+        "reference_id": 151
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1027",
+        "layout_id": 140,
+        "reference": "NC_SOUTH_6_Y",
+        "reference_id": 115
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1029",
+        "layout_id": 141,
+        "reference": "NC_SOUTH_7_Y",
+        "reference_id": 124
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1222",
+        "layout_id": 159,
+        "reference": "NC_SOUTH_8_Y",
+        "reference_id": 133
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1367",
+        "layout_id": 169,
+        "reference": "NC_SOUTH_9_Y",
+        "reference_id": 142
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1393",
+        "layout_id": 174,
+        "reference": "NC_WEST_0_Y",
+        "reference_id": 344
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1557",
+        "layout_id": 187,
+        "reference": "NC_WEST_10_Y",
+        "reference_id": 434
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1600",
+        "layout_id": 194,
+        "reference": "NC_NORTH_8_Y",
+        "reference_id": 182
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1747",
+        "layout_id": 205,
+        "reference": "NC_WEST_2_Y",
+        "reference_id": 362
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1773",
+        "layout_id": 210,
+        "reference": "NC_WEST_3_Y",
+        "reference_id": 371
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1937",
+        "layout_id": 223,
+        "reference": "NC_WEST_4_Y",
+        "reference_id": 380
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1980",
+        "layout_id": 230,
+        "reference": "NC_WEST_5_Y",
+        "reference_id": 389
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2127",
+        "layout_id": 241,
+        "reference": "NC_WEST_6_Y",
+        "reference_id": 398
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2153",
+        "layout_id": 246,
+        "reference": "NC_WEST_7_Y",
+        "reference_id": 407
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2317",
+        "layout_id": 259,
+        "reference": "NC_WEST_8_Y",
+        "reference_id": 416
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2360",
+        "layout_id": 266,
+        "reference": "NC_WEST_9_Y",
+        "reference_id": 425
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2566",
+        "layout_id": 277,
+        "reference": "NC_EAST_2_Y",
+        "reference_id": 227
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2773",
+        "layout_id": 286,
+        "reference": "NC_EAST_10_Y",
+        "reference_id": 281
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3039",
+        "layout_id": 305,
+        "reference": "NC_EAST_11_Y",
+        "reference_id": 290
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3077",
+        "layout_id": 309,
+        "reference": "NC_EAST_12_Y",
+        "reference_id": 299
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3221",
+        "layout_id": 323,
+        "reference": "NC_EAST_13_Y",
+        "reference_id": 308
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3345",
+        "layout_id": 337,
+        "reference": "NC_EAST_14_Y",
+        "reference_id": 317
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3492",
+        "layout_id": 348,
+        "reference": "NC_EAST_15_Y",
+        "reference_id": 326
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3675",
+        "layout_id": 358,
+        "reference": "NC_EAST_16_Y",
+        "reference_id": 335
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3857",
+        "layout_id": 368,
+        "reference": "NC_EAST_1_Y",
+        "reference_id": 218
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$3973",
+        "layout_id": 377,
+        "reference": "NC_EAST_0_Y",
+        "reference_id": 209
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4083",
+        "layout_id": 386,
+        "reference": "NC_EAST_3_Y",
+        "reference_id": 236
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4259",
+        "layout_id": 396,
+        "reference": "NC_EAST_4_Y",
+        "reference_id": 245
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4441",
+        "layout_id": 406,
+        "reference": "NC_EAST_5_Y",
+        "reference_id": 254
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4578",
+        "layout_id": 427,
+        "reference": "NC_EAST_6_Y",
+        "reference_id": 263
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4582",
+        "layout_id": 428,
+        "reference": "NC_EAST_7_Y",
+        "reference_id": 272
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4586",
+        "layout_id": 429,
+        "reference": "NC_NORTH_10_Y",
+        "reference_id": 200
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4590",
+        "layout_id": 430,
+        "reference": "NC_NORTH_6_Y",
+        "reference_id": 164
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$4594",
+        "layout_id": 431,
+        "reference": "NC_NORTH_7_Y",
+        "reference_id": 173
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$5041",
+        "layout_id": 452,
+        "reference": "NC_NORTH_0_ASIG5V",
+        "reference_id": 152
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$5042",
+        "layout_id": 453,
+        "reference": "NC_NORTH_1_ASIG5V",
+        "reference_id": 153
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$5043",
+        "layout_id": 454,
+        "reference": "NC_NORTH_4_ASIG5V",
+        "reference_id": 154
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'nfet'",
+      "side": "layout",
       "net": null,
       "device": {
         "layout": null,
-        "reference": "20",
-        "class": "DIODE_ND2PS_06V0"
+        "reference": null,
+        "class": "nfet"
       },
       "property": null,
       "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
+      "circuit": null,
       "instance": null,
       "subcircuit": null
     },
     {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '6' (class 'cap_nmos_06v0') has no counterpart",
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pfet'",
       "side": "layout",
       "net": null,
       "device": {
-        "layout": "6",
-        "reference": null,
-        "class": "cap_nmos_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '10' (class 'cap_nmos_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "10",
-        "reference": null,
-        "class": "cap_nmos_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '7' (class 'nfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "7",
-        "reference": null,
-        "class": "nfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '4' (class 'nfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "4",
-        "reference": null,
-        "class": "nfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '5' (class 'nfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "5",
-        "reference": null,
-        "class": "nfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '8' (class 'nfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "8",
-        "reference": null,
-        "class": "nfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '2' (class 'pfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "2",
-        "reference": null,
-        "class": "pfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '1' (class 'pfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "1",
-        "reference": null,
-        "class": "pfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '3' (class 'pfet_06v0') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "3",
-        "reference": null,
-        "class": "pfet_06v0"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.unmatched",
-      "severity": "error",
-      "description": "layout device '9' (class 'ppolyf_u') has no counterpart",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": "9",
-        "reference": null,
-        "class": "ppolyf_u"
-      },
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "reference net 'DVDD' has no counterpart",
-      "side": "reference",
-      "net": {
         "layout": null,
-        "reference": "DVDD"
+        "reference": null,
+        "class": "pfet"
       },
-      "device": null,
       "property": null,
       "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
+      "circuit": null,
       "instance": null,
       "subcircuit": null
     },
     {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "reference net 'DVSS' has no counterpart",
-      "side": "reference",
-      "net": {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'bjt'",
+      "side": "layout",
+      "net": null,
+      "device": {
         "layout": null,
-        "reference": "DVSS"
+        "reference": null,
+        "class": "bjt"
       },
-      "device": null,
       "property": null,
       "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net '$I40' has no counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "$I40",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net '$I41' has no counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "$I41",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net '$I42' has no counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "$I42",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net '$I43' has no counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "$I43",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net 'DVDD' has no counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "DVDD",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net 'DVSS' has no counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "DVSS",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "pin.unmatched",
-      "severity": "error",
-      "description": "pin 'DVDD' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
-      "side": "reference",
-      "net": {
-        "layout": null,
-        "reference": "DVDD"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "pin.unmatched",
-      "severity": "error",
-      "description": "pin 'DVSS' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
-      "side": "reference",
-      "net": {
-        "layout": null,
-        "reference": "DVSS"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "pin.unmatched",
-      "severity": "error",
-      "description": "pin 'DVDD' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
-      "side": "layout",
-      "net": {
-        "layout": "DVDD",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "pin.unmatched",
-      "severity": "error",
-      "description": "pin 'DVSS' of circuit 'gf180mcu_fd_io__dvdd' is not matched",
-      "side": "layout",
-      "net": {
-        "layout": "DVSS",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": {
-        "layout": "gf180mcu_fd_io__dvdd",
-        "reference": "GF180MCU_FD_IO__DVDD"
-      },
+      "circuit": null,
       "instance": null,
       "subcircuit": null
     }
   ],
-  "net_correspondence": []
+  "net_correspondence": [
+    {
+      "layout": "vsubs",
+      "layout_id": 455,
+      "reference": null,
+      "reference_id": null,
+      "pin": true
+    },
+    {
+      "layout": "A",
+      "layout_id": 38,
+      "reference": "A",
+      "reference_id": 38,
+      "pin": true
+    },
+    {
+      "layout": "\\$2881",
+      "layout_id": 292,
+      "reference": "ADDR[0]",
+      "reference_id": 442,
+      "pin": false
+    },
+    {
+      "layout": "addr[0]",
+      "layout_id": 18,
+      "reference": "ADDR[0]",
+      "reference_id": 28,
+      "pin": true
+    },
+    {
+      "layout": "\\$4279",
+      "layout_id": 397,
+      "reference": "ADDR[0]_BOND",
+      "reference_id": 441,
+      "pin": false
+    },
+    {
+      "layout": "\\$2879",
+      "layout_id": 291,
+      "reference": "ADDR[1]",
+      "reference_id": 440,
+      "pin": false
+    },
+    {
+      "layout": "addr[1]",
+      "layout_id": 19,
+      "reference": "ADDR[1]",
+      "reference_id": 27,
+      "pin": true
+    },
+    {
+      "layout": "\\$4097",
+      "layout_id": 387,
+      "reference": "ADDR[1]_BOND",
+      "reference_id": 439,
+      "pin": false
+    },
+    {
+      "layout": "ASIG5V",
+      "layout_id": 33,
+      "reference": "ASIG5V",
+      "reference_id": 33,
+      "pin": true
+    },
+    {
+      "layout": "bl[0]",
+      "layout_id": 0,
+      "reference": "BL[0]",
+      "reference_id": 11,
+      "pin": true
+    },
+    {
+      "layout": "bl[1]",
+      "layout_id": 1,
+      "reference": "BL[1]",
+      "reference_id": 12,
+      "pin": true
+    },
+    {
+      "layout": "\\$747",
+      "layout_id": 120,
+      "reference": "BUSY",
+      "reference_id": 104,
+      "pin": false
+    },
+    {
+      "layout": "busy",
+      "layout_id": 20,
+      "reference": "BUSY",
+      "reference_id": 18,
+      "pin": true
+    },
+    {
+      "layout": "\\$12",
+      "layout_id": 100,
+      "reference": "BUSY_BOND",
+      "reference_id": 105,
+      "pin": false
+    },
+    {
+      "layout": "\\$1013",
+      "layout_id": 133,
+      "reference": "CLK",
+      "reference_id": 98,
+      "pin": false
+    },
+    {
+      "layout": "clk",
+      "layout_id": 2,
+      "reference": "CLK",
+      "reference_id": 6,
+      "pin": true
+    },
+    {
+      "layout": "clk",
+      "layout_id": 21,
+      "reference": "CLK",
+      "reference_id": 19,
+      "pin": true
+    },
+    {
+      "layout": "\\$7",
+      "layout_id": 95,
+      "reference": "CLK_BOND",
+      "reference_id": 97,
+      "pin": false
+    },
+    {
+      "layout": "\\$2973",
+      "layout_id": 300,
+      "reference": "COL_SEL[0]",
+      "reference_id": 447,
+      "pin": false
+    },
+    {
+      "layout": "col_sel[0]",
+      "layout_id": 3,
+      "reference": "COL_SEL[0]",
+      "reference_id": 3,
+      "pin": true
+    },
+    {
+      "layout": "col_sel[0]",
+      "layout_id": 22,
+      "reference": "COL_SEL[0]",
+      "reference_id": 30,
+      "pin": true
+    },
+    {
+      "layout": "\\$2957",
+      "layout_id": 299,
+      "reference": "COL_SEL[1]",
+      "reference_id": 446,
+      "pin": false
+    },
+    {
+      "layout": "col_sel[1]",
+      "layout_id": 4,
+      "reference": "COL_SEL[1]",
+      "reference_id": 2,
+      "pin": true
+    },
+    {
+      "layout": "col_sel[1]",
+      "layout_id": 23,
+      "reference": "COL_SEL[1]",
+      "reference_id": 29,
+      "pin": true
+    },
+    {
+      "layout": "CS",
+      "layout_id": 39,
+      "reference": "CS",
+      "reference_id": 39,
+      "pin": true
+    },
+    {
+      "layout": "\\$743",
+      "layout_id": 116,
+      "reference": "DOUT",
+      "reference_id": 101,
+      "pin": false
+    },
+    {
+      "layout": "dout",
+      "layout_id": 24,
+      "reference": "DOUT",
+      "reference_id": 20,
+      "pin": true
+    },
+    {
+      "layout": "\\$11",
+      "layout_id": 99,
+      "reference": "DOUT_BOND",
+      "reference_id": 102,
+      "pin": false
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 34,
+      "reference": "DVDD",
+      "reference_id": 34,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 40,
+      "reference": "DVDD",
+      "reference_id": 40,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 53,
+      "reference": "DVDD",
+      "reference_id": 53,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 57,
+      "reference": "DVDD",
+      "reference_id": 57,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 60,
+      "reference": "DVDD",
+      "reference_id": 60,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 63,
+      "reference": "DVDD",
+      "reference_id": 63,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 67,
+      "reference": "DVDD",
+      "reference_id": 67,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 71,
+      "reference": "DVDD",
+      "reference_id": 71,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 75,
+      "reference": "DVDD",
+      "reference_id": 75,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 79,
+      "reference": "DVDD",
+      "reference_id": 79,
+      "pin": true
+    },
+    {
+      "layout": "DVDD",
+      "layout_id": 87,
+      "reference": "DVDD",
+      "reference_id": 87,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 35,
+      "reference": "DVSS",
+      "reference_id": 35,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 41,
+      "reference": "DVSS",
+      "reference_id": 41,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 54,
+      "reference": "DVSS",
+      "reference_id": 54,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 58,
+      "reference": "DVSS",
+      "reference_id": 58,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 61,
+      "reference": "DVSS",
+      "reference_id": 61,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 64,
+      "reference": "DVSS",
+      "reference_id": 64,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 68,
+      "reference": "DVSS",
+      "reference_id": 68,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 72,
+      "reference": "DVSS",
+      "reference_id": 72,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 76,
+      "reference": "DVSS",
+      "reference_id": 76,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 80,
+      "reference": "DVSS",
+      "reference_id": 80,
+      "pin": true
+    },
+    {
+      "layout": "DVSS",
+      "layout_id": 88,
+      "reference": "DVSS",
+      "reference_id": 88,
+      "pin": true
+    },
+    {
+      "layout": "IE",
+      "layout_id": 42,
+      "reference": "IE",
+      "reference_id": 42,
+      "pin": true
+    },
+    {
+      "layout": "\\$3958",
+      "layout_id": 375,
+      "reference": "NC_EAST_0_A",
+      "reference_id": 201,
+      "pin": false
+    },
+    {
+      "layout": "\\$3877",
+      "layout_id": 369,
+      "reference": "NC_EAST_0_CS",
+      "reference_id": 202,
+      "pin": false
+    },
+    {
+      "layout": "\\$3902",
+      "layout_id": 373,
+      "reference": "NC_EAST_0_IE",
+      "reference_id": 203,
+      "pin": false
+    },
+    {
+      "layout": "\\$3894",
+      "layout_id": 372,
+      "reference": "NC_EAST_0_OE",
+      "reference_id": 204,
+      "pin": false
+    },
+    {
+      "layout": "\\$3879",
+      "layout_id": 370,
+      "reference": "NC_EAST_0_PAD",
+      "reference_id": 205,
+      "pin": false
+    },
+    {
+      "layout": "\\$3903",
+      "layout_id": 374,
+      "reference": "NC_EAST_0_PD",
+      "reference_id": 206,
+      "pin": false
+    },
+    {
+      "layout": "\\$3888",
+      "layout_id": 371,
+      "reference": "NC_EAST_0_PU",
+      "reference_id": 207,
+      "pin": false
+    },
+    {
+      "layout": "\\$3965",
+      "layout_id": 376,
+      "reference": "NC_EAST_0_SL",
+      "reference_id": 208,
+      "pin": false
+    },
+    {
+      "layout": "\\$3973",
+      "layout_id": 377,
+      "reference": "NC_EAST_0_Y",
+      "reference_id": 209,
+      "pin": false
+    },
+    {
+      "layout": "\\$2741",
+      "layout_id": 283,
+      "reference": "NC_EAST_10_A",
+      "reference_id": 273,
+      "pin": false
+    },
+    {
+      "layout": "\\$2936",
+      "layout_id": 295,
+      "reference": "NC_EAST_10_CS",
+      "reference_id": 274,
+      "pin": false
+    },
+    {
+      "layout": "\\$3019",
+      "layout_id": 303,
+      "reference": "NC_EAST_10_IE",
+      "reference_id": 275,
+      "pin": false
+    },
+    {
+      "layout": "\\$2954",
+      "layout_id": 298,
+      "reference": "NC_EAST_10_OE",
+      "reference_id": 276,
+      "pin": false
+    },
+    {
+      "layout": "\\$2731",
+      "layout_id": 279,
+      "reference": "NC_EAST_10_PAD",
+      "reference_id": 277,
+      "pin": false
+    },
+    {
+      "layout": "\\$2778",
+      "layout_id": 287,
+      "reference": "NC_EAST_10_PD",
+      "reference_id": 278,
+      "pin": false
+    },
+    {
+      "layout": "\\$2735",
+      "layout_id": 282,
+      "reference": "NC_EAST_10_PU",
+      "reference_id": 279,
+      "pin": false
+    },
+    {
+      "layout": "\\$2841",
+      "layout_id": 290,
+      "reference": "NC_EAST_10_SL",
+      "reference_id": 280,
+      "pin": false
+    },
+    {
+      "layout": "\\$2773",
+      "layout_id": 286,
+      "reference": "NC_EAST_10_Y",
+      "reference_id": 281,
+      "pin": false
+    },
+    {
+      "layout": "\\$3012",
+      "layout_id": 302,
+      "reference": "NC_EAST_11_A",
+      "reference_id": 282,
+      "pin": false
+    },
+    {
+      "layout": "\\$2732",
+      "layout_id": 280,
+      "reference": "NC_EAST_11_CS",
+      "reference_id": 283,
+      "pin": false
+    },
+    {
+      "layout": "\\$2804",
+      "layout_id": 288,
+      "reference": "NC_EAST_11_IE",
+      "reference_id": 284,
+      "pin": false
+    },
+    {
+      "layout": "\\$2770",
+      "layout_id": 285,
+      "reference": "NC_EAST_11_OE",
+      "reference_id": 285,
+      "pin": false
+    },
+    {
+      "layout": "\\$2734",
+      "layout_id": 281,
+      "reference": "NC_EAST_11_PAD",
+      "reference_id": 286,
+      "pin": false
+    },
+    {
+      "layout": "\\$2805",
+      "layout_id": 289,
+      "reference": "NC_EAST_11_PD",
+      "reference_id": 287,
+      "pin": false
+    },
+    {
+      "layout": "\\$2757",
+      "layout_id": 284,
+      "reference": "NC_EAST_11_PU",
+      "reference_id": 288,
+      "pin": false
+    },
+    {
+      "layout": "\\$3024",
+      "layout_id": 304,
+      "reference": "NC_EAST_11_SL",
+      "reference_id": 289,
+      "pin": false
+    },
+    {
+      "layout": "\\$3039",
+      "layout_id": 305,
+      "reference": "NC_EAST_11_Y",
+      "reference_id": 290,
+      "pin": false
+    },
+    {
+      "layout": "\\$3065",
+      "layout_id": 308,
+      "reference": "NC_EAST_12_A",
+      "reference_id": 291,
+      "pin": false
+    },
+    {
+      "layout": "\\$3119",
+      "layout_id": 313,
+      "reference": "NC_EAST_12_CS",
+      "reference_id": 292,
+      "pin": false
+    },
+    {
+      "layout": "\\$3146",
+      "layout_id": 315,
+      "reference": "NC_EAST_12_IE",
+      "reference_id": 293,
+      "pin": false
+    },
+    {
+      "layout": "\\$3123",
+      "layout_id": 314,
+      "reference": "NC_EAST_12_OE",
+      "reference_id": 294,
+      "pin": false
+    },
+    {
+      "layout": "\\$3059",
+      "layout_id": 306,
+      "reference": "NC_EAST_12_PAD",
+      "reference_id": 295,
+      "pin": false
+    },
+    {
+      "layout": "\\$3079",
+      "layout_id": 310,
+      "reference": "NC_EAST_12_PD",
+      "reference_id": 296,
+      "pin": false
+    },
+    {
+      "layout": "\\$3060",
+      "layout_id": 307,
+      "reference": "NC_EAST_12_PU",
+      "reference_id": 297,
+      "pin": false
+    },
+    {
+      "layout": "\\$3098",
+      "layout_id": 311,
+      "reference": "NC_EAST_12_SL",
+      "reference_id": 298,
+      "pin": false
+    },
+    {
+      "layout": "\\$3077",
+      "layout_id": 309,
+      "reference": "NC_EAST_12_Y",
+      "reference_id": 299,
+      "pin": false
+    },
+    {
+      "layout": "\\$3209",
+      "layout_id": 322,
+      "reference": "NC_EAST_13_A",
+      "reference_id": 300,
+      "pin": false
+    },
+    {
+      "layout": "\\$3265",
+      "layout_id": 327,
+      "reference": "NC_EAST_13_CS",
+      "reference_id": 301,
+      "pin": false
+    },
+    {
+      "layout": "\\$3298",
+      "layout_id": 330,
+      "reference": "NC_EAST_13_IE",
+      "reference_id": 302,
+      "pin": false
+    },
+    {
+      "layout": "\\$3269",
+      "layout_id": 328,
+      "reference": "NC_EAST_13_OE",
+      "reference_id": 303,
+      "pin": false
+    },
+    {
+      "layout": "\\$3187",
+      "layout_id": 318,
+      "reference": "NC_EAST_13_PAD",
+      "reference_id": 304,
+      "pin": false
+    },
+    {
+      "layout": "\\$3223",
+      "layout_id": 324,
+      "reference": "NC_EAST_13_PD",
+      "reference_id": 305,
+      "pin": false
+    },
+    {
+      "layout": "\\$3189",
+      "layout_id": 319,
+      "reference": "NC_EAST_13_PU",
+      "reference_id": 306,
+      "pin": false
+    },
+    {
+      "layout": "\\$3242",
+      "layout_id": 325,
+      "reference": "NC_EAST_13_SL",
+      "reference_id": 307,
+      "pin": false
+    },
+    {
+      "layout": "\\$3221",
+      "layout_id": 323,
+      "reference": "NC_EAST_13_Y",
+      "reference_id": 308,
+      "pin": false
+    },
+    {
+      "layout": "\\$3333",
+      "layout_id": 335,
+      "reference": "NC_EAST_14_A",
+      "reference_id": 309,
+      "pin": false
+    },
+    {
+      "layout": "\\$3423",
+      "layout_id": 343,
+      "reference": "NC_EAST_14_CS",
+      "reference_id": 310,
+      "pin": false
+    },
+    {
+      "layout": "\\$3474",
+      "layout_id": 346,
+      "reference": "NC_EAST_14_IE",
+      "reference_id": 311,
+      "pin": false
+    },
+    {
+      "layout": "\\$3431",
+      "layout_id": 344,
+      "reference": "NC_EAST_14_OE",
+      "reference_id": 312,
+      "pin": false
+    },
+    {
+      "layout": "\\$3323",
+      "layout_id": 331,
+      "reference": "NC_EAST_14_PAD",
+      "reference_id": 313,
+      "pin": false
+    },
+    {
+      "layout": "\\$3351",
+      "layout_id": 339,
+      "reference": "NC_EAST_14_PD",
+      "reference_id": 314,
+      "pin": false
+    },
+    {
+      "layout": "\\$3327",
+      "layout_id": 334,
+      "reference": "NC_EAST_14_PU",
+      "reference_id": 315,
+      "pin": false
+    },
+    {
+      "layout": "\\$3386",
+      "layout_id": 342,
+      "reference": "NC_EAST_14_SL",
+      "reference_id": 316,
+      "pin": false
+    },
+    {
+      "layout": "\\$3345",
+      "layout_id": 337,
+      "reference": "NC_EAST_14_Y",
+      "reference_id": 317,
+      "pin": false
+    },
+    {
+      "layout": "\\$3467",
+      "layout_id": 345,
+      "reference": "NC_EAST_15_A",
+      "reference_id": 318,
+      "pin": false
+    },
+    {
+      "layout": "\\$3324",
+      "layout_id": 332,
+      "reference": "NC_EAST_15_CS",
+      "reference_id": 319,
+      "pin": false
+    },
+    {
+      "layout": "\\$3365",
+      "layout_id": 340,
+      "reference": "NC_EAST_15_IE",
+      "reference_id": 320,
+      "pin": false
+    },
+    {
+      "layout": "\\$3349",
+      "layout_id": 338,
+      "reference": "NC_EAST_15_OE",
+      "reference_id": 321,
+      "pin": false
+    },
+    {
+      "layout": "\\$3326",
+      "layout_id": 333,
+      "reference": "NC_EAST_15_PAD",
+      "reference_id": 322,
+      "pin": false
+    },
+    {
+      "layout": "\\$3366",
+      "layout_id": 341,
+      "reference": "NC_EAST_15_PD",
+      "reference_id": 323,
+      "pin": false
+    },
+    {
+      "layout": "\\$3334",
+      "layout_id": 336,
+      "reference": "NC_EAST_15_PU",
+      "reference_id": 324,
+      "pin": false
+    },
+    {
+      "layout": "\\$3479",
+      "layout_id": 347,
+      "reference": "NC_EAST_15_SL",
+      "reference_id": 325,
+      "pin": false
+    },
+    {
+      "layout": "\\$3492",
+      "layout_id": 348,
+      "reference": "NC_EAST_15_Y",
+      "reference_id": 326,
+      "pin": false
+    },
+    {
+      "layout": "\\$3650",
+      "layout_id": 356,
+      "reference": "NC_EAST_16_A",
+      "reference_id": 327,
+      "pin": false
+    },
+    {
+      "layout": "\\$3514",
+      "layout_id": 350,
+      "reference": "NC_EAST_16_CS",
+      "reference_id": 328,
+      "pin": false
+    },
+    {
+      "layout": "\\$3552",
+      "layout_id": 354,
+      "reference": "NC_EAST_16_IE",
+      "reference_id": 329,
+      "pin": false
+    },
+    {
+      "layout": "\\$3537",
+      "layout_id": 353,
+      "reference": "NC_EAST_16_OE",
+      "reference_id": 330,
+      "pin": false
+    },
+    {
+      "layout": "\\$3516",
+      "layout_id": 351,
+      "reference": "NC_EAST_16_PAD",
+      "reference_id": 331,
+      "pin": false
+    },
+    {
+      "layout": "\\$3553",
+      "layout_id": 355,
+      "reference": "NC_EAST_16_PD",
+      "reference_id": 332,
+      "pin": false
+    },
+    {
+      "layout": "\\$3522",
+      "layout_id": 352,
+      "reference": "NC_EAST_16_PU",
+      "reference_id": 333,
+      "pin": false
+    },
+    {
+      "layout": "\\$3662",
+      "layout_id": 357,
+      "reference": "NC_EAST_16_SL",
+      "reference_id": 334,
+      "pin": false
+    },
+    {
+      "layout": "\\$3675",
+      "layout_id": 358,
+      "reference": "NC_EAST_16_Y",
+      "reference_id": 335,
+      "pin": false
+    },
+    {
+      "layout": "\\$3832",
+      "layout_id": 366,
+      "reference": "NC_EAST_1_A",
+      "reference_id": 210,
+      "pin": false
+    },
+    {
+      "layout": "\\$3696",
+      "layout_id": 360,
+      "reference": "NC_EAST_1_CS",
+      "reference_id": 211,
+      "pin": false
+    },
+    {
+      "layout": "\\$3734",
+      "layout_id": 364,
+      "reference": "NC_EAST_1_IE",
+      "reference_id": 212,
+      "pin": false
+    },
+    {
+      "layout": "\\$3720",
+      "layout_id": 363,
+      "reference": "NC_EAST_1_OE",
+      "reference_id": 213,
+      "pin": false
+    },
+    {
+      "layout": "\\$3698",
+      "layout_id": 361,
+      "reference": "NC_EAST_1_PAD",
+      "reference_id": 214,
+      "pin": false
+    },
+    {
+      "layout": "\\$3735",
+      "layout_id": 365,
+      "reference": "NC_EAST_1_PD",
+      "reference_id": 215,
+      "pin": false
+    },
+    {
+      "layout": "\\$3704",
+      "layout_id": 362,
+      "reference": "NC_EAST_1_PU",
+      "reference_id": 216,
+      "pin": false
+    },
+    {
+      "layout": "\\$3844",
+      "layout_id": 367,
+      "reference": "NC_EAST_1_SL",
+      "reference_id": 217,
+      "pin": false
+    },
+    {
+      "layout": "\\$3857",
+      "layout_id": 368,
+      "reference": "NC_EAST_1_Y",
+      "reference_id": 218,
+      "pin": false
+    },
+    {
+      "layout": "\\$2487",
+      "layout_id": 274,
+      "reference": "NC_EAST_2_A",
+      "reference_id": 219,
+      "pin": false
+    },
+    {
+      "layout": "\\$2339",
+      "layout_id": 261,
+      "reference": "NC_EAST_2_CS",
+      "reference_id": 220,
+      "pin": false
+    },
+    {
+      "layout": "\\$2380",
+      "layout_id": 269,
+      "reference": "NC_EAST_2_IE",
+      "reference_id": 221,
+      "pin": false
+    },
+    {
+      "layout": "\\$2364",
+      "layout_id": 267,
+      "reference": "NC_EAST_2_OE",
+      "reference_id": 222,
+      "pin": false
+    },
+    {
+      "layout": "\\$2341",
+      "layout_id": 262,
+      "reference": "NC_EAST_2_PAD",
+      "reference_id": 223,
+      "pin": false
+    },
+    {
+      "layout": "\\$2381",
+      "layout_id": 270,
+      "reference": "NC_EAST_2_PD",
+      "reference_id": 224,
+      "pin": false
+    },
+    {
+      "layout": "\\$2349",
+      "layout_id": 265,
+      "reference": "NC_EAST_2_PU",
+      "reference_id": 225,
+      "pin": false
+    },
+    {
+      "layout": "\\$2527",
+      "layout_id": 276,
+      "reference": "NC_EAST_2_SL",
+      "reference_id": 226,
+      "pin": false
+    },
+    {
+      "layout": "\\$2566",
+      "layout_id": 277,
+      "reference": "NC_EAST_2_Y",
+      "reference_id": 227,
+      "pin": false
+    },
+    {
+      "layout": "\\$4067",
+      "layout_id": 384,
+      "reference": "NC_EAST_3_A",
+      "reference_id": 228,
+      "pin": false
+    },
+    {
+      "layout": "\\$3987",
+      "layout_id": 378,
+      "reference": "NC_EAST_3_CS",
+      "reference_id": 229,
+      "pin": false
+    },
+    {
+      "layout": "\\$4012",
+      "layout_id": 382,
+      "reference": "NC_EAST_3_IE",
+      "reference_id": 230,
+      "pin": false
+    },
+    {
+      "layout": "\\$4006",
+      "layout_id": 381,
+      "reference": "NC_EAST_3_OE",
+      "reference_id": 231,
+      "pin": false
+    },
+    {
+      "layout": "\\$3989",
+      "layout_id": 379,
+      "reference": "NC_EAST_3_PAD",
+      "reference_id": 232,
+      "pin": false
+    },
+    {
+      "layout": "\\$4013",
+      "layout_id": 383,
+      "reference": "NC_EAST_3_PD",
+      "reference_id": 233,
+      "pin": false
+    },
+    {
+      "layout": "\\$3998",
+      "layout_id": 380,
+      "reference": "NC_EAST_3_PU",
+      "reference_id": 234,
+      "pin": false
+    },
+    {
+      "layout": "\\$4074",
+      "layout_id": 385,
+      "reference": "NC_EAST_3_SL",
+      "reference_id": 235,
+      "pin": false
+    },
+    {
+      "layout": "\\$4083",
+      "layout_id": 386,
+      "reference": "NC_EAST_3_Y",
+      "reference_id": 236,
+      "pin": false
+    },
+    {
+      "layout": "\\$4234",
+      "layout_id": 394,
+      "reference": "NC_EAST_4_A",
+      "reference_id": 237,
+      "pin": false
+    },
+    {
+      "layout": "\\$4098",
+      "layout_id": 388,
+      "reference": "NC_EAST_4_CS",
+      "reference_id": 238,
+      "pin": false
+    },
+    {
+      "layout": "\\$4136",
+      "layout_id": 392,
+      "reference": "NC_EAST_4_IE",
+      "reference_id": 239,
+      "pin": false
+    },
+    {
+      "layout": "\\$4121",
+      "layout_id": 391,
+      "reference": "NC_EAST_4_OE",
+      "reference_id": 240,
+      "pin": false
+    },
+    {
+      "layout": "\\$4100",
+      "layout_id": 389,
+      "reference": "NC_EAST_4_PAD",
+      "reference_id": 241,
+      "pin": false
+    },
+    {
+      "layout": "\\$4137",
+      "layout_id": 393,
+      "reference": "NC_EAST_4_PD",
+      "reference_id": 242,
+      "pin": false
+    },
+    {
+      "layout": "\\$4106",
+      "layout_id": 390,
+      "reference": "NC_EAST_4_PU",
+      "reference_id": 243,
+      "pin": false
+    },
+    {
+      "layout": "\\$4246",
+      "layout_id": 395,
+      "reference": "NC_EAST_4_SL",
+      "reference_id": 244,
+      "pin": false
+    },
+    {
+      "layout": "\\$4259",
+      "layout_id": 396,
+      "reference": "NC_EAST_4_Y",
+      "reference_id": 245,
+      "pin": false
+    },
+    {
+      "layout": "\\$4415",
+      "layout_id": 404,
+      "reference": "NC_EAST_5_A",
+      "reference_id": 246,
+      "pin": false
+    },
+    {
+      "layout": "\\$4280",
+      "layout_id": 398,
+      "reference": "NC_EAST_5_CS",
+      "reference_id": 247,
+      "pin": false
+    },
+    {
+      "layout": "\\$4318",
+      "layout_id": 402,
+      "reference": "NC_EAST_5_IE",
+      "reference_id": 248,
+      "pin": false
+    },
+    {
+      "layout": "\\$4304",
+      "layout_id": 401,
+      "reference": "NC_EAST_5_OE",
+      "reference_id": 249,
+      "pin": false
+    },
+    {
+      "layout": "\\$4282",
+      "layout_id": 399,
+      "reference": "NC_EAST_5_PAD",
+      "reference_id": 250,
+      "pin": false
+    },
+    {
+      "layout": "\\$4319",
+      "layout_id": 403,
+      "reference": "NC_EAST_5_PD",
+      "reference_id": 251,
+      "pin": false
+    },
+    {
+      "layout": "\\$4288",
+      "layout_id": 400,
+      "reference": "NC_EAST_5_PU",
+      "reference_id": 252,
+      "pin": false
+    },
+    {
+      "layout": "\\$4427",
+      "layout_id": 405,
+      "reference": "NC_EAST_5_SL",
+      "reference_id": 253,
+      "pin": false
+    },
+    {
+      "layout": "\\$4441",
+      "layout_id": 406,
+      "reference": "NC_EAST_5_Y",
+      "reference_id": 254,
+      "pin": false
+    },
+    {
+      "layout": "\\$4775",
+      "layout_id": 442,
+      "reference": "NC_EAST_6_A",
+      "reference_id": 255,
+      "pin": false
+    },
+    {
+      "layout": "\\$4545",
+      "layout_id": 407,
+      "reference": "NC_EAST_6_CS",
+      "reference_id": 256,
+      "pin": false
+    },
+    {
+      "layout": "\\$4546",
+      "layout_id": 408,
+      "reference": "NC_EAST_6_IE",
+      "reference_id": 257,
+      "pin": false
+    },
+    {
+      "layout": "\\$4780",
+      "layout_id": 447,
+      "reference": "NC_EAST_6_OE",
+      "reference_id": 258,
+      "pin": false
+    },
+    {
+      "layout": "\\$4748",
+      "layout_id": 437,
+      "reference": "NC_EAST_6_PAD",
+      "reference_id": 259,
+      "pin": false
+    },
+    {
+      "layout": "\\$4563",
+      "layout_id": 417,
+      "reference": "NC_EAST_6_PD",
+      "reference_id": 260,
+      "pin": false
+    },
+    {
+      "layout": "\\$4564",
+      "layout_id": 418,
+      "reference": "NC_EAST_6_PU",
+      "reference_id": 261,
+      "pin": false
+    },
+    {
+      "layout": "\\$4743",
+      "layout_id": 432,
+      "reference": "NC_EAST_6_SL",
+      "reference_id": 262,
+      "pin": false
+    },
+    {
+      "layout": "\\$4578",
+      "layout_id": 427,
+      "reference": "NC_EAST_6_Y",
+      "reference_id": 263,
+      "pin": false
+    },
+    {
+      "layout": "\\$4776",
+      "layout_id": 443,
+      "reference": "NC_EAST_7_A",
+      "reference_id": 264,
+      "pin": false
+    },
+    {
+      "layout": "\\$4549",
+      "layout_id": 409,
+      "reference": "NC_EAST_7_CS",
+      "reference_id": 265,
+      "pin": false
+    },
+    {
+      "layout": "\\$4550",
+      "layout_id": 410,
+      "reference": "NC_EAST_7_IE",
+      "reference_id": 266,
+      "pin": false
+    },
+    {
+      "layout": "\\$4781",
+      "layout_id": 448,
+      "reference": "NC_EAST_7_OE",
+      "reference_id": 267,
+      "pin": false
+    },
+    {
+      "layout": "\\$4749",
+      "layout_id": 438,
+      "reference": "NC_EAST_7_PAD",
+      "reference_id": 268,
+      "pin": false
+    },
+    {
+      "layout": "\\$4565",
+      "layout_id": 419,
+      "reference": "NC_EAST_7_PD",
+      "reference_id": 269,
+      "pin": false
+    },
+    {
+      "layout": "\\$4566",
+      "layout_id": 420,
+      "reference": "NC_EAST_7_PU",
+      "reference_id": 270,
+      "pin": false
+    },
+    {
+      "layout": "\\$4744",
+      "layout_id": 433,
+      "reference": "NC_EAST_7_SL",
+      "reference_id": 271,
+      "pin": false
+    },
+    {
+      "layout": "\\$4582",
+      "layout_id": 428,
+      "reference": "NC_EAST_7_Y",
+      "reference_id": 272,
+      "pin": false
+    },
+    {
+      "layout": "\\$3196",
+      "layout_id": 321,
+      "reference": "NC_EFUSE_OTP_ARRAY_BL[0]",
+      "reference_id": 450,
+      "pin": false
+    },
+    {
+      "layout": "\\$3191",
+      "layout_id": 320,
+      "reference": "NC_EFUSE_OTP_ARRAY_BL[1]",
+      "reference_id": 451,
+      "pin": false
+    },
+    {
+      "layout": "\\$3183",
+      "layout_id": 317,
+      "reference": "NC_EFUSE_OTP_ARRAY_SBL",
+      "reference_id": 454,
+      "pin": false
+    },
+    {
+      "layout": "\\$3259",
+      "layout_id": 326,
+      "reference": "NC_EFUSE_OTP_ARRAY_WL[0]",
+      "reference_id": 452,
+      "pin": false
+    },
+    {
+      "layout": "\\$3291",
+      "layout_id": 329,
+      "reference": "NC_EFUSE_OTP_ARRAY_WL[1]",
+      "reference_id": 453,
+      "pin": false
+    },
+    {
+      "layout": "\\$5041",
+      "layout_id": 452,
+      "reference": "NC_NORTH_0_ASIG5V",
+      "reference_id": 152,
+      "pin": false
+    },
+    {
+      "layout": "\\$4777",
+      "layout_id": 444,
+      "reference": "NC_NORTH_10_A",
+      "reference_id": 192,
+      "pin": false
+    },
+    {
+      "layout": "\\$4553",
+      "layout_id": 411,
+      "reference": "NC_NORTH_10_CS",
+      "reference_id": 193,
+      "pin": false
+    },
+    {
+      "layout": "\\$4554",
+      "layout_id": 412,
+      "reference": "NC_NORTH_10_IE",
+      "reference_id": 194,
+      "pin": false
+    },
+    {
+      "layout": "\\$4782",
+      "layout_id": 449,
+      "reference": "NC_NORTH_10_OE",
+      "reference_id": 195,
+      "pin": false
+    },
+    {
+      "layout": "\\$4750",
+      "layout_id": 439,
+      "reference": "NC_NORTH_10_PAD",
+      "reference_id": 196,
+      "pin": false
+    },
+    {
+      "layout": "\\$4567",
+      "layout_id": 421,
+      "reference": "NC_NORTH_10_PD",
+      "reference_id": 197,
+      "pin": false
+    },
+    {
+      "layout": "\\$4568",
+      "layout_id": 422,
+      "reference": "NC_NORTH_10_PU",
+      "reference_id": 198,
+      "pin": false
+    },
+    {
+      "layout": "\\$4745",
+      "layout_id": 434,
+      "reference": "NC_NORTH_10_SL",
+      "reference_id": 199,
+      "pin": false
+    },
+    {
+      "layout": "\\$4586",
+      "layout_id": 429,
+      "reference": "NC_NORTH_10_Y",
+      "reference_id": 200,
+      "pin": false
+    },
+    {
+      "layout": "\\$5042",
+      "layout_id": 453,
+      "reference": "NC_NORTH_1_ASIG5V",
+      "reference_id": 153,
+      "pin": false
+    },
+    {
+      "layout": "\\$5043",
+      "layout_id": 454,
+      "reference": "NC_NORTH_4_ASIG5V",
+      "reference_id": 154,
+      "pin": false
+    },
+    {
+      "layout": "\\$4778",
+      "layout_id": 445,
+      "reference": "NC_NORTH_6_A",
+      "reference_id": 156,
+      "pin": false
+    },
+    {
+      "layout": "\\$4557",
+      "layout_id": 413,
+      "reference": "NC_NORTH_6_CS",
+      "reference_id": 157,
+      "pin": false
+    },
+    {
+      "layout": "\\$4558",
+      "layout_id": 414,
+      "reference": "NC_NORTH_6_IE",
+      "reference_id": 158,
+      "pin": false
+    },
+    {
+      "layout": "\\$4783",
+      "layout_id": 450,
+      "reference": "NC_NORTH_6_OE",
+      "reference_id": 159,
+      "pin": false
+    },
+    {
+      "layout": "\\$4751",
+      "layout_id": 440,
+      "reference": "NC_NORTH_6_PAD",
+      "reference_id": 160,
+      "pin": false
+    },
+    {
+      "layout": "\\$4569",
+      "layout_id": 423,
+      "reference": "NC_NORTH_6_PD",
+      "reference_id": 161,
+      "pin": false
+    },
+    {
+      "layout": "\\$4570",
+      "layout_id": 424,
+      "reference": "NC_NORTH_6_PU",
+      "reference_id": 162,
+      "pin": false
+    },
+    {
+      "layout": "\\$4746",
+      "layout_id": 435,
+      "reference": "NC_NORTH_6_SL",
+      "reference_id": 163,
+      "pin": false
+    },
+    {
+      "layout": "\\$4590",
+      "layout_id": 430,
+      "reference": "NC_NORTH_6_Y",
+      "reference_id": 164,
+      "pin": false
+    },
+    {
+      "layout": "\\$4779",
+      "layout_id": 446,
+      "reference": "NC_NORTH_7_A",
+      "reference_id": 165,
+      "pin": false
+    },
+    {
+      "layout": "\\$4561",
+      "layout_id": 415,
+      "reference": "NC_NORTH_7_CS",
+      "reference_id": 166,
+      "pin": false
+    },
+    {
+      "layout": "\\$4562",
+      "layout_id": 416,
+      "reference": "NC_NORTH_7_IE",
+      "reference_id": 167,
+      "pin": false
+    },
+    {
+      "layout": "\\$4784",
+      "layout_id": 451,
+      "reference": "NC_NORTH_7_OE",
+      "reference_id": 168,
+      "pin": false
+    },
+    {
+      "layout": "\\$4752",
+      "layout_id": 441,
+      "reference": "NC_NORTH_7_PAD",
+      "reference_id": 169,
+      "pin": false
+    },
+    {
+      "layout": "\\$4571",
+      "layout_id": 425,
+      "reference": "NC_NORTH_7_PD",
+      "reference_id": 170,
+      "pin": false
+    },
+    {
+      "layout": "\\$4572",
+      "layout_id": 426,
+      "reference": "NC_NORTH_7_PU",
+      "reference_id": 171,
+      "pin": false
+    },
+    {
+      "layout": "\\$4747",
+      "layout_id": 436,
+      "reference": "NC_NORTH_7_SL",
+      "reference_id": 172,
+      "pin": false
+    },
+    {
+      "layout": "\\$4594",
+      "layout_id": 431,
+      "reference": "NC_NORTH_7_Y",
+      "reference_id": 173,
+      "pin": false
+    },
+    {
+      "layout": "\\$1587",
+      "layout_id": 192,
+      "reference": "NC_NORTH_8_A",
+      "reference_id": 174,
+      "pin": false
+    },
+    {
+      "layout": "\\$1678",
+      "layout_id": 200,
+      "reference": "NC_NORTH_8_CS",
+      "reference_id": 175,
+      "pin": false
+    },
+    {
+      "layout": "\\$1728",
+      "layout_id": 203,
+      "reference": "NC_NORTH_8_IE",
+      "reference_id": 176,
+      "pin": false
+    },
+    {
+      "layout": "\\$1686",
+      "layout_id": 201,
+      "reference": "NC_NORTH_8_OE",
+      "reference_id": 177,
+      "pin": false
+    },
+    {
+      "layout": "\\$1578",
+      "layout_id": 188,
+      "reference": "NC_NORTH_8_PAD",
+      "reference_id": 178,
+      "pin": false
+    },
+    {
+      "layout": "\\$1606",
+      "layout_id": 196,
+      "reference": "NC_NORTH_8_PD",
+      "reference_id": 179,
+      "pin": false
+    },
+    {
+      "layout": "\\$1582",
+      "layout_id": 191,
+      "reference": "NC_NORTH_8_PU",
+      "reference_id": 180,
+      "pin": false
+    },
+    {
+      "layout": "\\$1641",
+      "layout_id": 199,
+      "reference": "NC_NORTH_8_SL",
+      "reference_id": 181,
+      "pin": false
+    },
+    {
+      "layout": "\\$1600",
+      "layout_id": 194,
+      "reference": "NC_NORTH_8_Y",
+      "reference_id": 182,
+      "pin": false
+    },
+    {
+      "layout": "\\$745",
+      "layout_id": 118,
+      "reference": "NC_NORTH_9_A",
+      "reference_id": 183,
+      "pin": false
+    },
+    {
+      "layout": "\\$1105",
+      "layout_id": 143,
+      "reference": "NC_NORTH_9_CS",
+      "reference_id": 184,
+      "pin": false
+    },
+    {
+      "layout": "\\$1188",
+      "layout_id": 148,
+      "reference": "NC_NORTH_9_IE",
+      "reference_id": 185,
+      "pin": false
+    },
+    {
+      "layout": "\\$632",
+      "layout_id": 107,
+      "reference": "NC_NORTH_9_OE",
+      "reference_id": 186,
+      "pin": false
+    },
+    {
+      "layout": "\\$14",
+      "layout_id": 102,
+      "reference": "NC_NORTH_9_PAD",
+      "reference_id": 187,
+      "pin": false
+    },
+    {
+      "layout": "\\$881",
+      "layout_id": 125,
+      "reference": "NC_NORTH_9_PD",
+      "reference_id": 188,
+      "pin": false
+    },
+    {
+      "layout": "\\$882",
+      "layout_id": 126,
+      "reference": "NC_NORTH_9_PU",
+      "reference_id": 189,
+      "pin": false
+    },
+    {
+      "layout": "\\$739",
+      "layout_id": 112,
+      "reference": "NC_NORTH_9_SL",
+      "reference_id": 190,
+      "pin": false
+    },
+    {
+      "layout": "\\$1023",
+      "layout_id": 138,
+      "reference": "NC_NORTH_9_Y",
+      "reference_id": 191,
+      "pin": false
+    },
+    {
+      "layout": "\\$748",
+      "layout_id": 121,
+      "reference": "NC_SOUTH_10_A",
+      "reference_id": 143,
+      "pin": false
+    },
+    {
+      "layout": "\\$1106",
+      "layout_id": 144,
+      "reference": "NC_SOUTH_10_CS",
+      "reference_id": 144,
+      "pin": false
+    },
+    {
+      "layout": "\\$1189",
+      "layout_id": 149,
+      "reference": "NC_SOUTH_10_IE",
+      "reference_id": 145,
+      "pin": false
+    },
+    {
+      "layout": "\\$635",
+      "layout_id": 108,
+      "reference": "NC_SOUTH_10_OE",
+      "reference_id": 146,
+      "pin": false
+    },
+    {
+      "layout": "\\$15",
+      "layout_id": 103,
+      "reference": "NC_SOUTH_10_PAD",
+      "reference_id": 147,
+      "pin": false
+    },
+    {
+      "layout": "\\$883",
+      "layout_id": 127,
+      "reference": "NC_SOUTH_10_PD",
+      "reference_id": 148,
+      "pin": false
+    },
+    {
+      "layout": "\\$884",
+      "layout_id": 128,
+      "reference": "NC_SOUTH_10_PU",
+      "reference_id": 149,
+      "pin": false
+    },
+    {
+      "layout": "\\$740",
+      "layout_id": 113,
+      "reference": "NC_SOUTH_10_SL",
+      "reference_id": 150,
+      "pin": false
+    },
+    {
+      "layout": "\\$1025",
+      "layout_id": 139,
+      "reference": "NC_SOUTH_10_Y",
+      "reference_id": 151,
+      "pin": false
+    },
+    {
+      "layout": "\\$1017",
+      "layout_id": 135,
+      "reference": "NC_SOUTH_4_Y",
+      "reference_id": 103,
+      "pin": false
+    },
+    {
+      "layout": "\\$1019",
+      "layout_id": 136,
+      "reference": "NC_SOUTH_5_Y",
+      "reference_id": 106,
+      "pin": false
+    },
+    {
+      "layout": "\\$746",
+      "layout_id": 119,
+      "reference": "NC_SOUTH_6_A",
+      "reference_id": 107,
+      "pin": false
+    },
+    {
+      "layout": "\\$1107",
+      "layout_id": 145,
+      "reference": "NC_SOUTH_6_CS",
+      "reference_id": 108,
+      "pin": false
+    },
+    {
+      "layout": "\\$1190",
+      "layout_id": 150,
+      "reference": "NC_SOUTH_6_IE",
+      "reference_id": 109,
+      "pin": false
+    },
+    {
+      "layout": "\\$638",
+      "layout_id": 109,
+      "reference": "NC_SOUTH_6_OE",
+      "reference_id": 110,
+      "pin": false
+    },
+    {
+      "layout": "\\$16",
+      "layout_id": 104,
+      "reference": "NC_SOUTH_6_PAD",
+      "reference_id": 111,
+      "pin": false
+    },
+    {
+      "layout": "\\$885",
+      "layout_id": 129,
+      "reference": "NC_SOUTH_6_PD",
+      "reference_id": 112,
+      "pin": false
+    },
+    {
+      "layout": "\\$886",
+      "layout_id": 130,
+      "reference": "NC_SOUTH_6_PU",
+      "reference_id": 113,
+      "pin": false
+    },
+    {
+      "layout": "\\$741",
+      "layout_id": 114,
+      "reference": "NC_SOUTH_6_SL",
+      "reference_id": 114,
+      "pin": false
+    },
+    {
+      "layout": "\\$1027",
+      "layout_id": 140,
+      "reference": "NC_SOUTH_6_Y",
+      "reference_id": 115,
+      "pin": false
+    },
+    {
+      "layout": "\\$749",
+      "layout_id": 122,
+      "reference": "NC_SOUTH_7_A",
+      "reference_id": 116,
+      "pin": false
+    },
+    {
+      "layout": "\\$1108",
+      "layout_id": 146,
+      "reference": "NC_SOUTH_7_CS",
+      "reference_id": 117,
+      "pin": false
+    },
+    {
+      "layout": "\\$1191",
+      "layout_id": 151,
+      "reference": "NC_SOUTH_7_IE",
+      "reference_id": 118,
+      "pin": false
+    },
+    {
+      "layout": "\\$641",
+      "layout_id": 110,
+      "reference": "NC_SOUTH_7_OE",
+      "reference_id": 119,
+      "pin": false
+    },
+    {
+      "layout": "\\$17",
+      "layout_id": 105,
+      "reference": "NC_SOUTH_7_PAD",
+      "reference_id": 120,
+      "pin": false
+    },
+    {
+      "layout": "\\$887",
+      "layout_id": 131,
+      "reference": "NC_SOUTH_7_PD",
+      "reference_id": 121,
+      "pin": false
+    },
+    {
+      "layout": "\\$888",
+      "layout_id": 132,
+      "reference": "NC_SOUTH_7_PU",
+      "reference_id": 122,
+      "pin": false
+    },
+    {
+      "layout": "\\$742",
+      "layout_id": 115,
+      "reference": "NC_SOUTH_7_SL",
+      "reference_id": 123,
+      "pin": false
+    },
+    {
+      "layout": "\\$1029",
+      "layout_id": 141,
+      "reference": "NC_SOUTH_7_Y",
+      "reference_id": 124,
+      "pin": false
+    },
+    {
+      "layout": "\\$1207",
+      "layout_id": 156,
+      "reference": "NC_SOUTH_8_A",
+      "reference_id": 125,
+      "pin": false
+    },
+    {
+      "layout": "\\$1298",
+      "layout_id": 164,
+      "reference": "NC_SOUTH_8_CS",
+      "reference_id": 126,
+      "pin": false
+    },
+    {
+      "layout": "\\$1348",
+      "layout_id": 167,
+      "reference": "NC_SOUTH_8_IE",
+      "reference_id": 127,
+      "pin": false
+    },
+    {
+      "layout": "\\$1306",
+      "layout_id": 165,
+      "reference": "NC_SOUTH_8_OE",
+      "reference_id": 128,
+      "pin": false
+    },
+    {
+      "layout": "\\$1198",
+      "layout_id": 152,
+      "reference": "NC_SOUTH_8_PAD",
+      "reference_id": 129,
+      "pin": false
+    },
+    {
+      "layout": "\\$1226",
+      "layout_id": 160,
+      "reference": "NC_SOUTH_8_PD",
+      "reference_id": 130,
+      "pin": false
+    },
+    {
+      "layout": "\\$1199",
+      "layout_id": 153,
+      "reference": "NC_SOUTH_8_PU",
+      "reference_id": 131,
+      "pin": false
+    },
+    {
+      "layout": "\\$1261",
+      "layout_id": 163,
+      "reference": "NC_SOUTH_8_SL",
+      "reference_id": 132,
+      "pin": false
+    },
+    {
+      "layout": "\\$1222",
+      "layout_id": 159,
+      "reference": "NC_SOUTH_8_Y",
+      "reference_id": 133,
+      "pin": false
+    },
+    {
+      "layout": "\\$1341",
+      "layout_id": 166,
+      "reference": "NC_SOUTH_9_A",
+      "reference_id": 134,
+      "pin": false
+    },
+    {
+      "layout": "\\$1200",
+      "layout_id": 154,
+      "reference": "NC_SOUTH_9_CS",
+      "reference_id": 135,
+      "pin": false
+    },
+    {
+      "layout": "\\$1240",
+      "layout_id": 161,
+      "reference": "NC_SOUTH_9_IE",
+      "reference_id": 136,
+      "pin": false
+    },
+    {
+      "layout": "\\$1219",
+      "layout_id": 158,
+      "reference": "NC_SOUTH_9_OE",
+      "reference_id": 137,
+      "pin": false
+    },
+    {
+      "layout": "\\$1202",
+      "layout_id": 155,
+      "reference": "NC_SOUTH_9_PAD",
+      "reference_id": 138,
+      "pin": false
+    },
+    {
+      "layout": "\\$1241",
+      "layout_id": 162,
+      "reference": "NC_SOUTH_9_PD",
+      "reference_id": 139,
+      "pin": false
+    },
+    {
+      "layout": "\\$1208",
+      "layout_id": 157,
+      "reference": "NC_SOUTH_9_PU",
+      "reference_id": 140,
+      "pin": false
+    },
+    {
+      "layout": "\\$1353",
+      "layout_id": 168,
+      "reference": "NC_SOUTH_9_SL",
+      "reference_id": 141,
+      "pin": false
+    },
+    {
+      "layout": "\\$1367",
+      "layout_id": 169,
+      "reference": "NC_SOUTH_9_Y",
+      "reference_id": 142,
+      "pin": false
+    },
+    {
+      "layout": "\\$1399",
+      "layout_id": 175,
+      "reference": "NC_WEST_0_A",
+      "reference_id": 336,
+      "pin": false
+    },
+    {
+      "layout": "\\$1488",
+      "layout_id": 182,
+      "reference": "NC_WEST_0_CS",
+      "reference_id": 337,
+      "pin": false
+    },
+    {
+      "layout": "\\$1539",
+      "layout_id": 185,
+      "reference": "NC_WEST_0_IE",
+      "reference_id": 338,
+      "pin": false
+    },
+    {
+      "layout": "\\$1496",
+      "layout_id": 183,
+      "reference": "NC_WEST_0_OE",
+      "reference_id": 339,
+      "pin": false
+    },
+    {
+      "layout": "\\$1388",
+      "layout_id": 170,
+      "reference": "NC_WEST_0_PAD",
+      "reference_id": 340,
+      "pin": false
+    },
+    {
+      "layout": "\\$1416",
+      "layout_id": 178,
+      "reference": "NC_WEST_0_PD",
+      "reference_id": 341,
+      "pin": false
+    },
+    {
+      "layout": "\\$1392",
+      "layout_id": 173,
+      "reference": "NC_WEST_0_PU",
+      "reference_id": 342,
+      "pin": false
+    },
+    {
+      "layout": "\\$1451",
+      "layout_id": 181,
+      "reference": "NC_WEST_0_SL",
+      "reference_id": 343,
+      "pin": false
+    },
+    {
+      "layout": "\\$1393",
+      "layout_id": 174,
+      "reference": "NC_WEST_0_Y",
+      "reference_id": 344,
+      "pin": false
+    },
+    {
+      "layout": "\\$1532",
+      "layout_id": 184,
+      "reference": "NC_WEST_10_A",
+      "reference_id": 426,
+      "pin": false
+    },
+    {
+      "layout": "\\$1389",
+      "layout_id": 171,
+      "reference": "NC_WEST_10_CS",
+      "reference_id": 427,
+      "pin": false
+    },
+    {
+      "layout": "\\$1430",
+      "layout_id": 179,
+      "reference": "NC_WEST_10_IE",
+      "reference_id": 428,
+      "pin": false
+    },
+    {
+      "layout": "\\$1414",
+      "layout_id": 177,
+      "reference": "NC_WEST_10_OE",
+      "reference_id": 429,
+      "pin": false
+    },
+    {
+      "layout": "\\$1391",
+      "layout_id": 172,
+      "reference": "NC_WEST_10_PAD",
+      "reference_id": 430,
+      "pin": false
+    },
+    {
+      "layout": "\\$1431",
+      "layout_id": 180,
+      "reference": "NC_WEST_10_PD",
+      "reference_id": 431,
+      "pin": false
+    },
+    {
+      "layout": "\\$1400",
+      "layout_id": 176,
+      "reference": "NC_WEST_10_PU",
+      "reference_id": 432,
+      "pin": false
+    },
+    {
+      "layout": "\\$1544",
+      "layout_id": 186,
+      "reference": "NC_WEST_10_SL",
+      "reference_id": 433,
+      "pin": false
+    },
+    {
+      "layout": "\\$1557",
+      "layout_id": 187,
+      "reference": "NC_WEST_10_Y",
+      "reference_id": 434,
+      "pin": false
+    },
+    {
+      "layout": "\\$744",
+      "layout_id": 117,
+      "reference": "NC_WEST_1_A",
+      "reference_id": 345,
+      "pin": false
+    },
+    {
+      "layout": "\\$1104",
+      "layout_id": 142,
+      "reference": "NC_WEST_1_CS",
+      "reference_id": 346,
+      "pin": false
+    },
+    {
+      "layout": "\\$1187",
+      "layout_id": 147,
+      "reference": "NC_WEST_1_IE",
+      "reference_id": 347,
+      "pin": false
+    },
+    {
+      "layout": "\\$629",
+      "layout_id": 106,
+      "reference": "NC_WEST_1_OE",
+      "reference_id": 348,
+      "pin": false
+    },
+    {
+      "layout": "\\$13",
+      "layout_id": 101,
+      "reference": "NC_WEST_1_PAD",
+      "reference_id": 349,
+      "pin": false
+    },
+    {
+      "layout": "\\$879",
+      "layout_id": 123,
+      "reference": "NC_WEST_1_PD",
+      "reference_id": 350,
+      "pin": false
+    },
+    {
+      "layout": "\\$880",
+      "layout_id": 124,
+      "reference": "NC_WEST_1_PU",
+      "reference_id": 351,
+      "pin": false
+    },
+    {
+      "layout": "\\$738",
+      "layout_id": 111,
+      "reference": "NC_WEST_1_SL",
+      "reference_id": 352,
+      "pin": false
+    },
+    {
+      "layout": "\\$1021",
+      "layout_id": 137,
+      "reference": "NC_WEST_1_Y",
+      "reference_id": 353,
+      "pin": false
+    },
+    {
+      "layout": "\\$1721",
+      "layout_id": 202,
+      "reference": "NC_WEST_2_A",
+      "reference_id": 354,
+      "pin": false
+    },
+    {
+      "layout": "\\$1579",
+      "layout_id": 189,
+      "reference": "NC_WEST_2_CS",
+      "reference_id": 355,
+      "pin": false
+    },
+    {
+      "layout": "\\$1620",
+      "layout_id": 197,
+      "reference": "NC_WEST_2_IE",
+      "reference_id": 356,
+      "pin": false
+    },
+    {
+      "layout": "\\$1604",
+      "layout_id": 195,
+      "reference": "NC_WEST_2_OE",
+      "reference_id": 357,
+      "pin": false
+    },
+    {
+      "layout": "\\$1581",
+      "layout_id": 190,
+      "reference": "NC_WEST_2_PAD",
+      "reference_id": 358,
+      "pin": false
+    },
+    {
+      "layout": "\\$1621",
+      "layout_id": 198,
+      "reference": "NC_WEST_2_PD",
+      "reference_id": 359,
+      "pin": false
+    },
+    {
+      "layout": "\\$1588",
+      "layout_id": 193,
+      "reference": "NC_WEST_2_PU",
+      "reference_id": 360,
+      "pin": false
+    },
+    {
+      "layout": "\\$1733",
+      "layout_id": 204,
+      "reference": "NC_WEST_2_SL",
+      "reference_id": 361,
+      "pin": false
+    },
+    {
+      "layout": "\\$1747",
+      "layout_id": 205,
+      "reference": "NC_WEST_2_Y",
+      "reference_id": 362,
+      "pin": false
+    },
+    {
+      "layout": "\\$1779",
+      "layout_id": 211,
+      "reference": "NC_WEST_3_A",
+      "reference_id": 363,
+      "pin": false
+    },
+    {
+      "layout": "\\$1868",
+      "layout_id": 218,
+      "reference": "NC_WEST_3_CS",
+      "reference_id": 364,
+      "pin": false
+    },
+    {
+      "layout": "\\$1918",
+      "layout_id": 221,
+      "reference": "NC_WEST_3_IE",
+      "reference_id": 365,
+      "pin": false
+    },
+    {
+      "layout": "\\$1876",
+      "layout_id": 219,
+      "reference": "NC_WEST_3_OE",
+      "reference_id": 366,
+      "pin": false
+    },
+    {
+      "layout": "\\$1768",
+      "layout_id": 206,
+      "reference": "NC_WEST_3_PAD",
+      "reference_id": 367,
+      "pin": false
+    },
+    {
+      "layout": "\\$1796",
+      "layout_id": 214,
+      "reference": "NC_WEST_3_PD",
+      "reference_id": 368,
+      "pin": false
+    },
+    {
+      "layout": "\\$1772",
+      "layout_id": 209,
+      "reference": "NC_WEST_3_PU",
+      "reference_id": 369,
+      "pin": false
+    },
+    {
+      "layout": "\\$1831",
+      "layout_id": 217,
+      "reference": "NC_WEST_3_SL",
+      "reference_id": 370,
+      "pin": false
+    },
+    {
+      "layout": "\\$1773",
+      "layout_id": 210,
+      "reference": "NC_WEST_3_Y",
+      "reference_id": 371,
+      "pin": false
+    },
+    {
+      "layout": "\\$1911",
+      "layout_id": 220,
+      "reference": "NC_WEST_4_A",
+      "reference_id": 372,
+      "pin": false
+    },
+    {
+      "layout": "\\$1769",
+      "layout_id": 207,
+      "reference": "NC_WEST_4_CS",
+      "reference_id": 373,
+      "pin": false
+    },
+    {
+      "layout": "\\$1810",
+      "layout_id": 215,
+      "reference": "NC_WEST_4_IE",
+      "reference_id": 374,
+      "pin": false
+    },
+    {
+      "layout": "\\$1794",
+      "layout_id": 213,
+      "reference": "NC_WEST_4_OE",
+      "reference_id": 375,
+      "pin": false
+    },
+    {
+      "layout": "\\$1771",
+      "layout_id": 208,
+      "reference": "NC_WEST_4_PAD",
+      "reference_id": 376,
+      "pin": false
+    },
+    {
+      "layout": "\\$1811",
+      "layout_id": 216,
+      "reference": "NC_WEST_4_PD",
+      "reference_id": 377,
+      "pin": false
+    },
+    {
+      "layout": "\\$1780",
+      "layout_id": 212,
+      "reference": "NC_WEST_4_PU",
+      "reference_id": 378,
+      "pin": false
+    },
+    {
+      "layout": "\\$1923",
+      "layout_id": 222,
+      "reference": "NC_WEST_4_SL",
+      "reference_id": 379,
+      "pin": false
+    },
+    {
+      "layout": "\\$1937",
+      "layout_id": 223,
+      "reference": "NC_WEST_4_Y",
+      "reference_id": 380,
+      "pin": false
+    },
+    {
+      "layout": "\\$1968",
+      "layout_id": 228,
+      "reference": "NC_WEST_5_A",
+      "reference_id": 381,
+      "pin": false
+    },
+    {
+      "layout": "\\$2058",
+      "layout_id": 236,
+      "reference": "NC_WEST_5_CS",
+      "reference_id": 382,
+      "pin": false
+    },
+    {
+      "layout": "\\$2108",
+      "layout_id": 239,
+      "reference": "NC_WEST_5_IE",
+      "reference_id": 383,
+      "pin": false
+    },
+    {
+      "layout": "\\$2066",
+      "layout_id": 237,
+      "reference": "NC_WEST_5_OE",
+      "reference_id": 384,
+      "pin": false
+    },
+    {
+      "layout": "\\$1958",
+      "layout_id": 224,
+      "reference": "NC_WEST_5_PAD",
+      "reference_id": 385,
+      "pin": false
+    },
+    {
+      "layout": "\\$1986",
+      "layout_id": 232,
+      "reference": "NC_WEST_5_PD",
+      "reference_id": 386,
+      "pin": false
+    },
+    {
+      "layout": "\\$1962",
+      "layout_id": 227,
+      "reference": "NC_WEST_5_PU",
+      "reference_id": 387,
+      "pin": false
+    },
+    {
+      "layout": "\\$2021",
+      "layout_id": 235,
+      "reference": "NC_WEST_5_SL",
+      "reference_id": 388,
+      "pin": false
+    },
+    {
+      "layout": "\\$1980",
+      "layout_id": 230,
+      "reference": "NC_WEST_5_Y",
+      "reference_id": 389,
+      "pin": false
+    },
+    {
+      "layout": "\\$2101",
+      "layout_id": 238,
+      "reference": "NC_WEST_6_A",
+      "reference_id": 390,
+      "pin": false
+    },
+    {
+      "layout": "\\$1959",
+      "layout_id": 225,
+      "reference": "NC_WEST_6_CS",
+      "reference_id": 391,
+      "pin": false
+    },
+    {
+      "layout": "\\$2000",
+      "layout_id": 233,
+      "reference": "NC_WEST_6_IE",
+      "reference_id": 392,
+      "pin": false
+    },
+    {
+      "layout": "\\$1984",
+      "layout_id": 231,
+      "reference": "NC_WEST_6_OE",
+      "reference_id": 393,
+      "pin": false
+    },
+    {
+      "layout": "\\$1961",
+      "layout_id": 226,
+      "reference": "NC_WEST_6_PAD",
+      "reference_id": 394,
+      "pin": false
+    },
+    {
+      "layout": "\\$2001",
+      "layout_id": 234,
+      "reference": "NC_WEST_6_PD",
+      "reference_id": 395,
+      "pin": false
+    },
+    {
+      "layout": "\\$1969",
+      "layout_id": 229,
+      "reference": "NC_WEST_6_PU",
+      "reference_id": 396,
+      "pin": false
+    },
+    {
+      "layout": "\\$2113",
+      "layout_id": 240,
+      "reference": "NC_WEST_6_SL",
+      "reference_id": 397,
+      "pin": false
+    },
+    {
+      "layout": "\\$2127",
+      "layout_id": 241,
+      "reference": "NC_WEST_6_Y",
+      "reference_id": 398,
+      "pin": false
+    },
+    {
+      "layout": "\\$2159",
+      "layout_id": 247,
+      "reference": "NC_WEST_7_A",
+      "reference_id": 399,
+      "pin": false
+    },
+    {
+      "layout": "\\$2248",
+      "layout_id": 254,
+      "reference": "NC_WEST_7_CS",
+      "reference_id": 400,
+      "pin": false
+    },
+    {
+      "layout": "\\$2298",
+      "layout_id": 257,
+      "reference": "NC_WEST_7_IE",
+      "reference_id": 401,
+      "pin": false
+    },
+    {
+      "layout": "\\$2256",
+      "layout_id": 255,
+      "reference": "NC_WEST_7_OE",
+      "reference_id": 402,
+      "pin": false
+    },
+    {
+      "layout": "\\$2148",
+      "layout_id": 242,
+      "reference": "NC_WEST_7_PAD",
+      "reference_id": 403,
+      "pin": false
+    },
+    {
+      "layout": "\\$2176",
+      "layout_id": 250,
+      "reference": "NC_WEST_7_PD",
+      "reference_id": 404,
+      "pin": false
+    },
+    {
+      "layout": "\\$2152",
+      "layout_id": 245,
+      "reference": "NC_WEST_7_PU",
+      "reference_id": 405,
+      "pin": false
+    },
+    {
+      "layout": "\\$2211",
+      "layout_id": 253,
+      "reference": "NC_WEST_7_SL",
+      "reference_id": 406,
+      "pin": false
+    },
+    {
+      "layout": "\\$2153",
+      "layout_id": 246,
+      "reference": "NC_WEST_7_Y",
+      "reference_id": 407,
+      "pin": false
+    },
+    {
+      "layout": "\\$2291",
+      "layout_id": 256,
+      "reference": "NC_WEST_8_A",
+      "reference_id": 408,
+      "pin": false
+    },
+    {
+      "layout": "\\$2149",
+      "layout_id": 243,
+      "reference": "NC_WEST_8_CS",
+      "reference_id": 409,
+      "pin": false
+    },
+    {
+      "layout": "\\$2190",
+      "layout_id": 251,
+      "reference": "NC_WEST_8_IE",
+      "reference_id": 410,
+      "pin": false
+    },
+    {
+      "layout": "\\$2174",
+      "layout_id": 249,
+      "reference": "NC_WEST_8_OE",
+      "reference_id": 411,
+      "pin": false
+    },
+    {
+      "layout": "\\$2151",
+      "layout_id": 244,
+      "reference": "NC_WEST_8_PAD",
+      "reference_id": 412,
+      "pin": false
+    },
+    {
+      "layout": "\\$2191",
+      "layout_id": 252,
+      "reference": "NC_WEST_8_PD",
+      "reference_id": 413,
+      "pin": false
+    },
+    {
+      "layout": "\\$2160",
+      "layout_id": 248,
+      "reference": "NC_WEST_8_PU",
+      "reference_id": 414,
+      "pin": false
+    },
+    {
+      "layout": "\\$2303",
+      "layout_id": 258,
+      "reference": "NC_WEST_8_SL",
+      "reference_id": 415,
+      "pin": false
+    },
+    {
+      "layout": "\\$2317",
+      "layout_id": 259,
+      "reference": "NC_WEST_8_Y",
+      "reference_id": 416,
+      "pin": false
+    },
+    {
+      "layout": "\\$2348",
+      "layout_id": 264,
+      "reference": "NC_WEST_9_A",
+      "reference_id": 417,
+      "pin": false
+    },
+    {
+      "layout": "\\$2438",
+      "layout_id": 272,
+      "reference": "NC_WEST_9_CS",
+      "reference_id": 418,
+      "pin": false
+    },
+    {
+      "layout": "\\$2497",
+      "layout_id": 275,
+      "reference": "NC_WEST_9_IE",
+      "reference_id": 419,
+      "pin": false
+    },
+    {
+      "layout": "\\$2446",
+      "layout_id": 273,
+      "reference": "NC_WEST_9_OE",
+      "reference_id": 420,
+      "pin": false
+    },
+    {
+      "layout": "\\$2338",
+      "layout_id": 260,
+      "reference": "NC_WEST_9_PAD",
+      "reference_id": 421,
+      "pin": false
+    },
+    {
+      "layout": "\\$2366",
+      "layout_id": 268,
+      "reference": "NC_WEST_9_PD",
+      "reference_id": 422,
+      "pin": false
+    },
+    {
+      "layout": "\\$2342",
+      "layout_id": 263,
+      "reference": "NC_WEST_9_PU",
+      "reference_id": 423,
+      "pin": false
+    },
+    {
+      "layout": "\\$2401",
+      "layout_id": 271,
+      "reference": "NC_WEST_9_SL",
+      "reference_id": 424,
+      "pin": false
+    },
+    {
+      "layout": "\\$2360",
+      "layout_id": 266,
+      "reference": "NC_WEST_9_Y",
+      "reference_id": 425,
+      "pin": false
+    },
+    {
+      "layout": "OE",
+      "layout_id": 43,
+      "reference": "OE",
+      "reference_id": 43,
+      "pin": true
+    },
+    {
+      "layout": "PAD",
+      "layout_id": 44,
+      "reference": "PAD",
+      "reference_id": 44,
+      "pin": true
+    },
+    {
+      "layout": "PAD",
+      "layout_id": 81,
+      "reference": "PAD",
+      "reference_id": 81,
+      "pin": true
+    },
+    {
+      "layout": "PAD",
+      "layout_id": 89,
+      "reference": "PAD",
+      "reference_id": 89,
+      "pin": true
+    },
+    {
+      "layout": "PD",
+      "layout_id": 45,
+      "reference": "PD",
+      "reference_id": 45,
+      "pin": true
+    },
+    {
+      "layout": "PD",
+      "layout_id": 82,
+      "reference": "PD",
+      "reference_id": 82,
+      "pin": true
+    },
+    {
+      "layout": "PD",
+      "layout_id": 90,
+      "reference": "PD",
+      "reference_id": 90,
+      "pin": true
+    },
+    {
+      "layout": "\\$2894",
+      "layout_id": 293,
+      "reference": "PROG_EN",
+      "reference_id": 438,
+      "pin": false
+    },
+    {
+      "layout": "prog_en",
+      "layout_id": 25,
+      "reference": "PROG_EN",
+      "reference_id": 21,
+      "pin": true
+    },
+    {
+      "layout": "\\$3695",
+      "layout_id": 359,
+      "reference": "PROG_EN_BOND",
+      "reference_id": 437,
+      "pin": false
+    },
+    {
+      "layout": "\\$2711",
+      "layout_id": 278,
+      "reference": "PROG_STROBE",
+      "reference_id": 443,
+      "pin": false
+    },
+    {
+      "layout": "prog_strobe",
+      "layout_id": 5,
+      "reference": "PROG_STROBE",
+      "reference_id": 4,
+      "pin": true
+    },
+    {
+      "layout": "prog_strobe",
+      "layout_id": 26,
+      "reference": "PROG_STROBE",
+      "reference_id": 22,
+      "pin": true
+    },
+    {
+      "layout": "PU",
+      "layout_id": 46,
+      "reference": "PU",
+      "reference_id": 46,
+      "pin": true
+    },
+    {
+      "layout": "PU",
+      "layout_id": 83,
+      "reference": "PU",
+      "reference_id": 83,
+      "pin": true
+    },
+    {
+      "layout": "PU",
+      "layout_id": 91,
+      "reference": "PU",
+      "reference_id": 91,
+      "pin": true
+    },
+    {
+      "layout": "\\$2931",
+      "layout_id": 294,
+      "reference": "RD_EN",
+      "reference_id": 436,
+      "pin": false
+    },
+    {
+      "layout": "rd_en",
+      "layout_id": 27,
+      "reference": "RD_EN",
+      "reference_id": 23,
+      "pin": true
+    },
+    {
+      "layout": "\\$3513",
+      "layout_id": 349,
+      "reference": "RD_EN_BOND",
+      "reference_id": 435,
+      "pin": false
+    },
+    {
+      "layout": "\\$2987",
+      "layout_id": 301,
+      "reference": "ROW_SEL[0]",
+      "reference_id": 449,
+      "pin": false
+    },
+    {
+      "layout": "row_sel[0]",
+      "layout_id": 6,
+      "reference": "ROW_SEL[0]",
+      "reference_id": 1,
+      "pin": true
+    },
+    {
+      "layout": "row_sel[0]",
+      "layout_id": 28,
+      "reference": "ROW_SEL[0]",
+      "reference_id": 32,
+      "pin": true
+    },
+    {
+      "layout": "\\$2941",
+      "layout_id": 297,
+      "reference": "ROW_SEL[1]",
+      "reference_id": 448,
+      "pin": false
+    },
+    {
+      "layout": "row_sel[1]",
+      "layout_id": 7,
+      "reference": "ROW_SEL[1]",
+      "reference_id": 0,
+      "pin": true
+    },
+    {
+      "layout": "row_sel[1]",
+      "layout_id": 29,
+      "reference": "ROW_SEL[1]",
+      "reference_id": 31,
+      "pin": true
+    },
+    {
+      "layout": "\\$1015",
+      "layout_id": 134,
+      "reference": "RST",
+      "reference_id": 100,
+      "pin": false
+    },
+    {
+      "layout": "rst",
+      "layout_id": 30,
+      "reference": "RST",
+      "reference_id": 24,
+      "pin": true
+    },
+    {
+      "layout": "\\$8",
+      "layout_id": 96,
+      "reference": "RST_BOND",
+      "reference_id": 99,
+      "pin": false
+    },
+    {
+      "layout": "sbl",
+      "layout_id": 8,
+      "reference": "SBL",
+      "reference_id": 15,
+      "pin": true
+    },
+    {
+      "layout": "\\$3176",
+      "layout_id": 316,
+      "reference": "SENSE_EN",
+      "reference_id": 444,
+      "pin": false
+    },
+    {
+      "layout": "sense_en",
+      "layout_id": 9,
+      "reference": "SENSE_EN",
+      "reference_id": 5,
+      "pin": true
+    },
+    {
+      "layout": "sense_en",
+      "layout_id": 31,
+      "reference": "SENSE_EN",
+      "reference_id": 25,
+      "pin": true
+    },
+    {
+      "layout": "sense_in",
+      "layout_id": 32,
+      "reference": "SENSE_IN",
+      "reference_id": 26,
+      "pin": true
+    },
+    {
+      "layout": "\\$2939",
+      "layout_id": 296,
+      "reference": "SENSE_OUT",
+      "reference_id": 445,
+      "pin": false
+    },
+    {
+      "layout": "sense_out",
+      "layout_id": 10,
+      "reference": "SENSE_OUT",
+      "reference_id": 7,
+      "pin": true
+    },
+    {
+      "layout": "SL",
+      "layout_id": 47,
+      "reference": "SL",
+      "reference_id": 47,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 16,
+      "reference": "VDD",
+      "reference_id": 16,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 36,
+      "reference": "VDD",
+      "reference_id": 36,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 48,
+      "reference": "VDD",
+      "reference_id": 48,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 55,
+      "reference": "VDD",
+      "reference_id": 55,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 62,
+      "reference": "VDD",
+      "reference_id": 62,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 65,
+      "reference": "VDD",
+      "reference_id": 65,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 69,
+      "reference": "VDD",
+      "reference_id": 69,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 73,
+      "reference": "VDD",
+      "reference_id": 73,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 77,
+      "reference": "VDD",
+      "reference_id": 77,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 84,
+      "reference": "VDD",
+      "reference_id": 84,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 92,
+      "reference": "VDD",
+      "reference_id": 92,
+      "pin": true
+    },
+    {
+      "layout": "\\$10",
+      "layout_id": 98,
+      "reference": "VDD33",
+      "reference_id": 95,
+      "pin": false
+    },
+    {
+      "layout": "vdd33",
+      "layout_id": 11,
+      "reference": "VDD33",
+      "reference_id": 8,
+      "pin": true
+    },
+    {
+      "layout": "\\$3100",
+      "layout_id": 312,
+      "reference": "VPROG",
+      "reference_id": 155,
+      "pin": false
+    },
+    {
+      "layout": "vprog",
+      "layout_id": 12,
+      "reference": "VPROG",
+      "reference_id": 9,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 17,
+      "reference": "VSS",
+      "reference_id": 17,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 37,
+      "reference": "VSS",
+      "reference_id": 37,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 49,
+      "reference": "VSS",
+      "reference_id": 49,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 51,
+      "reference": "VSS",
+      "reference_id": 51,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 52,
+      "reference": "VSS",
+      "reference_id": 52,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 56,
+      "reference": "VSS",
+      "reference_id": 56,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 59,
+      "reference": "VSS",
+      "reference_id": 59,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 66,
+      "reference": "VSS",
+      "reference_id": 66,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 70,
+      "reference": "VSS",
+      "reference_id": 70,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 74,
+      "reference": "VSS",
+      "reference_id": 74,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 78,
+      "reference": "VSS",
+      "reference_id": 78,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 85,
+      "reference": "VSS",
+      "reference_id": 85,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 93,
+      "reference": "VSS",
+      "reference_id": 93,
+      "pin": true
+    },
+    {
+      "layout": "\\$9",
+      "layout_id": 97,
+      "reference": "VSS",
+      "reference_id": 96,
+      "pin": false
+    },
+    {
+      "layout": "vss",
+      "layout_id": 13,
+      "reference": "VSS",
+      "reference_id": 10,
+      "pin": true
+    },
+    {
+      "layout": "wl[0]",
+      "layout_id": 14,
+      "reference": "WL[0]",
+      "reference_id": 13,
+      "pin": true
+    },
+    {
+      "layout": "wl[1]",
+      "layout_id": 15,
+      "reference": "WL[1]",
+      "reference_id": 14,
+      "pin": true
+    },
+    {
+      "layout": "Y",
+      "layout_id": 50,
+      "reference": "Y",
+      "reference_id": 50,
+      "pin": true
+    },
+    {
+      "layout": "Y",
+      "layout_id": 86,
+      "reference": "Y",
+      "reference_id": 86,
+      "pin": true
+    },
+    {
+      "layout": "Y",
+      "layout_id": 94,
+      "reference": "Y",
+      "reference_id": 94,
+      "pin": true
+    }
+  ]
 }

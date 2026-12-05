@@ -532,22 +532,312 @@ class RoutedAssemblyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "open DVSS/VSS return"):
                 gdt.check_island_connectivity(top, pinmap)
 
-            # Verify structural top-level SPICE netlist writer
-            spice_path = t / "die_top.spice"
-            io_spice = t / "io.spice"
-            io_spice.write_text(
-                ".SUBCKT gf180mcu_fd_io__brk2 VSS\n.ENDS\n"
-                ".SUBCKT gf180mcu_fd_io__brk5 VSS\n.ENDS\n"
-                ".SUBCKT gf180mcu_fd_io__dvdd DVDD DVSS VSS\n.ENDS\n"
-            )
-            gdt.write_top_spice(pinmap, spice_path, io_spice)
-            spice_text = spice_path.read_text()
-            self.assertIn(".subckt die_top", spice_text)
-            self.assertIn("Xprog vprog vss vss gf180mcu_fd_io__dvdd", spice_text)
-            self.assertIn("Xwest vss gf180mcu_fd_io__brk2", spice_text)
-            self.assertIn("Xeast vss gf180mcu_fd_io__brk5", spice_text)
-            for pad in pinmap["assigned_pads"]:
-                self.assertIn(pad["net"], spice_text)
+
+IO_LIBRARY = (
+    # The foundry .SUBCKT headers of the cells the ring places; the PDK is
+    # not installed where these tests run.
+    ".SUBCKT gf180mcu_fd_io__asig_5p0 ASIG5V DVDD DVSS VDD VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__bi_24t A CS DVDD DVSS IE OE PAD PD PU SL VDD VSS Y\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__brk2 VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__brk5 VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__cor DVDD DVSS VDD VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__dvdd DVDD DVSS VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__dvss DVDD DVSS VDD\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__fill1 DVDD DVSS VDD VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__fill5 DVDD DVSS VDD VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__fill10 DVDD DVSS VDD VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__fillnc DVDD DVSS VDD VSS\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__in_c DVDD DVSS PAD PD PU VDD VSS Y\n.ENDS\n"
+    ".SUBCKT gf180mcu_fd_io__in_s DVDD DVSS PAD PD PU VDD VSS Y\n.ENDS\n"
+)
+CTRL_VERILOG = ROOT / "layout/variant-2x2/efuse_otp_ctrl.asbuilt.v"
+ARRAY_NETLIST = ROOT / "design/variant-2x2/efuse_otp_array.spice"
+
+
+class ReferenceNetlistTests(unittest.TestCase):
+    """The populated die-level reference layout/die-top.sh compares against."""
+
+    def setUp(self):
+        self.pinmap = gdt.load_pinmap(PINMAP_PATH)
+        self.stubs = gdt.reference_pins(
+            self.pinmap,
+            IO_LIBRARY,
+            CTRL_VERILOG.read_text(),
+            ARRAY_NETLIST.read_text(),
+        )
+
+    def test_port_list_readers(self):
+        self.assertEqual(
+            gdt.verilog_ports(
+                "module m (a, b, c);\n input a;\n output [3:0] b;\n inout c;\nendmodule",
+                "m",
+            ),
+            ["a", "b[3]", "b[2]", "b[1]", "b[0]", "c"],
+        )
+        with self.assertRaisesRegex(ValueError, "missing gate-level module"):
+            gdt.verilog_ports("module x();\nendmodule", "m")
+        self.assertEqual(
+            gdt.commented_subckt_pins("**.subckt t\n*+ a,b c\n*.ipin a\n**.ends", "t"),
+            ["a", "b", "c"],
+        )
+        with self.assertRaisesRegex(ValueError, "missing commented subcircuit header"):
+            gdt.commented_subckt_pins(".subckt t a\n.ends", "t")
+        self.assertEqual(
+            gdt.array_probe_pins(["row_sel[1]", "row_sel[0]", "col_sel[2]", "vss"]),
+            ["bl[0]", "bl[1]", "bl[2]", "wl[0]", "wl[1]", "sbl"],
+        )
+        with self.assertRaisesRegex(ValueError, "no col_sel"):
+            gdt.array_probe_pins(["row_sel[0]"])
+        self.assertEqual(
+            gdt.subckt_pins(".SUBCKT a X Y\n...\n.ENDS\n.subckt b Z\n", "b"), ["Z"]
+        )
+        with self.assertRaisesRegex(ValueError, "missing foundry subcircuit"):
+            gdt.subckt_pins(".SUBCKT b Z\n", "a")
+
+    def test_stubs_carry_each_cells_declared_pins(self):
+        self.assertEqual(
+            self.stubs["efuse_otp_ctrl"],
+            [
+                "VDD",
+                "VSS",
+                "busy",
+                "clk",
+                "dout",
+                "prog_en",
+                "prog_strobe",
+                "rd_en",
+                "rst",
+                "sense_en",
+                "sense_in",
+                "addr[1]",
+                "addr[0]",
+                "col_sel[1]",
+                "col_sel[0]",
+                "row_sel[1]",
+                "row_sel[0]",
+            ],
+        )
+        self.assertEqual(
+            self.stubs["efuse_otp_array"],
+            [
+                "row_sel[1]",
+                "row_sel[0]",
+                "col_sel[1]",
+                "col_sel[0]",
+                "prog_strobe",
+                "sense_en",
+                "clk",
+                "sense_out",
+                "vdd33",
+                "vprog",
+                "vss",
+                "bl[0]",
+                "bl[1]",
+                "wl[0]",
+                "wl[1]",
+                "sbl",
+            ],
+        )
+        self.assertEqual(self.stubs["gf180mcu_fd_io__dvdd"], ["DVDD", "DVSS", "VSS"])
+        self.assertEqual(len(self.stubs), 15)
+
+    def test_ring_plan_is_the_ring_the_committed_die_places(self):
+        plan = gdt.ring_cell_plan(self.pinmap)
+        ly = kdb.Layout()
+        ly.read(str(ROOT / "layout/die_top.gds"))
+        placed = [
+            inst.cell.name
+            for inst in ly.top_cell().each_inst()
+            if inst.cell.name.startswith("gf180mcu_fd_io__")
+        ]
+        self.assertEqual(len(plan), 423)
+        self.assertCountEqual([cell for _, cell in plan], placed)
+        self.assertEqual(len(dict(plan)), len(plan))
+        cells = dict(plan)
+        self.assertEqual(
+            [name for name, cell in plan if cell in gdt.ALLOWED_PAD_CELLS][:3],
+            ["south_0", "south_1", "south_2"],
+        )
+        self.assertEqual(cells["north_5"], "gf180mcu_fd_io__dvdd")
+        self.assertEqual(
+            [cells[name] for name in ("north_brk0", "north_brk1")],
+            ["gf180mcu_fd_io__brk2", "gf180mcu_fd_io__brk5"],
+        )
+        self.assertEqual(sum(cell == "gf180mcu_fd_io__cor" for _, cell in plan), 4)
+        self.assertEqual(
+            sum(cell.startswith("gf180mcu_fd_io__fill") for _, cell in plan), 361
+        )
+
+    def test_rails_island_pads_ties_and_macros_follow_the_pin_map(self):
+        intent = gdt.reference_intent(self.pinmap, self.stubs)
+        self.assertEqual(len(intent), 425)
+        for name, (cell, nets) in intent.items():
+            if cell.startswith("gf180mcu_fd_io__") and name != "north_5":
+                for pin, net in nets.items():
+                    if pin in gdt.IO_RAIL_NETS:
+                        self.assertEqual(net, gdt.IO_RAIL_NETS[pin], f"{name}.{pin}")
+        self.assertEqual(
+            intent["north_5"],
+            ("gf180mcu_fd_io__dvdd", {"DVDD": "vprog", "DVSS": "vss", "VSS": "vss"}),
+        )
+        self.assertEqual(
+            intent["south_0"][1],
+            {
+                "DVDD": "vdd33",
+                "DVSS": "vss",
+                "PAD": "clk_bond",
+                "PD": "vss",
+                "PU": "vss",
+                "VDD": "vdd33",
+                "VSS": "vss",
+                "Y": "clk",
+            },
+        )
+        self.assertEqual(
+            intent["south_4"][1],
+            {
+                "A": "dout",
+                "CS": "vss",
+                "DVDD": "vdd33",
+                "DVSS": "vss",
+                "IE": "vss",
+                "OE": "vdd33",
+                "PAD": "dout_bond",
+                "PD": "vss",
+                "PU": "vss",
+                "SL": "vss",
+                "VDD": "vdd33",
+                "VSS": "vss",
+                "Y": "nc_south_4_Y",
+            },
+        )
+        slots = {
+            slot["slot"]: f"{edge}_{idx}"
+            for edge, entries in self.pinmap["ring_slots"].items()
+            for idx, slot in enumerate(entries)
+        }
+        for pad in self.pinmap["assigned_pads"]:
+            if pad["group"] == "supply":
+                for shared in (pad["ring_slot"], *pad.get("shared_ring_slots", [])):
+                    self.assertEqual(
+                        intent[slots[shared]][1][pad["pad_pin"]], pad["net"], shared
+                    )
+        self.assertEqual(
+            intent["efuse_otp_ctrl"][1],
+            {
+                "VDD": "vdd33",
+                "VSS": "vss",
+                "addr[0]": "addr[0]",
+                "addr[1]": "addr[1]",
+                "busy": "busy",
+                "clk": "clk",
+                "col_sel[0]": "col_sel[0]",
+                "col_sel[1]": "col_sel[1]",
+                "dout": "dout",
+                "prog_en": "prog_en",
+                "prog_strobe": "prog_strobe",
+                "rd_en": "rd_en",
+                "row_sel[0]": "row_sel[0]",
+                "row_sel[1]": "row_sel[1]",
+                "rst": "rst",
+                "sense_en": "sense_en",
+                "sense_in": "sense_out",
+            },
+        )
+        self.assertEqual(
+            intent["efuse_otp_array"][1],
+            {
+                "row_sel[1]": "row_sel[1]",
+                "row_sel[0]": "row_sel[0]",
+                "col_sel[1]": "col_sel[1]",
+                "col_sel[0]": "col_sel[0]",
+                "prog_strobe": "prog_strobe",
+                "sense_en": "sense_en",
+                "clk": "clk",
+                "sense_out": "sense_out",
+                "vdd33": "vdd33",
+                "vprog": "vprog",
+                "vss": "vss",
+                "bl[0]": "nc_efuse_otp_array_bl[0]",
+                "bl[1]": "nc_efuse_otp_array_bl[1]",
+                "wl[0]": "nc_efuse_otp_array_wl[0]",
+                "wl[1]": "nc_efuse_otp_array_wl[1]",
+                "sbl": "nc_efuse_otp_array_sbl",
+            },
+        )
+
+    def test_an_open_pin_gets_a_net_no_other_pin_shares(self):
+        intent = gdt.reference_intent(self.pinmap, self.stubs)
+        open_nets = [
+            net
+            for _, nets in intent.values()
+            for net in nets.values()
+            if net.startswith("nc_")
+        ]
+        self.assertEqual(len(open_nets), len(set(open_nets)))
+        self.assertEqual(intent["east_0"][1]["A"], "nc_east_0_A")
+        unused = intent["east_0"][1]
+        self.assertEqual(
+            {pin: net for pin, net in unused.items() if not net.startswith("nc_")},
+            {"DVDD": "vdd33", "DVSS": "vss", "VDD": "vdd33", "VSS": "vss"},
+        )
+
+    def test_a_pin_map_entry_naming_an_undeclared_pin_is_refused(self):
+        for mutate, message in (
+            (
+                lambda p: p["assigned_pads"][0].update(core_pin="Z"),
+                r"does not declare: \['Z'\]",
+            ),
+            (
+                lambda p: p["assigned_pads"][0]["tie_offs"].update(PU="VDX"),
+                "unknown rail 'VDX'",
+            ),
+            (
+                lambda p: p["assigned_pads"][0]["core_targets"].append(
+                    "efuse_otp_ctrl/clock"
+                ),
+                r"undeclared pins \['clock'\]",
+            ),
+        ):
+            pinmap = copy.deepcopy(self.pinmap)
+            mutate(pinmap)
+            with self.assertRaisesRegex(ValueError, message):
+                gdt.reference_intent(pinmap, self.stubs)
+
+    def test_written_reference_is_every_instance_and_its_stubs(self):
+        intent = gdt.reference_intent(self.pinmap, self.stubs)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "die_top.spice"
+            library = Path(tmp) / "io.spice"
+            library.write_text(IO_LIBRARY)
+            gdt.write_top_spice(self.pinmap, out, library, CTRL_VERILOG, ARRAY_NETLIST)
+            text = out.read_text()
+            gdt.write_top_spice(self.pinmap, out, library, CTRL_VERILOG, ARRAY_NETLIST)
+            self.assertEqual(text, out.read_text())
+        lines = [
+            line for line in text.splitlines() if line and not line.startswith("*")
+        ]
+        self.assertEqual(lines[0], ".subckt die_top")
+        self.assertEqual(lines[1 + len(intent)], ".ends")
+        calls = [line.split() for line in lines[1 : 1 + len(intent)]]
+        self.assertEqual([call[0][1:] for call in calls], list(intent))
+        self.assertEqual(
+            [call[1:] for call in calls],
+            [
+                [nets[pin] for pin in self.stubs[cell]] + [cell]
+                for cell, nets in intent.values()
+            ],
+        )
+        stubs = [
+            line.split()[1]
+            for line in lines[len(intent) + 2 :]
+            if line.startswith(".subckt ")
+        ]
+        self.assertCountEqual(stubs, list(self.stubs))
+        for cell, pins in self.stubs.items():
+            self.assertIn(f".subckt {cell} {' '.join(pins)}", lines)
+        self.assertIn("* south[0] clk_pad: clk", text)
+        self.assertIn("* north[5] analog[0].pad: vprog", text)
 
 
 class PerimeterTests(unittest.TestCase):
