@@ -173,6 +173,10 @@ class PinmapAndChecksTests(unittest.TestCase):
             "klayout_density",
         ):
             self.assertEqual(status[item], "met", item)
+        id_row = next(i for i in checklist if i["id"] == "cob_id_and_marker_cells")
+        self.assertIn("Placeholder", id_row["open_item"])
+        self.assertIn("#525", id_row["open_item"])
+        self.assertIn("placeholder", id_row["evidence"])
 
     def test_outline_containment_checker_accepts_and_rejects(self):
         outline = (0.0, 0.0, 1936.0, 2531.0)

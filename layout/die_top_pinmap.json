@@ -480,7 +480,8 @@
       "id": "cob_id_and_marker_cells",
       "requirement": "CoB ID/marker cells present at template coordinates: gf180mcu_ws_ip__qrcode_id, __shuttle_id, __project_id, __marker (precheck scripts/klayout/generate_id.py --cob)",
       "status": "met",
-      "evidence": "Each cell is instantiated once at the bounding box generate_id.py names. The pinned step passes at 493be696 with test ID FEEDFACE under --cob and changes only the three ID cells' contents. die_top.report.json id_cells records the four boxes."
+      "evidence": "Each cell is instantiated once at the bounding box generate_id.py names. The pinned step passes at 493be696 with test ID FEEDFACE under --cob and changes only the three ID cells' contents. die_top.report.json id_cells records the four boxes. Placement is met; the cell CONTENTS are not final: no wafer.space slot or ID is assigned as of 2026-12-05, so the three ID cells carry the pinned template's placeholder content and must be regenerated with the assigned ID (generate_id.py --id <assigned> --cob) before submission. See open_item.",
+      "open_item": "Placeholder ID content. No wafer.space slot/ID assigned as of 2026-12-05. Open until the ID cells are regenerated with the assigned ID and the committed stream, digest and reports are refreshed. Tracked as an acceptance item on #525: its end-to-end precheck must not be recorded as final while this stays open."
     },
     {
       "id": "cob_pad_mask",
