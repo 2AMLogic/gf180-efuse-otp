@@ -11,6 +11,8 @@
 - [`decisions/`](decisions/) — decision records 0001–0006 (ratified; 0006 is the
   controller clock rate), 0007 (DRC tool survey reconciliation, accepted),
   0008 (vendored tiers doc removal, accepted) and 0009 (minimum demo-size
-  array for the shuttle attempt, proposed, awaiting ratification). Spec
+  array for the shuttle attempt: a 2 × 2 demonstrator variant, not the product
+  target; the 256-bit Array row of `efuse-otp.md` is unchanged, held for the
+  operator). Spec
   changes go through a new record; do not edit a ratified value to make a
   result pass.

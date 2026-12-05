@@ -61,8 +61,8 @@ output delay (none is specified in the spec), so I/O timing is not covered.
 `sta/variant-2x2/sta-100ns.json` is `sta-100ns.json` reading the 2 × 2 routed
 DEF (`../../layout/variant-2x2/efuse_otp_ctrl.def`); `rtl/variant-2x2/run.sh`
 runs it through the 100 ns gate above and writes `sta-100ns.report.json`
-(`spec/demo-variant.md`; decision 0009 is proposed, so it is not cited under
-`signoff/`).
+(`spec/demo-variant.md`; decision 0009 records it as a variant and does not change the spec row, so it
+is not cited under `signoff/`).
 
 | Corner | 100 ns setup / hold (ns) |
 |---|---|

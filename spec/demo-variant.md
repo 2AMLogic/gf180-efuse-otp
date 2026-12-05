@@ -1,6 +1,7 @@
 # Minimum demo-size variant: sizing
 
-Status: **sizing of a proposed variant**. The 2 × 2 controller has been placed
+Status: **sizing of the shuttle demonstrator variant** (2 × 2, four bits; not the
+product target, see decision 0009). The 2 × 2 controller has been placed
 and routed (PR #473); the 2 × 2 array has its netlist, layout, DRC and
 candidate LVS (#466), and the generated top is exactly the outline scaled
 below (section 7, DV4). Every figure below comes from the committed artifacts through
@@ -15,9 +16,14 @@ python3 -I layout/demo_variant_size.py --measured-controller 2x2=layout/variant-
 python3 -I layout/demo_variant_size.py --sizes 32x8,2x4,2x2                            # upper bounds only
 ```
 
-The variant becomes the target only through decision record
-[0009](decisions/0009-minimum-demo-size.md), which is proposed and changes
-nothing in [`efuse-otp.md`](efuse-otp.md) until ratified.
+The 2 × 2 array is a **demonstrator sized for a shared shuttle slot**, recorded
+in decision [0009](decisions/0009-minimum-demo-size.md) as a variant. It is not
+the product target: the 256-bit Array row of [`efuse-otp.md`](efuse-otp.md)
+stays as ratified (operator ruling 2026-11-30, round 20261130-r22, q9), and
+this report changes nothing in it. The variant rows, the evidence that exists
+and is owed for 2 × 2 (#466, #467, #468), the conservatism argument tying it
+to the committed 32 × 8 evidence, and the disposition of the program-current
+shortfall against A2 (#407) are in that record.
 
 ## 1. Baseline: the committed 256-bit target, re-verified
 
@@ -26,7 +32,7 @@ nothing in [`efuse-otp.md`](efuse-otp.md) until ratified.
 | Array top `efuse_otp_array`, 32 rows × 8 columns | bbox −20.89, −122.00 → 1083.68, 699.44 µm: 1104.57 × 821.44 µm, 0.9073 mm² | `layout/efuse_otp_array.report.json` |
 | Column pitch, row pitch | 135.71 µm, 21.92 µm | same |
 | Controller `efuse_otp_ctrl` (`ROWS` 32, `COLS` 8, `AW` 8) | DIEAREA 330710 × 330710 DBU at 2000 DBU/µm: 165.355 µm square, 0.0273 mm²; core 20468 µm²; 59 pins | `layout/efuse_otp_ctrl.def`, `layout/pnr-report.json` |
-| Die-level pads | None recorded: the repo has no die-level integration top (`layout/README.md`). The committed design would need 17 (9 + 8 address bits). | — |
+| Die-level pads | The 32 × 8 design would need 17 (9 + 8 address bits). The committed die assembly is for the 2 × 2 demonstrator (#468). | — |
 
 These reproduce the issue's 0.907 mm² and 0.0273 mm².
 
@@ -151,7 +157,7 @@ driver, sense block and controller RTL unchanged; only `ROWS`, `COLS`, `AW`
 and the netlist's instance counts change. It uses 9 of the ring's 48 IO pads
 (eight signals and the North[5] slot repurposed for `vprog`) and 2 of its 8 power pads. Area
 does not separate it from 2 × 4 or 4 × 4 (6.9 % and 8.7 % of the same core on
-the same die), so those stay open at ratification: each
+the same die), so those stay open: each
 adds a 2-to-4 column decoder (4 × 4 on both axes) for 2 to 4 more percentage
 points of a core that is otherwise empty.
 
@@ -246,8 +252,11 @@ Not in `spec/efuse-otp.md`; working values for this report only.
   to +2.53 V. The operator selected a separate 5 V island in #520. The
   placed DVDD power pad at North[5] preserves the bond opening and has a
   bonded clamp return through VSS. Its six Metal2 exits total 60 µm
-  (40.2 mA aggregate at 125 °C). #521 tracks the program trunk needed to
-  deliver A2 at the array. [Island layout and DC measurements](../layout/die-top.md#4-vprog-5-v-path-and-dv3--a2-rating-check)
+  (40.2 mA aggregate at 125 °C). The routed Metal4 trunk connects those
+  exits to the array's `vprog` bus (#528). The Metal3 landing sets the
+  calculated metal limit of 11.055 mA at 125 °C. The worst-corner current
+  through the selected fuse still needs verification against A2 (≥ 10 mA).
+  [Island layout and program-trunk measurements](../layout/die-top.md#pad-current-capacity-versus-a2)
 - **DV4.** The committed cells and the fixed periphery are reused unchanged at
   2 × 2, and the top-level router's absolute constants (`TOP_BUS_Y`,
   `TOP_SIG_Y`, the column-local trunk positions in `layout/route_array.py`)
@@ -259,8 +268,9 @@ Not in `spec/efuse-otp.md`; working values for this report only.
 ## 8. Not sized here
 
 Pad ring, seal ring, ESD, power delivery, top-level assembly, and the 2 × 2
-array's own simulation (#466 excluded it). Each follows from 0009 if it is
-ratified.
+array's own simulation (#466 excluded it). See decision 0009 for the variant
+record and the [die assembly report](../layout/die-top.md) for the pad ring,
+placement and outstanding integration work.
 
 The 2 × 2 controller's synthesis, bench, place and route and STA are committed
 (PR #473, section 6), and so are the array's netlist, layout, DRC and candidate
