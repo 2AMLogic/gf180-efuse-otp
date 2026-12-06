@@ -62,7 +62,10 @@ output delay (none is specified in the spec), so I/O timing is not covered.
 DEF (`../../layout/variant-2x2/efuse_otp_ctrl.def`); `rtl/variant-2x2/run.sh`
 runs it through the 100 ns gate above and writes `sta-100ns.report.json`
 (`spec/demo-variant.md`; decision 0009 records it as a variant and does not change the spec row, so it
-is not cited under `signoff/`).
+is not cited under `signoff/`). The report's `provenance.input.content_hash`
+is also the committed DEF's reference digest: `scripts/ci/check_variant_outputs.py`
+(`check:ci`) holds `layout/variant-2x2/efuse_otp_ctrl.def` to it, as
+`sta/check_route.py` does for the 32 × 8.
 
 | Corner | 100 ns setup / hold (ns) |
 |---|---|
