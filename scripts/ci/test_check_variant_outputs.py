@@ -36,9 +36,9 @@ def sta_report(recorded=None, def_path=cvo.DEF, scope="repo", role="layout"):
                                  else "sha256:" + sha(DEF))}}}
 
 
-def sidecar(data=ASBUILT, name="efuse_otp_ctrl.asbuilt.v"):
-    """What `sha256sum efuse_otp_ctrl.asbuilt.v` writes beside the netlist."""
-    return f"{sha(data)}  {name}\n"
+def sidecar(data=ASBUILT, name="efuse_otp_ctrl.asbuilt.v", mode=" "):
+    """A sha256sum record for the netlist in text or binary mode."""
+    return f"{sha(data)} {mode}{name}\n"
 
 
 def clean_tree():
@@ -198,8 +198,8 @@ class Test(unittest.TestCase):
     def test_missing_reference_digest_fails(self):
         files = clean_tree()
         no_report = {k: v for k, v in files.items() if k != cvo.STA_REPORT}
-        no_hash = {**files, cvo.STA_REPORT: {"geometry_source": "routed",
-                                             "def_path": files[cvo.STA_REPORT]["def_path"]}}
+        no_hash = {**files, cvo.STA_REPORT: {
+            "geometry_source": "routed", "def_path": files[cvo.STA_REPORT]["def_path"]}}
         no_sidecar = {k: v for k, v in files.items() if k != cvo.ASBUILT_SHA256}
         for label, reference, output, tree in (
                 ("no STA report", cvo.STA_REPORT, cvo.DEF, no_report),
@@ -219,11 +219,13 @@ class Test(unittest.TestCase):
 
     def test_report_must_name_the_def_as_its_layout_input(self):
         scratch_def = "layout/variant-2x2/.klt/place-and-route/efuse_otp_ctrl.def"
-        for change in ({"def_path": {"path": cvo.DEF, "scope": "external"}},
-                       {"def_path": {"path": scratch_def, "scope": "repo"}},
-                       {"provenance": {"input": {"role": "netlist",
-                                                 "content_hash": "sha256:" + sha(DEF)}}},
-                       {"provenance": {"input": {"role": "layout", "content_hash": 7}}}):
+        for change in (
+            {"def_path": {"path": cvo.DEF, "scope": "external"}},
+            {"def_path": {"path": scratch_def, "scope": "repo"}},
+            {"provenance": {"input": {"role": "netlist",
+                                      "content_hash": "sha256:" + sha(DEF)}}},
+            {"provenance": {"input": {"role": "layout", "content_hash": 7}}},
+        ):
             with self.subTest(change=change):
                 tree = {**clean_tree(), cvo.STA_REPORT: {**sta_report(), **change}}
                 rc, out = self.run_main(tree)
@@ -232,12 +234,20 @@ class Test(unittest.TestCase):
                 self.assertIn(f"FAIL: {cvo.STA_REPORT}: ", out)
                 self.assertIn(cvo.DEF, out)
 
+    def test_binary_mode_sidecar_passes(self):
+        rc, out = self.run_main({**clean_tree(), cvo.ASBUILT_SHA256: sidecar(mode="*")})
+        self.assertEqual(rc, 0, out)
+
     def test_sidecar_must_be_one_sha256sum_line_naming_the_netlist(self):
-        for label, text in (("names another file", sidecar(name="efuse_otp_ctrl.gds")),
-                            ("no digest", "  efuse_otp_ctrl.asbuilt.v\n"),
-                            ("short digest", "abc  efuse_otp_ctrl.asbuilt.v\n"),
-                            ("two lines", sidecar() + sidecar()),
-                            ("empty", "")):
+        for label, text in (
+            ("names another file", sidecar(name="efuse_otp_ctrl.gds")),
+            ("trailing space", sidecar(name="efuse_otp_ctrl.asbuilt.v ")),
+            ("leading space", sidecar(name=" efuse_otp_ctrl.asbuilt.v")),
+            ("no digest", "  efuse_otp_ctrl.asbuilt.v\n"),
+            ("short digest", "abc  efuse_otp_ctrl.asbuilt.v\n"),
+            ("two lines", sidecar() + sidecar()),
+            ("empty", ""),
+        ):
             with self.subTest(case=label):
                 rc, out = self.run_main({**clean_tree(), cvo.ASBUILT_SHA256: text})
                 self.assertEqual(rc, 1, out)
@@ -249,9 +259,10 @@ class Test(unittest.TestCase):
         rc, out = run_driver(root)
         self.assertEqual(rc, 0, out)
         self.assertEqual((root / cvo.ASBUILT_SHA256).read_text(), sidecar())
+        clean = published(root)
         rc, out = run_driver(root, "--check")
         self.assertEqual(rc, 0, out)
-        self.assertIn(cvo.ASBUILT_SHA256, published(root))
+        self.assertEqual(published(root), clean)
 
         for output in (cvo.DEF, cvo.ASBUILT):
             with self.subTest(output=output):
@@ -260,6 +271,8 @@ class Test(unittest.TestCase):
                 drifted = published(root)
                 rc, out = run_driver(root, "--check")
                 self.assertEqual(rc, 1, out)
+                self.assertEqual(out.count("FAIL: "), 1, out)
                 self.assertIn(f"FAIL: {output}: ", out)
                 # A check that repaired its own reference would bless the drift.
                 self.assertEqual(published(root), drifted)
+            (root / output).write_bytes(clean[output][0])

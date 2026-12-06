@@ -42,7 +42,7 @@ ASBUILT = "layout/variant-2x2/efuse_otp_ctrl.asbuilt.v"
 ASBUILT_SHA256 = ASBUILT + ".sha256"
 STA_REPORT = "sta/variant-2x2/sta-100ns.report.json"
 HASH_PREFIX = "sha256:"
-DIGEST = re.compile(r"[0-9a-fA-F]{64}")
+SHA256SUM_RECORD = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)\n?")
 
 
 def normalize_hash(value):
@@ -90,14 +90,14 @@ def recorded_sidecar_hash(path):
         text = path.read_text()
     except (OSError, UnicodeDecodeError) as e:
         return None, f"is unreadable ({e})"
-    lines = text.splitlines()
-    fields = lines[0].split() if len(lines) == 1 else []
-    if len(fields) != 2 or not DIGEST.fullmatch(fields[0]):
+    record = SHA256SUM_RECORD.fullmatch(text)
+    if record is None:
         return None, (f"must hold one sha256sum line, <64 hex digits> and "
                       f"{Path(ASBUILT).name}, got {text!r}")
-    if fields[1] != Path(ASBUILT).name:
-        return None, f"names {fields[1]!r}, not {Path(ASBUILT).name}"
-    return fields[0], None
+    digest, filename = record.groups()
+    if filename != Path(ASBUILT).name:
+        return None, f"names {filename!r}, not {Path(ASBUILT).name}"
+    return digest, None
 
 
 def compare(root, output, reference, recorded, problems):
