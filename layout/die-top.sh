@@ -275,7 +275,9 @@ if [ "$mode" = check ]; then
   # shellcheck disable=SC2016
   same_die='and .environment.layout_sha256 == $sha'
   clean='and .status == "clean" and .violation_count == 0'
-  expect "${die_drcs[0]}" "$named_die $clean"
+  # The die's native report is clean with the CUP deck in the selection.
+  cup_checked='and (["CUP.2", "CUP.3"] - .coverage.rules_checked) == []'
+  expect "${die_drcs[0]}" "$named_die $clean $cup_checked"
   expect "${die_drcs[1]}" "$named_die $clean"
   expect "${die_drcs[2]}" "$named_die and .status == \"coverage_unknown\" and .violation_count == 0"
   array_scope='and .top == "efuse_otp_array"'
@@ -346,13 +348,14 @@ run_drc() {
 
 ln -s "$PDK_ROOT" "$tmp/pdk"
 
-# 1. Native KLayout DRC (all geometry + EF.* rules; density/antenna run separately)
+# 1. Native KLayout DRC (all geometry + EF.* + CUP rules; density/antenna run
+# separately)
 (
   cd "$tmp"
   native=(--engine klayout --deck gf180mcu --pdk "$variant" --pdk-root "$PDK_ROOT"
           --deck-file "pdk/$variant/libs.tech/klayout/tech/drc/gf180mcu.drc"
           --deck-var "variant=$variant"
-          --deck-var "decks=all,-density,-antenna,-cup"
+          --deck-var "decks=all,-density,-antenna"
           --deck-var run_mode=deep --deck-var workers=2 --deck-var threads=1
           --timeout-s 600 --min-klayout-version 0.30.9)
   klt drc "${native[@]}" --list-rule-categories > categories
@@ -373,6 +376,58 @@ ln -s "$PDK_ROOT" "$tmp/pdk"
 )
 jq -r '"layout/drc-die-top.native.report.json: status=\(.status) violations=\(.violation_count) EF_checked=\([.coverage.rules_checked[] | select(startswith("EF."))] | length)"' \
   "$root/layout/drc-die-top.native.report.json"
+
+# 1b. CUP negative control (#536). The foundry bond pad leaves 29 slots under
+# every bond opening on each of Metal2, Metal3 and Metal4, and CUP.3 forbids a
+# slot narrower than 1 um there. The die closes them with a plate per metal
+# (gen_die_top.py, add_pad_plates). The cup deck on the stream without those
+# plates must draw CUP.3, or step 1's clean verdict proves nothing.
+klt_python -I - "$gds" "$tmp/bare_pads.gds" "$pinmap" "$root/layout" <<'PYTHON'
+import sys
+
+import klayout.db as kdb
+
+source, target, pinmap_path, package = sys.argv[1:]
+sys.path.insert(0, package)
+import gen_die_top as gdt
+
+pinmap = gdt.load_pinmap(pinmap_path)
+layout = kdb.Layout()
+layout.read(source)
+plates = list(gdt.pad_plate_shapes(layout, layout.top_cell(), pinmap))
+pads = sum(len(entries) for entries in pinmap["ring_slots"].values())
+if len(plates) != pads * len(gdt.PAD_PLATE_METALS):
+    raise SystemExit(
+        f"expected one plate on {len(gdt.PAD_PLATE_METALS)} metals for each of {pads} pads, found {len(plates)}"
+    )
+for _, _, shape in plates:
+    shape.delete()
+try:
+    gdt.check_pad_plates(layout, layout.top_cell(), pinmap)
+except ValueError as error:
+    print(f"plate-less copy: {error}")
+else:
+    raise SystemExit("the copy without its pad plates still passes check_pad_plates")
+options = kdb.SaveLayoutOptions()
+options.gds2_write_timestamps = False
+layout.write(target, options)
+PYTHON
+(
+  cd "$tmp"
+  cup=(--engine klayout --deck gf180mcu --pdk "$variant" --pdk-root "$PDK_ROOT"
+       --deck-file "pdk/$variant/libs.tech/klayout/tech/drc/gf180mcu.drc"
+       --deck-var "variant=$variant" --deck-var decks=cup
+       --deck-var run_mode=deep --deck-var workers=2 --deck-var threads=1
+       --timeout-s 300 --min-klayout-version 0.30.9)
+  rc=0
+  klt drc "${cup[@]}" --top die_top "$tmp/bare_pads.gds" --format json > bare_pads.json || rc=$?
+  if [ "$rc" != 3 ] || ! jq -e '.rule_counts["CUP.3"] > 0' bare_pads.json > /dev/null; then
+    echo "CUP negative control: without the pad plates the deck must draw CUP.3" >&2
+    jq -c '{status, violation_count, rule_counts}' bare_pads.json >&2
+    exit 1
+  fi
+  echo "CUP negative control: without the pad plates the deck draws $(jq -c '.rule_counts' bare_pads.json)"
+)
 
 # 2. Native KLayout Antenna check
 (

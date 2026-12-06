@@ -8,7 +8,8 @@ test that redraws the seal ring with the PDK's generator is skipped where the
 pinned tree is absent. Pins the 11-pad assignment, 56-slot ring table,
 vprog/DV3 rating analysis, precheck checklist schema, outline containment,
 density_fill collision disambiguation, byte-identical GDS output, the seal
-ring, the four CoB ID cells, the golden-mask XOR and the die-level fill.
+ring, the four CoB ID cells, the golden-mask XOR, the die-level fill and the
+bond-pad plates that close the foundry pad's rail slots.
 
     . signoff/klt.sh && klt_python -I -m unittest discover -s layout -p 'test_die_top.py' -v
 """
@@ -16,6 +17,7 @@ ring, the four CoB ID cells, the golden-mask XOR and the die-level fill.
 import copy
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -43,6 +45,21 @@ RING_VIA_CUTS = {
     "38/0": 64184,
     "40/0": 55016,
     "41/0": 64184,
+}
+# The foundry bond pad's open pieces under its 37/0 opening, on each of
+# Metal2, Metal3 and Metal4: 28 of 0.3 um between the 1.7 um stripes on a
+# 2 um pitch, one of 0.96 um to the last rail, and one of 1.34 um. CUP.3
+# flags every piece narrower than 1 um, so 29 per metal per pad.
+PAD_OPEN_PIECES_UM = [0.3] * 28 + [0.96, 1.34]
+PAD_SLOTS = {(36, 0): 29, (42, 0): 29, (46, 0): 29}
+PAD_PLATES = {
+    "pads": 56,
+    "opening_layer": "37/0",
+    "plate_layer": "81/0",
+    "plate_layers": ["36/0", "42/0", "46/0"],
+    "plate_size_um": [68.0, 65.325],
+    "foundry_slots_under_opening": {"36/0": 29, "42/0": 29, "46/0": 29},
+    "all_solid": True,
 }
 
 
@@ -396,6 +413,7 @@ class RoutedAssemblyTests(unittest.TestCase):
             self.assertGreaterEqual(em["limiting_via_bank_ma"], 10)
             self.assertEqual(rep1["seal_ring"]["via_cuts"], RING_VIA_CUTS)
             self.assertEqual(rep1["pad_mask"]["xor_um2"], 0.0)
+            self.assertEqual(rep1["pad_plates"], PAD_PLATES)
             self.assertEqual(
                 {name: cell["bbox_um"] for name, cell in rep1["id_cells"].items()},
                 ID_CELL_BOXES,
@@ -970,6 +988,116 @@ class PerimeterTests(unittest.TestCase):
             for li in built.layer_indexes()
         )
         self.assertLess(shapes, 100)
+
+
+class PadPlateTests(unittest.TestCase):
+    """The foundry bond pad's rail slots (CUP.3) and the die plates closing them."""
+
+    def setUp(self):
+        self.pinmap = gdt.load_pinmap(PINMAP_PATH)
+        self.ly = kdb.Layout()
+        self.ly.read(str(ROOT / "layout/die_top.gds"))
+        self.top = self.ly.top_cell()
+        self.placed = gdt.routing.instances(self.top, self.pinmap)
+        self.pads = [
+            self.placed[entry["slot"]]
+            for entries in self.pinmap["ring_slots"].values()
+            for entry in entries
+        ]
+
+    def own(self, cell, ld, trans):
+        """A cell's own merged shapes on GDS layer ld, transformed to the die."""
+        region = kdb.Region(cell.begin_shapes_rec(self.ly.layer(*ld))).merged()
+        return region.transformed(trans)
+
+    def test_the_foundry_pad_leaves_cup3_slots_under_every_opening(self):
+        self.assertEqual(len(self.pads), 56)
+        self.assertEqual({i.cell.name for i in self.pads}, set(gdt.ALLOWED_PAD_CELLS))
+        for inst in self.pads:
+            opening = self.own(inst.cell, gdt.PAD_OPENING, inst.trans)
+            self.assertEqual(opening.count(), 1)
+            plate = inst.trans * gdt.pad_plate(inst.cell)
+            self.assertTrue(opening.bbox().enlarged(1000, 1000).inside(plate))
+            for ld in gdt.PAD_PLATE_METALS:
+                rails = self.own(inst.cell, ld, inst.trans)
+                pieces = sorted(
+                    round(min(p.bbox().width(), p.bbox().height()) * self.ly.dbu, 3)
+                    for p in (opening - rails).each()
+                )
+                self.assertEqual(pieces, PAD_OPEN_PIECES_UM, (inst.cell.name, ld))
+            self.assertEqual(gdt.pad_slots(inst.cell), PAD_SLOTS)
+
+    def test_the_die_closes_every_slot_and_the_report_says_so(self):
+        rows = gdt.check_pad_plates(self.ly, self.top, self.pinmap)
+        self.assertEqual(rows, PAD_PLATES)
+        report = json.loads((ROOT / "layout/die_top.report.json").read_text())
+        self.assertEqual(report["pad_plates"], rows)
+        shapes = list(gdt.pad_plate_shapes(self.ly, self.top, self.pinmap))
+        self.assertEqual(len(shapes), 56 * len(gdt.PAD_PLATE_METALS))
+        for slot, _, shape in shapes:
+            inst = self.placed[slot]
+            self.assertEqual(shape.box, inst.trans * gdt.pad_plate(inst.cell))
+
+    def test_a_plate_is_its_foundry_footprint_and_nothing_more(self):
+        for inst in self.pads:
+            plate = kdb.Region(inst.trans * gdt.pad_plate(inst.cell))
+            self.assertTrue((plate - kdb.Region(inst.bbox())).is_empty())
+            for ld in gdt.PAD_PLATE_METALS:
+                footprint = self.own(inst.cell, ld, inst.trans) & plate
+                self.assertEqual(footprint.bbox(), plate.bbox())
+
+    def test_an_unplated_pad_fails_the_check_whether_solid_or_not(self):
+        shapes = list(gdt.pad_plate_shapes(self.ly, self.top, self.pinmap))
+        slot, ld, shape = shapes[0]
+        layer = self.ly.layer(*ld)
+        saved = shape.box
+        shape.delete()
+        with self.assertRaisesRegex(
+            ValueError, rf"{re.escape(slot)}: GDS layer {ld[0]}/{ld[1]} is not solid"
+        ):
+            gdt.check_pad_plates(self.ly, self.top, self.pinmap)
+        # Solid again, but plated inside the foundry cell: not the die's doing.
+        inst = self.placed[slot]
+        in_cell = inst.cell.shapes(layer).insert(gdt.pad_plate(inst.cell))
+        with self.assertRaisesRegex(
+            ValueError, rf"{re.escape(slot)}: the die does not draw"
+        ):
+            gdt.check_pad_plates(self.ly, self.top, self.pinmap)
+        in_cell.delete()
+        self.top.shapes(layer).insert(saved)
+        gdt.check_pad_plates(self.ly, self.top, self.pinmap)
+
+    def test_without_its_plates_no_pad_passes(self):
+        shapes = list(gdt.pad_plate_shapes(self.ly, self.top, self.pinmap))
+        for _, _, shape in shapes:
+            shape.delete()
+        with self.assertRaisesRegex(ValueError, "is not solid across its bond pad"):
+            gdt.check_pad_plates(self.ly, self.top, self.pinmap)
+
+    def test_pad_plate_wants_one_opening_inside_one_box_with_room_to_spare(self):
+        ly = kdb.Layout()
+        ly.dbu = 0.001
+        cell = ly.create_cell("pad")
+        opening = kdb.Box(2000, 2000, 62000, 62000)
+        plate = kdb.Box(-2000, 0, 66000, 65325)
+        cell.shapes(ly.layer(*gdt.PAD_OPENING)).insert(opening)
+        with self.assertRaisesRegex(ValueError, "pad: its bond opening does not sit"):
+            gdt.pad_plate(cell)
+        thin = cell.shapes(ly.layer(*gdt.PAD_PLATE)).insert(opening.enlarged(500, 500))
+        with self.assertRaisesRegex(ValueError, "1.0 um or more inside one box"):
+            gdt.pad_plate(cell)
+        thin.delete()
+        cell.shapes(ly.layer(*gdt.PAD_PLATE)).insert(plate)
+        self.assertEqual(gdt.pad_plate(cell), plate)
+        opening_layer = ly.layer(*gdt.PAD_OPENING)
+        second = cell.shapes(opening_layer).insert(kdb.Box(0, 0, 1000, 1000))
+        with self.assertRaisesRegex(ValueError, "pad: its bond opening does not sit"):
+            gdt.pad_plate(cell)
+        second.delete()
+        # The seal ring's glass opening is a frame under a ring, not a bond pad.
+        ring = self.ly.cell(self.pinmap["seal_ring"]["cell"])
+        with self.assertRaisesRegex(ValueError, "sealring: its bond opening"):
+            gdt.pad_plate(ring)
 
 
 class DieFillTests(unittest.TestCase):

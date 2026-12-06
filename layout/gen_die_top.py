@@ -10,6 +10,11 @@ slot outline. The wafer.space perimeter closes the die: the PDK generator's
 seal ring in the reserved 26 um band, the template's four CoB ID/marker cells,
 and dummy fill over the empty core (#523).
 
+The foundry bond pad leaves Metal2, Metal3 and Metal4 slots under its opening
+that the native CUP.3 rule forbids. The pad cells are used as released and
+the die closes the slots itself: under every bond opening, the foundry
+plate's outline on each of those metals in die_top (#536).
+
 Inputs are driven by layout/die_top_pinmap.json. Disambiguates the shared
 `density_fill` cell name between the array and controller streams before
 importing so neither partition's fill leaks into the other.
@@ -85,6 +90,19 @@ SEAL_RING_TYPES = frozenset(("bonding", "flip-chip"))
 # The generator also offers MetalTop, which the shuttle's stack excludes
 # (precheck check_size.py forbids 53/0 and 82/0).
 SEAL_RING_METALS = ("Metal3", "Metal4", "Metal5")
+
+# The foundry bond pad (gf180mcu_fd_io, Bondpad_5LM) is a solid Metal5 plate
+# over Metal2, Metal3 and Metal4 drawn as rails: 1.7 um stripes on a 2 um
+# pitch, so 0.3 um slots, under the 37/0 opening. The native deck's CUP.3
+# (rule_decks/cup.rb) allows no slot narrower than 1 um in metal that touches
+# a bond opening; metal that touches a guard_ring_mk is its only exemption,
+# and the foundry cells carry none. The die closes the slots at its own level
+# (#536): under every bond opening, the foundry plate's outline on each
+# slotted metal. The pad cells stay as released.
+PAD_OPENING = (37, 0)
+PAD_PLATE = (81, 0)
+PAD_PLATE_METALS = ((36, 0), (42, 0), (46, 0))
+CUP_MIN_SPACE_UM = 1.0
 
 # Die-level dummy fill: one cell, the slot's CORE_AREA as its extent, and the
 # layers whose global floor the routed die leaves short (density.rb M1.4, M2.4
@@ -597,6 +615,76 @@ def add_die_fill(top, pinmap, macro_boxes):
     return {f"{l}/{d}": region.count() for (l, d), region in fills.items()}
 
 
+def pad_plate(cell):
+    """The foundry plate under a pad cell's bond opening, in cell coordinates:
+    the one box on PAD_PLATE that touches the cell's one PAD_OPENING, the
+    opening at least CUP.3's minimum space inside it."""
+    ly = cell.layout()
+    openings = kdb.Region(cell.begin_shapes_rec(ly.layer(*PAD_OPENING))).merged()
+    plate = kdb.Region(cell.begin_shapes_rec(ly.layer(*PAD_PLATE))).merged()
+    under = list(plate.interacting(openings).each())
+    opening = openings.bbox()
+    if len(under) == 1 and under[0].is_box():
+        margin = _dbu(CUP_MIN_SPACE_UM)
+        box = under[0].bbox()
+        inside = (
+            box.left + margin <= opening.left
+            and box.bottom + margin <= opening.bottom
+            and box.right - margin >= opening.right
+            and box.top - margin >= opening.top
+        )
+    else:
+        inside = False
+    if openings.count() != 1 or not inside:
+        raise ValueError(
+            f"{cell.name}: its bond opening does not sit {CUP_MIN_SPACE_UM} um or more "
+            f"inside one box on GDS layer {PAD_PLATE[0]}/{PAD_PLATE[1]}"
+        )
+    return under[0].bbox()
+
+
+def pad_slots(cell):
+    """Slots the pad cell's own PAD_PLATE_METALS leave under its bond opening,
+    {GDS layer: count}: the open pieces narrower than CUP.3's minimum space,
+    one marker each."""
+    ly = cell.layout()
+    opening = kdb.Region(cell.begin_shapes_rec(ly.layer(*PAD_OPENING))).merged()
+    slots = {}
+    for ld in PAD_PLATE_METALS:
+        rails = kdb.Region(cell.begin_shapes_rec(ly.layer(*ld))).merged()
+        slots[ld] = sum(
+            min(piece.bbox().width(), piece.bbox().height()) * ly.dbu < CUP_MIN_SPACE_UM
+            for piece in (opening - rails).each()
+        )
+    return slots
+
+
+def add_pad_plates(top, pinmap):
+    """Close every placed bond pad's slots at the die level (#536): the foundry
+    plate's outline on each PAD_PLATE_METALS in the top cell. Nothing is drawn
+    outside the outline the foundry pad already has on each of those metals."""
+    ly = top.layout()
+    for inst in routing.instances(top, pinmap).values():
+        if inst.cell.name not in ALLOWED_PAD_CELLS:
+            continue
+        plate = inst.trans * pad_plate(inst.cell)
+        for ld in PAD_PLATE_METALS:
+            top.shapes(ly.layer(*ld)).insert(plate)
+
+
+def pad_plate_shapes(ly, top, pinmap):
+    """The die's pad plates as shape handles: (slot, GDS layer, shape) for
+    every top-level shape on a PAD_PLATE_METALS that overlaps a bond pad's
+    plate. Collect them before deleting any."""
+    for slot, inst in routing.instances(top, pinmap).items():
+        if inst.cell.name not in ALLOWED_PAD_CELLS:
+            continue
+        plate = inst.trans * pad_plate(inst.cell)
+        for ld in PAD_PLATE_METALS:
+            for shape in top.shapes(ly.layer(*ld)).each_overlapping(plate):
+                yield slot, ld, shape
+
+
 def check_seal_ring(ly, top, pinmap):
     """One ring instance spanning the slot; its marker one closed polygon that
     fills the generator's edge band along all four edges (corners chamfered)."""
@@ -754,6 +842,55 @@ def check_die_density(ly, top, pinmap):
             }
         )
     return rows
+
+
+def check_pad_plates(ly, top, pinmap):
+    """Every bond pad is one solid plate on each PAD_PLATE_METALS in the stream,
+    and the die draws that plate itself. The plate holds the opening with
+    CUP.3's minimum space to spare, so no slot edge a CUP.3 marker needs is
+    left under any opening."""
+    drawn = {ld: kdb.Region(top.shapes(ly.layer(*ld))) for ld in PAD_PLATE_METALS}
+    metal = {ld: _region(top, ld) for ld in PAD_PLATE_METALS}
+    pads, slots, size = 0, {}, None
+    for slot, inst in routing.instances(top, pinmap).items():
+        if inst.cell.name not in ALLOWED_PAD_CELLS:
+            continue
+        foundry_plate = pad_plate(inst.cell)
+        plate = kdb.Region(inst.trans * foundry_plate)
+        size = foundry_plate
+        for ld in PAD_PLATE_METALS:
+            layer = f"{ld[0]}/{ld[1]}"
+            if not (plate - metal[ld]).is_empty():
+                raise ValueError(
+                    f"{slot}: GDS layer {layer} is not solid across its bond pad"
+                )
+            if not (plate - drawn[ld]).is_empty():
+                raise ValueError(
+                    f"{slot}: the die does not draw its bond pad plate on GDS layer {layer}"
+                )
+        for ld, count in pad_slots(inst.cell).items():
+            if slots.setdefault(ld, count) != count:
+                raise ValueError(
+                    f"{slot}: its foundry bond pad differs from the other pads'"
+                )
+        pads += 1
+    expected = sum(len(entries) for entries in pinmap["ring_slots"].values())
+    if pads != expected:
+        raise ValueError(f"{pads} bond pads carry a plate, the ring places {expected}")
+    return {
+        "pads": pads,
+        "opening_layer": f"{PAD_OPENING[0]}/{PAD_OPENING[1]}",
+        "plate_layer": f"{PAD_PLATE[0]}/{PAD_PLATE[1]}",
+        "plate_layers": [f"{l}/{d}" for l, d in PAD_PLATE_METALS],
+        "plate_size_um": [
+            round(size.width() * ly.dbu, 3),
+            round(size.height() * ly.dbu, 3),
+        ],
+        "foundry_slots_under_opening": {
+            f"{l}/{d}": slots[(l, d)] for l, d in PAD_PLATE_METALS
+        },
+        "all_solid": True,
+    }
 
 
 def import_cell_tree(dst_ly, src_ly, src_cell_name, rename_map=None):
@@ -1092,6 +1229,7 @@ def assemble_die_top(
             place_fn,
             io_cells,
         )
+    add_pad_plates(top, pinmap)
 
     # Connect the clamp return to the VSS bus inside the R180 power pad.
     island_origin = kdb.Point(_dbu(h_start + 5 * h_pitch) + pad_w_dbu, _dbu(ry1))
@@ -1162,6 +1300,7 @@ def assemble_die_top(
     id_cells = check_id_cells(routed, physical, pinmap)
     pad_mask = check_pad_mask(routed, physical, pinmap, ws_dir)
     density = check_die_density(routed, physical, pinmap)
+    pad_plates = check_pad_plates(routed, physical, pinmap)
 
     pad_opening_count = (
         kdb.Region(top.begin_shapes_rec(ly.layer(37, 0))).merged().count()
@@ -1176,6 +1315,7 @@ def assemble_die_top(
         "seal_ring": seal_ring,
         "id_cells": id_cells,
         "pad_mask": pad_mask,
+        "pad_plates": pad_plates,
         "die_fill": {
             "cell": DIE_FILL_CELL,
             "extent_um": list(core_area),

@@ -38,10 +38,10 @@ reports have another producer than that pin, recorded in each report and in
 | `layout/die-top.sh` | Single-command build, `--verify`, `--check` and `--negative-control` driver |
 | `layout/wafer-space/` | Vendored wafer.space assets at the pinned template and precheck revisions: the golden 37/0 mask and the four CoB ID/marker cells, SHA-256 pinned in the pin map |
 | `layout/die_top.gds` | Top-level GDSII stream (`die_top`, `0.001 µm` DBU, `0,0 → 1936,2531 µm`) |
-| `layout/die_top.gds.sha256` | Sealed die with ID cells and die fill, SHA-256 `a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff` |
-| `layout/die_top.report.json` | Placement, seal ring, ID-cell boxes, pad-mask XOR, probed ports by net and metal layer, measured program-trunk sections, and die-fill shape counts and layer densities |
+| `layout/die_top.gds.sha256` | Sealed die with ID cells, die fill and bond-pad plates, SHA-256 `9d2737ccbdbfdc8e53b677eb9fbb02cf734f058cdb12c0169a605a2756aaf6a3` |
+| `layout/die_top.report.json` | Placement, seal ring, ID-cell boxes, pad-mask XOR, bond-pad plates, probed ports by net and metal layer, measured program-trunk sections, and die-fill shape counts and layer densities |
 | `layout/die_top.spice` | Populated die-level reference: all 425 instances of `die_top` (423 ring cells, the controller, the array) as pin-only black boxes, wired as the pin map intends (§ 5) |
-| `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna,-cup`), 0 violations, 27 `EF.*` rules checked |
+| `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna`, the `cup` deck included), 0 violations, 27 `EF.*` rules checked |
 | `layout/drc-die-top.antenna.report.json` | Native PDK `gf180mcu.drc` (`decks=antenna`), 0 violations |
 | `layout/drc-die-top.density.report.json` | Native PDK `gf180mcu.drc` (`decks=density`), 0 findings; klt reports the finding-free deck as `coverage_unknown` (§ 5) |
 | `layout/drc-die-top-array.native.report.json` | Native PDK DRC of the array as placed (`top: efuse_otp_array`, recorded in the report; `decks=all`): `clean`, 763 rules checked, the 27 `EF.*` rules among them (producer klayout-tools 0.10.0, not the signoff pin; § 5) |
@@ -55,7 +55,7 @@ reports have another producer than that pin, recorded in each report and in
 
 - **Slot outline:** `DIE_AREA = [0, 0, 1936, 2531] µm`, `dbu = 0.001 µm`, `PR_bndry (0/0)` drawn at `(0, 0) → (1936, 2531) µm`.
 - **Seal ring:** the pinned PDK's own generator fills the 16 µm band inside the `26.0 µm` perimeter margin (`PAD_EDGE_SPACING = 26`), which is also the `GR.2` keep-out (10 µm) from its marker. See "Seal ring, CoB ID cells and die fill" below.
-- **Pad ring (`gf180mcu_fd_io`):** 4 corner cells (`gf180mcu_fd_io__cor`, `355 × 355 µm`) + 56 pads (`75 × 350 µm`: 11 South, 17 East, 11 North, 17 West) + 2 breakers + 361 abutted ring fillers (`fill10`, `fill5`, `fill1`, `fillnc`) closing every corner-to-pad and pad-to-pad span to `0.1 µm` using LibreLane's `pad_cfg.tcl` placement (`start_h = 410.5 µm`, `pitch_h = 104.0 µm`; `start_v = 412.0 µm`, `pitch_v = 102.0 µm`). All 56 bondpad openings on layer `(37/0)` match `wafer-space/gf180mcu-precheck`'s `mask_0p5x0p5.gds` with `XOR = 0`.
+- **Pad ring (`gf180mcu_fd_io`):** 4 corner cells (`gf180mcu_fd_io__cor`, `355 × 355 µm`) + 56 pads (`75 × 350 µm`: 11 South, 17 East, 11 North, 17 West) + 2 breakers + 361 abutted ring fillers (`fill10`, `fill5`, `fill1`, `fillnc`) closing every corner-to-pad and pad-to-pad span to `0.1 µm` using LibreLane's `pad_cfg.tcl` placement (`start_h = 410.5 µm`, `pitch_h = 104.0 µm`; `start_v = 412.0 µm`, `pitch_v = 102.0 µm`). All 56 bondpad openings on layer `(37/0)` match `wafer-space/gf180mcu-precheck`'s `mask_0p5x0p5.gds` with `XOR = 0`. Under every opening `die_top` draws the foundry pad plate's outline on Metal2, Metal3 and Metal4, closing the foundry bond pad's rail slots (§ 5, "Bond-pad slots: CUP.3").
 - **Core placement (`CORE_AREA = [442, 442, 1494, 2089] µm`):**
   - `efuse_otp_array` placed at origin `(820.0, 1360.0) µm` → bbox `(799.11, 1238.00) → (1089.42, 1401.84) µm` (`290.31 × 163.84 µm`).
   - `efuse_otp_ctrl` placed at origin `(880.0, 1060.0) µm` → bbox `(880.00, 1060.00) → (1001.43, 1181.43) µm` (`121.43 × 121.43 µm`), leaving a `56.57 µm` routing channel between the controller's north-edge signal pins and the array's south-edge pins and `> 350 µm` clearance to every `CORE_AREA` boundary.
@@ -91,10 +91,10 @@ The glass opening is the golden mask's perimeter polygon exactly. All recursive 
 | COMP (`DCF.1b` ≥ 25 %, `DCF.1d` ≤ 70 %) | 27.52 % + 0.45 % | 18.71 % | 46.68 % |
 | Poly2 (`PL.8` ≥ 14 %) | 10.44 % + 0.51 % | 22.64 % | 33.59 % |
 | Metal1 (`M1.4` ≥ 30 %) | 28.36 % + 0.62 % | 24.80 % | 53.79 % |
-| Metal2 (`M2.4` ≥ 30 %) | 29.70 % + 0.59 % | 24.14 % | 54.43 % |
-| Metal3, Metal4, Metal5 (`M3.4`, `M4.4`, `M5.4` ≥ 30 %) | 46.81 %, 45.37 %, 45.36 % | none | unchanged |
+| Metal2 (`M2.4` ≥ 30 %) | 30.43 % + 0.59 % | 24.14 % | 55.16 % |
+| Metal3, Metal4, Metal5 (`M3.4`, `M4.4`, `M5.4` ≥ 30 %) | 47.54 %, 46.09 %, 45.36 % | none | unchanged |
 
-The die fill holds 25,470 COMP, 25,470 Poly2, 33,784 Metal1 and 34,206 Metal2 shapes. Without it the sealed die still misses `M1.4` (28.99 %) and `PL.8` (10.95 %), while the seal ring alone carries Metal2 to 30.29 %; without ring and fill it misses `M1.4`, `M2.4` and `PL.8`, the three baseline categories. `check_die_density` measures the deck's ratios on every build and refuses a layer outside its bounds.
+The die fill holds 25,470 COMP, 25,470 Poly2, 33,784 Metal1 and 34,206 Metal2 shapes. Without it the sealed die still misses `M1.4` (28.99 %) and `PL.8` (10.95 %), while the seal ring and the bond-pad plates carry Metal2 to 31.02 %; without ring and fill it misses `M1.4`, `M2.4` and `PL.8`, the three baseline categories. `check_die_density` measures the deck's ratios on every build and refuses a layer outside its bounds.
 
 ## 3. Pad list and pin map (11 assigned pads on the 56-pad ring)
 
@@ -214,11 +214,11 @@ The width check merges the streamed trunk with the placed array's Metal4 program
 
 ## 5. Top-level DRC and LVS results (and `klayout-tools` findings)
 
-Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every report in this section names the same stream, `layout/die_top.gds` SHA-256 `a3875415…`, and `layout/die-top.sh --check` fails if the input digest any of them records is another. `scripts/ci/check_report_inputs.py` gates the same digest in CI.
+Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every report in this section names the same stream, `layout/die_top.gds` SHA-256 `9d2737cc…`, and `layout/die-top.sh --check` fails if the input digest any of them records is another. `scripts/ci/check_report_inputs.py` gates the same digest in CI.
 
 | Check | Producer | Report | Verdict | Notes |
 |---|---|---|---|---|
-| Native DRC (geometry + `EF.*`) | klt 0.9.2 (pin) | `layout/drc-die-top.native.report.json` | **`clean`** (0 violations) | All **27 `EF.*` rules** (`EF.01`..`EF.22b`) verified checked, together with the seal ring's `GR.1`..`GR.11`, the dummy-metal `DM1.2b`..`DM5.8`, the dummy COMP and Poly2 `DCF.*`/`DPF.*` rules and the `ndmy`/`pmndmy` grid rules the ID cells fall under |
+| Native DRC (geometry + `EF.*` + `CUP.*`) | klt 0.9.2 (pin) | `layout/drc-die-top.native.report.json` | **`clean`** (0 violations) | All **27 `EF.*` rules** (`EF.01`..`EF.22b`) verified checked, together with the seal ring's `GR.1`..`GR.11`, the dummy-metal `DM1.2b`..`DM5.8`, the dummy COMP and Poly2 `DCF.*`/`DPF.*` rules, the `ndmy`/`pmndmy` grid rules the ID cells fall under and the circuit-under-pad rules `CUP.2`/`CUP.3` (below) |
 | Native Antenna | klt 0.9.2 (pin) | `layout/drc-die-top.antenna.report.json` | **`clean`** (0 violations) | 24 antenna categories checked |
 | Native Density | klt 0.9.2 (pin) | `layout/drc-die-top.density.report.json` | **0 findings** (`coverage_unknown`) | klt cannot report this deck `clean` (gap 4 below). `layout/die-top.sh --verify` gates the run on zero findings after a negative control: the same stream without seal ring and die fill draws `M1.4`, `M2.4` and `PL.8`. |
 | In-die Controller LVS | klt 0.9.2 (pin) | `layout/lvs-die-top-ctrl.report.json` | **`match`** (`power: match`) | Verifies the placed controller inside `die_top.gds` against `efuse_otp_ctrl.asbuilt.v` |
@@ -227,6 +227,40 @@ Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every 
 | **Placed-array LVS** | klt `0.9.3.dev5717+g25da22a11805` (candidate) | `layout/lvs-die-top-array.report.json` | **`match`** (0 errors) | 53 nets and 84 devices paired, 4 layout and 4 reference fuses, against `design/variant-2x2/efuse_otp_array.spice` |
 | Die-level runset probe | klt 0.9.2 (pin) | `layout/lvs-die-top-probe.report.json` | `mismatch` (a probe) | The PDK runset recognizes the 4 placed eFuses; its supply-pin walk records the two `DVDD` nets (below) |
 | Power-audit declaration | klt 0.9.2 (pin) | `layout/lvs-die-top-power.refusal.json` | refused (exit 1) | The probe's request with `options.power_connectivity.expected_nets`: the runset engine takes no such option (below) |
+
+### Bond-pad slots: CUP.3 (#536)
+
+**What the rule checks.** `rule_decks/cup.rb` of the pinned deck (lines 48–51): for each metal level, the drawn metal that interacts with `pad` and not with `guard_ring_mk`, then `notch(1.um)` on it, and every notch edge pair that still interacts with `pad` is a `CUP.3` marker. Metal carrying a bond opening may have no slot narrower than 1 µm, and metal under a `guard_ring_mk` is the rule's only exemption. `CUP.2`, the 1 µm width check on the same metal (lines 43–46), fired neither before the change nor after.
+
+**Cause: the foundry cell itself.** Every marker sits inside `Bondpad_5LM`, the bond pad that each of the six pad cells of `gf180mcu_fd_io` instantiates. The cell is a solid Metal5 plate (81/0, `(-2, 0) → (66, 65.325) µm` in its own coordinates) over Metal2, Metal3 and Metal4 drawn as rails: 1.7 µm stripes on a 2 µm pitch, so 0.3 µm slots, under the 60 × 60 µm `pad` opening (37/0) at `(2, 2) → (62, 62) µm`. Under the opening each of the three metals leaves 29 open pieces narrower than 1 µm: 28 of 0.3 µm between stripes and one of 0.96 µm to the last rail. The 1.34 µm gap to the first rail passes the rule. The foundry cells carry no `167/5`. No die-level metal of this design lay under any opening before the change, and the library file alone draws the same markers: `libs.ref/gf180mcu_fd_io/gds/gf180mcu_fd_io.gds` (SHA-256 `74c7932a…`), top `gf180mcu_fd_io__bi_24t`, `decks=cup`: 87 markers, 29 per metal.
+
+**Baseline.** Build base `00571531f1aa`, `layout/die_top.gds` SHA-256 `a387541597fe…`, KLayout 0.30.12, deck SHA-256 `e7c7d259…` (open_pdks `f6eeac7d…`), measured 2026-12-06:
+
+```sh
+klayout -b -r "$PDK_ROOT/gf180mcuC/libs.tech/klayout/tech/drc/gf180mcu.drc" \
+  -rd input="$PWD/layout/die_top.gds" -rd report="$PWD/check.lyrdb" \
+  -rd topcell=die_top -rd variant=gf180mcuC -rd decks=cup \
+  -rd threads=1 -rd workers=2 -rd run_mode=deep
+```
+
+| Run mode | Metal2 | Metal3 | Metal4 | Total |
+|---|---:|---:|---:|---:|
+| `deep`, the command above | 377 | 29 | 29 | **435** |
+| `flat` | 1624 | 1624 | 1624 | 4872 |
+
+`flat` is the geometric count: 56 pads × 29 slots × 3 metals. `deep` counts one item per cell context, not per placed instance, and attributes them 261 to `die_top`, 29 to each of `gf180mcu_fd_io__bi_24t`, `__asig_5p0`, `__in_c` and `__in_s`, and 58 to `Bondpad_5LM` (Metal3 and Metal4), whatever each cell's instance count. The per-metal counts come from the same deck run with `cup.rb`'s category suffixed per level in a scratch copy; the shipped deck merges the levels into `CUP.3`.
+
+**Fix: the die closes the slots; the pad cells stay as released.** Under each of the 56 bond openings `layout/gen_die_top.py` (`add_pad_plates`) draws the foundry plate's outline, `68 × 65.325 µm`, on Metal2, Metal3 and Metal4 in `die_top`: 168 boxes. Each lies inside its pad cell and is the bounding box of the foundry metal it closes, so no metal moves outside the outline the pad already had on that layer. The plate is solid over its opening and at least 1 µm around it, so no edge a `CUP.3` marker needs is left under any opening. `check_pad_plates` asserts this on the streamed GDS at every build (each pad solid on all three metals, the plate drawn by the die itself, the same 29 foundry slots under every pad) and records it as `pad_plates` in `layout/die_top.report.json`. The plates add 0.73 % of the die area to each of the three metals (§ 2).
+
+**Evidence on the repaired die** (`layout/die_top.gds` SHA-256 `9d2737cc…`):
+
+| Check | Result |
+|---|---|
+| `layout/drc-die-top.native.report.json`, `decks=all,-density,-antenna` | `clean`, 0 violations, 739 rules checked: the previous 737 plus `CUP.2` and `CUP.3` |
+| CUP negative control, `layout/die-top.sh --verify` step 1b | A scratch copy without its 168 plates is refused by `check_pad_plates`, and the `cup` deck on it draws `CUP.3` 435 times, the baseline count |
+| Publish selection `all`: the command above with `-rd decks=all`, one run | `DRC RESULT: SUCCESS (0 violations)`; `CUP.3`, `M1.4`, `M2.4` and `PL.8`: 0 each |
+| Density negative control, unchanged | The stream without seal ring and die fill still draws `M1.4`, `M2.4` and `PL.8` |
+| `layout/test_die_top.py` `PadPlateTests` | The 29 slots per metal in every pad cell as committed, the solid plates and the report, and the refusal of an unplated pad, whether it keeps its slots or is plated inside the foundry cell |
 
 ### Die-level LVS against the populated reference (#524)
 
@@ -286,7 +320,7 @@ The two placed-array reports select the `efuse_otp_array` cell inside `layout/di
 
 ### Replay
 
-`layout/die-top.sh --check` rebuilds the stream, the report and the reference and compares all three byte for byte. It then replays all eight reports of this section with the producer that wrote it, with no file-existence guard: `klt drc --check` or `klt lvs --check` names a missing report and exits nonzero itself. The placed-array LVS is replayed by fresh compares of the intact die and both of its controls (`layout/check_fuse_lvs.py --placed`). It then asks the pinned klt for the power-audit declaration again and requires the recorded refusal, byte for byte. Last it re-asserts, on the committed reports, the die digest each one names and what each verdict is: the three die DRC decks and the placed array's top and 27 `EF.*` rules; the controller's `match` with power `match`; the die-level compare's `match` with both tops resolved, every reference net paired once, the controller and the array among the compared instances, and `vprog`, `vdd33` and `vss` on three different extracted nets; the placed array's `match` with four layout and four reference fuses; and the probe's diagnostic, one `power.inconsistent_pin_net` finding on `DVDD` whose single-instance net is a `gf180mcu_fd_io__dvdd`. Negative control: with any one of the eight reports moved aside, `--check` exits 1 and names the file; restored, it exits 0.
+`layout/die-top.sh --check` rebuilds the stream, the report and the reference and compares all three byte for byte. It then replays all eight reports of this section with the producer that wrote it, with no file-existence guard: `klt drc --check` or `klt lvs --check` names a missing report and exits nonzero itself. The placed-array LVS is replayed by fresh compares of the intact die and both of its controls (`layout/check_fuse_lvs.py --placed`). It then asks the pinned klt for the power-audit declaration again and requires the recorded refusal, byte for byte. Last it re-asserts, on the committed reports, the die digest each one names and what each verdict is: the three die DRC decks (the native one with `CUP.2` and `CUP.3` among the rules it checked) and the placed array's top and 27 `EF.*` rules; the controller's `match` with power `match`; the die-level compare's `match` with both tops resolved, every reference net paired once, the controller and the array among the compared instances, and `vprog`, `vdd33` and `vss` on three different extracted nets; the placed array's `match` with four layout and four reference fuses; and the probe's diagnostic, one `power.inconsistent_pin_net` finding on `DVDD` whose single-instance net is a `gf180mcu_fd_io__dvdd`. Negative control: with any one of the eight reports moved aside, `--check` exits 1 and names the file; restored, it exits 0.
 
 **`klayout-tools` gaps observed and tracked (generic issues filed without design detail):**
 1. **Curated `klt drc --deck gf180mcu`:** Does not include `EF.*` rules (only native `gf180mcu.drc` checks `EF.01`..`EF.22b`), and flattens all ~50M contact/via shapes across the 56 foundry pad cells (timing out past 180 s; tracked in `2AMLogic/klayout-tools#8307`). Native `klt drc --engine klayout` in `run_mode=deep` completes cleanly in ~2m22s.
@@ -341,7 +375,7 @@ klayout -b -zz -r scripts/klayout/zero_area.drc -rd input="$GDS" -rd topcell=die
 | CoB ID & marker cells (`qrcode_id`, `shuttle_id`, `project_id`, `marker`) (`generate_id.py --cob`) | **met** (placement); **open** (contents) | Each instantiated once at its required box (§ 2); the ID step passes with test ID `FEEDFACE`. **Open item:** no wafer.space slot or ID is assigned as of 2026-12-05, so the three ID cells carry the template's placeholder content. They must be regenerated with the assigned ID before submission; a passing precheck with the placeholder in place is not a final result (tracked on #525) |
 | CoB pad mask match against `mask_0p5x0p5.gds` (`check_mask.drc`) | **met** | `Success: Pad mask matches!`; XOR empty on all 57 polygons, also on every build |
 | Zero-area polygons (`zero_area.drc`) | **met** | 0 items from the upstream deck run on the sealed die |
-| KLayout DRC (`gf180mcu.drc`, `all,-density,-antenna,-cup`, incl. 27 `EF.*` rules) | **met** | `layout/drc-die-top.native.report.json`: `clean`, `0` violations |
+| KLayout DRC (`gf180mcu.drc`, `all,-density,-antenna`, incl. 27 `EF.*` rules and `CUP.2`/`CUP.3`) | **met** | `layout/drc-die-top.native.report.json`: `clean`, `0` violations |
 | KLayout Antenna (`gf180mcu.drc`, `decks=antenna`) | **met** | `layout/drc-die-top.antenna.report.json`: `clean`, `0` violations |
 | KLayout Density (`gf180mcu.drc`, `decks=density`) | **met** | `layout/drc-die-top.density.report.json`: 0 findings (reported `coverage_unknown`, § 5); the stream without seal ring and die fill draws `M1.4`, `M2.4` and `PL.8` |
 | Magic DRC (`Magic.DRC`, advisory `ERROR_ON_MAGIC_DRC=False`) | **not checked** | Magic not run in this repo's `klt` flow |
