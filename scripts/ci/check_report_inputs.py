@@ -44,8 +44,9 @@ is separately regenerated -- is specific to reports that live beside their
 streams in a regenerated tree, and layout/variant-2x2/ has exactly that
 shape: pnr-report.json sits beside efuse_otp_ctrl.gds, and
 rtl/variant-2x2/run.sh regenerates both in place. This checker verifies the
-P&R report's netlist hash; the variant DEF and as-built Verilog published
-beside it are gated by bytes in scripts/ci/check_variant_outputs.py (#479).
+P&R report's netlist hash; the variant DEF, as-built Verilog and GDS
+published beside it are gated by bytes in
+scripts/ci/check_variant_outputs.py (#479, #541).
 sim/**/records/**/report.json bundle their own netlist
 inside their own append-only record directory, so a record's
 report<->stream pair cannot drift once written (all such pairs match as of

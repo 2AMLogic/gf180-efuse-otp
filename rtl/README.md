@@ -127,8 +127,8 @@ rtl/variant-2x2/run.sh           # synth, place and route, STA and bench; publis
                                  # rtl/, layout/, sta/ and verification/ variant-2x2 directories,
                                  # the as-built netlist with a .sha256 sidecar
 rtl/variant-2x2/run.sh --check   # netlist compared as rtl/regen-gl.sh --check does, klt --check
-                                 # on the P&R report, GDS sha256 and dbu, the published DEF and
-                                 # as-built netlist hashed against their recorded digests
+                                 # on the P&R report, GDS sha256 and dbu, the published DEF,
+                                 # as-built netlist and GDS hashed against their recorded digests
                                  # (scripts/ci/check_variant_outputs.py, the check:ci term), STA
                                  # and bench reports re-gated (not replayed)
 ```

@@ -10,8 +10,8 @@
 #                                     as rtl/regen-gl.sh --check does, klt --check
 #                                     on the P&R report (input and deck hashes),
 #                                     the GDS sha256 and declared dbu, the
-#                                     published DEF and as-built netlist hashed
-#                                     against their recorded digests
+#                                     published DEF, as-built netlist and GDS
+#                                     hashed against their recorded digests
 #                                     (scripts/ci/check_variant_outputs.py, the
 #                                     check:ci term; nothing is rewritten), and
 #                                     the committed STA and bench reports re-gated

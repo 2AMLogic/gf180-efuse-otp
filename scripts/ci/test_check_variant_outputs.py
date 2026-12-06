@@ -19,6 +19,10 @@ VARIANT_DIRS = ("layout/variant-2x2", "sta/variant-2x2", "verification/variant-2
 
 DEF = b"DESIGN efuse_otp_ctrl ;\nEND DESIGN\n"
 ASBUILT = b"module efuse_otp_ctrl; endmodule\n"
+GDS = b"\x00\x06\x00\x02\x00\x05"
+OUTPUTS = (cvo.DEF, cvo.ASBUILT, cvo.GDS)
+SIDECARS = ((cvo.ASBUILT_SHA256, ASBUILT, "efuse_otp_ctrl.asbuilt.v"),
+            (cvo.GDS_SHA256, GDS, "efuse_otp_ctrl.gds"))
 
 
 def sha(data):
@@ -37,14 +41,15 @@ def sta_report(recorded=None, def_path=cvo.DEF, scope="repo", role="layout"):
 
 
 def sidecar(data=ASBUILT, name="efuse_otp_ctrl.asbuilt.v", mode=" "):
-    """A sha256sum record for the netlist in text or binary mode."""
+    """A sha256sum record for data's file in text or binary mode."""
     return f"{sha(data)} {mode}{name}\n"
 
 
 def clean_tree():
-    return {cvo.DEF: DEF, cvo.ASBUILT: ASBUILT,
+    return {cvo.DEF: DEF, cvo.ASBUILT: ASBUILT, cvo.GDS: GDS,
             cvo.STA_REPORT: sta_report(),
-            cvo.ASBUILT_SHA256: sidecar()}
+            cvo.ASBUILT_SHA256: sidecar(),
+            cvo.GDS_SHA256: sidecar(GDS, "efuse_otp_ctrl.gds")}
 
 
 def make_tree(case, files):
@@ -80,6 +85,7 @@ done
 printf 'DESIGN efuse_otp_ctrl ;\\nEND DESIGN\\n' > "$dir/efuse_otp_ctrl.def"
 printf 'module efuse_otp_ctrl; endmodule\\n' > "$dir/efuse_otp_ctrl.asbuilt.v"
 : > "$dir/efuse_otp_ctrl.gds"
+(cd "$dir" && sha256sum efuse_otp_ctrl.gds > efuse_otp_ctrl.gds.sha256)
 """
 STA = """#!/usr/bin/env bash
 report="" def="" mode=write
@@ -163,9 +169,10 @@ class Test(unittest.TestCase):
     def test_clean_tree_passes(self):
         rc, out = self.run_main(clean_tree())
         self.assertEqual(rc, 0, out)
-        self.assertIn("2 published 2 x 2 output hash(es) match", out)
+        self.assertIn("3 published 2 x 2 output hash(es) match", out)
         for pair in (f"{cvo.STA_REPORT} -> {cvo.DEF}",
-                     f"{cvo.ASBUILT_SHA256} -> {cvo.ASBUILT}"):
+                     f"{cvo.ASBUILT_SHA256} -> {cvo.ASBUILT}",
+                     f"{cvo.GDS_SHA256} -> {cvo.GDS}"):
             self.assertIn(pair, out)
 
     def test_recorded_digest_without_the_sha256_prefix_compares_equal(self):
@@ -173,8 +180,8 @@ class Test(unittest.TestCase):
         rc, out = self.run_main(files)
         self.assertEqual(rc, 0, out)
 
-    def test_one_byte_added_to_either_output_fails_naming_it(self):
-        for output in (cvo.DEF, cvo.ASBUILT):
+    def test_one_byte_added_to_any_output_fails_naming_it(self):
+        for output in OUTPUTS:
             with self.subTest(output=output):
                 files = clean_tree()
                 files[output] += b"\n"
@@ -186,7 +193,7 @@ class Test(unittest.TestCase):
                 self.assertEqual(rc, 0, out)
 
     def test_missing_output_fails_naming_it(self):
-        for output in (cvo.DEF, cvo.ASBUILT):
+        for output in OUTPUTS:
             with self.subTest(output=output):
                 files = clean_tree()
                 del files[output]
@@ -201,10 +208,12 @@ class Test(unittest.TestCase):
         no_hash = {**files, cvo.STA_REPORT: {
             "geometry_source": "routed", "def_path": files[cvo.STA_REPORT]["def_path"]}}
         no_sidecar = {k: v for k, v in files.items() if k != cvo.ASBUILT_SHA256}
+        no_gds_sidecar = {k: v for k, v in files.items() if k != cvo.GDS_SHA256}
         for label, reference, output, tree in (
                 ("no STA report", cvo.STA_REPORT, cvo.DEF, no_report),
                 ("no content hash", cvo.STA_REPORT, cvo.DEF, no_hash),
-                ("no sidecar", cvo.ASBUILT_SHA256, cvo.ASBUILT, no_sidecar)):
+                ("no sidecar", cvo.ASBUILT_SHA256, cvo.ASBUILT, no_sidecar),
+                ("no GDS sidecar", cvo.GDS_SHA256, cvo.GDS, no_gds_sidecar)):
             with self.subTest(case=label):
                 rc, out = self.run_main(tree)
                 self.assertEqual(rc, 1, out)
@@ -235,24 +244,38 @@ class Test(unittest.TestCase):
                 self.assertIn(cvo.DEF, out)
 
     def test_binary_mode_sidecar_passes(self):
-        rc, out = self.run_main({**clean_tree(), cvo.ASBUILT_SHA256: sidecar(mode="*")})
-        self.assertEqual(rc, 0, out)
+        for sidecar_path, data, name in SIDECARS:
+            with self.subTest(sidecar=sidecar_path):
+                rc, out = self.run_main({**clean_tree(),
+                                         sidecar_path: sidecar(data, name, "*")})
+                self.assertEqual(rc, 0, out)
 
-    def test_sidecar_must_be_one_sha256sum_line_naming_the_netlist(self):
-        for label, text in (
-            ("names another file", sidecar(name="efuse_otp_ctrl.gds")),
-            ("trailing space", sidecar(name="efuse_otp_ctrl.asbuilt.v ")),
-            ("leading space", sidecar(name=" efuse_otp_ctrl.asbuilt.v")),
-            ("no digest", "  efuse_otp_ctrl.asbuilt.v\n"),
-            ("short digest", "abc  efuse_otp_ctrl.asbuilt.v\n"),
-            ("two lines", sidecar() + sidecar()),
-            ("empty", ""),
-        ):
-            with self.subTest(case=label):
-                rc, out = self.run_main({**clean_tree(), cvo.ASBUILT_SHA256: text})
-                self.assertEqual(rc, 1, out)
-                self.assertEqual(out.count("FAIL: "), 1, out)
-                self.assertIn(f"FAIL: {cvo.ASBUILT_SHA256}: ", out)
+    def test_sidecar_must_be_one_sha256sum_line_naming_its_file(self):
+        for sidecar_path, name, other in (
+                (cvo.ASBUILT_SHA256, "efuse_otp_ctrl.asbuilt.v", "efuse_otp_ctrl.gds"),
+                (cvo.GDS_SHA256, "efuse_otp_ctrl.gds", "efuse_otp_ctrl.asbuilt.v")):
+            for label, text in (
+                    ("names another file", sidecar(name=other)),
+                    ("trailing space", sidecar(name=name + " ")),
+                    ("leading space", sidecar(name=" " + name)),
+                    ("no digest", f"  {name}\n"),
+                    ("short digest", f"abc  {name}\n"),
+                    ("two lines", sidecar(name=name) * 2),
+                    ("empty", ""),
+            ):
+                with self.subTest(sidecar=sidecar_path, case=label):
+                    rc, out = self.run_main({**clean_tree(), sidecar_path: text})
+                    self.assertEqual(rc, 1, out)
+                    self.assertEqual(out.count("FAIL: "), 1, out)
+                    self.assertIn(f"FAIL: {sidecar_path}: ", out)
+
+    def test_a_sidecar_naming_the_gds_cannot_vouch_with_the_netlist_digest(self):
+        files = {**clean_tree(),
+                 cvo.GDS_SHA256: f"{sha(ASBUILT)}  efuse_otp_ctrl.gds\n"}
+        rc, out = self.run_main(files)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(out.count("FAIL: "), 1, out)
+        self.assertIn(f"FAIL: {cvo.GDS}: ", out)
 
     def test_driver_publishes_the_sidecar_and_check_mode_only_reads(self):
         root = make_driver_tree(self)
@@ -262,9 +285,10 @@ class Test(unittest.TestCase):
         clean = published(root)
         rc, out = run_driver(root, "--check")
         self.assertEqual(rc, 0, out)
+        self.assertIn(f"{cvo.GDS_SHA256} -> {cvo.GDS}", out)
         self.assertEqual(published(root), clean)
 
-        for output in (cvo.DEF, cvo.ASBUILT):
+        for output in OUTPUTS:
             with self.subTest(output=output):
                 with (root / output).open("ab") as stream:
                     stream.write(b"\n")
