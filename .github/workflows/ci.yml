@@ -223,3 +223,26 @@ jobs:
         run: |
           layout/check_via2_landing.sh
           layout/check_via2_landing.sh layout/efuse_otp_ctrl.gds
+
+      - name: CUP census is pinned inside the foundry pad openings
+        # layout/drc-die-top.cup-census.report.json counts the CUP.3 markers
+        # the native deck draws on the die, which the pass verdict excludes as
+        # the wafer.space precheck does (#540). No PDK and no deck run here:
+        # the census is checked against the stream it stands on. Every marker
+        # is re-traced on layout/die_top.gds with the pinned klt's python (it
+        # must lie inside a Bondpad_5LM bond opening and be drawn by that cell
+        # alone), its GDS digest must equal the sidecar and the stream, and its
+        # count and digest must equal the figures pinned for that die.
+        run: |
+          . signoff/klt.sh
+          klt_python -I layout/cup_census.py --check
+
+      - name: CUP census negative controls
+        # Proves each gate can fail on its own: the same slots re-attributed to
+        # the pad cells (a well-formed census with another count) are refused
+        # by the pin on the unchanged die, a marker injected outside every bond
+        # opening is refused by the trace even against its own figures, and a
+        # census naming another die is refused.
+        run: |
+          . signoff/klt.sh
+          klt_python -I layout/cup_census.py --negative-control
