@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 """efuse_rowdrv / efuse_coldrv routing, built from efuse_ls and leaf devices.
 
-rowdrv_cell and coldrv_cell, and the driver-specific tracks, taps and lanes
-they draw (see layout/README.md, "efuse_rowdrv / efuse_coldrv routing").
-efuse_comp and efuse_sense (route_sense.py) reuse the coldrv planes and
-pitches: SUPPLY, CD_SHIFT and CD_TRACK_PITCH; efuse_otp_array's top routing
-(route_array.py) taps the rails at CD_RAIL_Y.
+rowdrv_cell and coldrv_cell draw the driver rows (see layout/README.md,
+"efuse_rowdrv / efuse_coldrv routing"). coldrv_cell shares its pin and
+channel routing with efuse_comp and efuse_sense (route_sense.py).
+efuse_otp_array's top routing (route_array.py) taps the rails at CD_RAIL_Y.
 """
 
 import klayout.db as kdb
 
-from analog_core import (DBU_UM, GAP_UM, LS_M2, LS_M3, LS_PAD2, LS_VIA2, LS_W2,
-                         LS_W3N, gs)
+from analog_core import DBU_UM, GAP_UM, LS_M2, LS_M3, LS_PAD2, LS_W2, LS_W3N, SUPPLY, gs
 from route_ls import _ls_vstrip
+from route_sense import _row_channels, _unit_pins
 
 # efuse_coldrv routing (see coldrv_cell and layout/README.md, "efuse_coldrv routing").
-SUPPLY = ("vdd33", "vprog", "vss")
-CD_SHIFT = 0.16  # S lane west / D lane east of the pin, so a device's three lanes sit 0.59 um apart
-CD_TRACK_PITCH = 0.72  # M2 signal tracks above the device row (0.42 um wide)
 CD_RAIL_Y = {"vss": -1.5, "vdd33": -2.22, "vprog": -2.94}  # M2 supply rails below the row
 CD_LANE_PITCH = 0.72  # M3 lanes added beside the efuse_ls instance
 CD_LS_RAIL_END = 16.0  # east end of efuse_ls's vss rail (ls_cell)
@@ -39,6 +35,10 @@ def rowdrv_cell(b, subckt):
         b._label(cell, net, lp[iname][port][0], lp[iname][port][1])
     b.cells[subckt] = cell
     return cell
+
+
+def _coldrv_lane(b, cell, x, y0, y1, land0, land1):
+    _ls_vstrip(b, cell, x, y0, y1, LS_W3N, land0=land0, land1=land1)
 
 
 def coldrv_cell(b, subckt):
@@ -106,56 +106,16 @@ def coldrv_cell(b, subckt):
         dx, dy = b.place(cell, child, col, 0.0)
         pt = {p["name"]: (gs(dx + p["x_um"]), gs(dy + p["y_um"]), p["width_um"])
               for p in rep["ports"]}
-        d, g, s, bb = inst["nodes"]
         if iname == "XMdrv":
             mdrv_straps.append((pt["TAP_S"][0], pt["U0_S"][1], pt["U0_D"][1]))
-        if s == bb and bb in SUPPLY:
-            b._m1_ring_bridge(cell, pt["U0_S"], pt["TAP_W"])
-        else:
-            assert s not in SUPPLY, f"{iname}: supply source off its body"
-            sp = pt["U0_S"]
-            b._stack(cell, sp[0], sp[1], gs(sp[0] - CD_SHIFT), via2=False)
-            net_pins.setdefault(s, []).append((gs(sp[0] - CD_SHIFT), sp[1], True))
-            label_at.setdefault(s, (sp[0], sp[1]))
-        for net, port, sh in ((d, "U0_D", CD_SHIFT), (g, "U0_G", 0.0)):
+        for net, port in zip(inst["nodes"][:2], ("U0_D", "U0_G")):
             assert net not in SUPPLY, f"{iname}: supply on {port}"
-            p = pt[port]
-            b._stack(cell, p[0], p[1], gs(p[0] + sh), via2=False)
-            net_pins.setdefault(net, []).append((gs(p[0] + sh), p[1], True))
-            label_at.setdefault(net, (p[0], p[1]))
-        tp = pt["TAP_S"]
-        taps.append((bb, tp[0], tp[1], True))
-        label_at.setdefault(bb, (tp[0], tp[1]))
+        _unit_pins(b, cell, {"iname": iname, "inst": inst, "pt": pt}, net_pins, taps, label_at)
 
     # -- tracks above, rails below
-    y = gs(lst + 1.5)
-    track_y = {}
-    for net, pins in net_pins.items():
-        if len(pins) < 2:
-            continue
-        track_y[net] = y
-        xs = [p[0] for p in pins]
-        b._box(cell, LS_M2, min(xs) - LS_W2 / 2, y - LS_W2 / 2, max(xs) + LS_W2 / 2, y + LS_W2 / 2)
-        for lx, y0, pad in pins:
-            # land0 only where _stack left an M2 pad for the cut to land on
-            _ls_vstrip(b, cell, lx, y0, y, LS_W3N, land0=pad, land1=True)
-            if pad:
-                b._cut(cell, LS_VIA2, lx, y0)
-            b._cut(cell, LS_VIA2, lx, y)
-        y = gs(y + CD_TRACK_PITCH)
-    for net, tx, ty, pad in taps:
-        ry = CD_RAIL_Y[net]
-        if pad:
-            b._stack(cell, tx, ty)
-        else:
-            b._cut(cell, LS_VIA2, tx, ty)
-        _ls_vstrip(b, cell, tx, ty, ry, LS_W3N, land0=True, land1=True)
-        b._cut(cell, LS_VIA2, tx, ry)
-        rail_x[net].append(tx)
-    for net, xs in rail_x.items():
-        lo = min(xs + ([CD_LS_RAIL_END - 1.0] if net == "vss" else []))
-        ry = CD_RAIL_Y[net]
-        b._box(cell, LS_M2, lo - LS_W2 / 2, ry - LS_W2 / 2, max(xs) + LS_W2 / 2, ry + LS_W2 / 2)
+    rail_x["vss"].append(CD_LS_RAIL_END - 1.0)  # overlap the efuse_ls rail
+    track_y = _row_channels(b, cell, net_pins, taps, rail_x, gs(lst + 1.5),
+                            rails=CD_RAIL_Y, lane=_coldrv_lane)
     for net, (lx, ly) in label_at.items():
         b._label(cell, net, lx, ly)
     b.cd_ports = {"net_pins": net_pins, "label_at": label_at,

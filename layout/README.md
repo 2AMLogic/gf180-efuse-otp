@@ -124,8 +124,8 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `gen_efuse_otp.py` | Generator entry point: the CLI, `build`, hierarchy assembly, fuse verification, export and reporting (#340 split it out of the former single file). Reads the netlist; one cell per subcircuit, named as the subcircuit. The routing itself is drawn by the per-cell router modules below, which `build` calls in dependency order with one shared `Builder`. The working grid stays klt's 0.0005 µm (the 0.005 µm rule grid and the import rescale are stated in source dbu); at the final write `dbu_export.coarsen` exports at the foundry 0.001 µm (#311), the emitted stream is read back, the fuse comparison re-run on it and its actual dbu reported. |
 | `analog_core.py` | The shared core: the SPICE parser, `masters` and `Klt`; the grid and shared routing-layer constants; and `Builder` — leaf generation (MOS from `klt gen mos_array` at the netlist W and L; the fuse as the PDK primitive; the resistors as `klt gen res_array` strips at the netlist's stated `r_length`/`r_width`, see "Resistors" below), implant growth, the placement contract (`footprint`, `place`, `size`) and the shared box/cut/label/stack drawing primitives. |
 | `route_ls.py` | Router module: draws `efuse_ls` (`ls_cell`) — the level-shifter floorplan and its signal, supply and label helpers. |
-| `route_drivers.py` | Router module: draws `efuse_rowdrv` and `efuse_coldrv` (`rowdrv_cell`, `coldrv_cell`) from the routed `efuse_ls` and leaf devices, with the driver-specific tracks, taps and lanes. |
-| `route_sense.py` | Router module: draws `efuse_comp` and `efuse_sense` (`comp_cell`, `sense_cell`) — one row, lanes up, tracks above, rails below, on the coldrv planes and pitches. |
+| `route_drivers.py` | Draws `efuse_rowdrv` and `efuse_coldrv` from the routed `efuse_ls` and leaf devices. The column driver supplies its rail positions and via-dependent lane ends to the shared row router. |
+| `route_sense.py` | Draws `efuse_comp` and `efuse_sense`. Its `_unit_pins` and `_row_channels` helpers connect pins to tracks above the row and taps to supply rails below it for both cells and `efuse_coldrv`. |
 | `route_array.py` | Router module: draws `efuse_bitcell` and `efuse_row` (`bitcell_cell`, `array_row_cell`, M1–M3) and wires the array top `efuse_otp_array` (`route_array_top`, M2–M5, connecting the rows, as many row drivers, the column drivers and the sense block). `rows` and `cols` are arguments, the netlist's shape (`gen_efuse_otp.array_shape`): 32 × 8 here, 2 × 2 for the demo variant above. |
 | `regen-gds.sh` | Reproduce the files below with the pinned klt (`signoff/klt-pin.txt`) and PDK (`sim/pdk.json`); `--check` exits 3 on drift and also verifies the sha256 sidecar. `--dir DIR --netlist PATH` generates DIR's stream from another netlist the same way (`design/variant-2x2/run.sh`). After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
 | `fill_partitions.py` | The density-fill generator (#310): adds COMP/Poly2/Metal1–Metal5 dummy shapes (datatype 4, the layers the PDK density rules count) inside the design extent, respecting every dummy keep-out the native deck checks. Refuses (exit 5) when any of the eight density rules would still fail; writes `fill-array.report.json` / `fill-ctrl.report.json`. See "Density fill (#310)" under DRC. |
@@ -325,9 +325,10 @@ Mnra Mnrb Mpr Mnr Mrs`), 2 µm between bounding boxes. All 13 nets are drawn:
 
 ## efuse_comp / efuse_sense routing
 
-Both cells are drawn by `route_sense.py` (`comp_cell`, `sense_cell`) on one
-floorplan pattern, the same planes and pitches `coldrv_cell` established —
-`gen-compose` is not used (the `efuse_ls` section above records why).
+`comp_cell` and `sense_cell` in `route_sense.py` use the same pin and channel
+routing helpers as `coldrv_cell`. Their M3 lanes extend 0.20 µm past each
+end and their M2 supply rails carry `vss` and `vdd33`. The `efuse_ls`
+section above explains the choice of routing generator.
 
 - **`efuse_comp`** (42.16 × 18.56 µm — the cell's bounding box in the committed
   stream, guard rings included, `x = 0..42.16 µm`, `y = −2.43..16.13 µm`): the
