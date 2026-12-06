@@ -4,12 +4,17 @@
 # all at ROWS 2, COLS 2, AW 2, through the pinned klt (signoff/klt-pin.txt).
 # Decision 0009 records this as a variant, not a spec-row change, so nothing
 # here is cited under signoff/ (#469).
-#   rtl/variant-2x2/run.sh           run every stage and publish its outputs
+#   rtl/variant-2x2/run.sh           run every stage and publish its outputs, the
+#                                     as-built netlist with a .sha256 sidecar
 #   rtl/variant-2x2/run.sh --check   the mapped netlist regenerated and compared
 #                                     as rtl/regen-gl.sh --check does, klt --check
 #                                     on the P&R report (input and deck hashes),
-#                                     the GDS sha256 and declared dbu, and the
-#                                     committed STA and bench reports re-gated
+#                                     the GDS sha256 and declared dbu, the
+#                                     published DEF and as-built netlist hashed
+#                                     against their recorded digests
+#                                     (scripts/ci/check_variant_outputs.py, the
+#                                     check:ci term; nothing is rewritten), and
+#                                     the committed STA and bench reports re-gated
 #                                     from disk (neither is replayed: klt has no
 #                                     --check for them)
 # Each stage publishes into rtl/variant-2x2, layout/variant-2x2,
@@ -44,11 +49,13 @@ fi
 # ---- place and route: layout/pnr.sh's gate, on the 2 x 2 request
 if [ "$mode" = check ]; then
   layout/pnr.sh --dir "$L" --check
+  python3 -I scripts/ci/check_variant_outputs.py
 else
   layout/pnr.sh --dir "$L"
   # layout/pnr.sh asserts the published stream's declared dbu only in --check
   # mode; the variant has no attestation step, so a write run asserts it here.
   klt_python -I layout/dbu_export.py --assert-dbu "$L/efuse_otp_ctrl.gds"
+  (cd "$L" && sha256sum efuse_otp_ctrl.asbuilt.v > efuse_otp_ctrl.asbuilt.v.sha256)
 fi
 
 # ---- STA: sta/run.sh's 100 ns gate, on the 2 x 2 request
