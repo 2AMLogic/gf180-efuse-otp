@@ -80,5 +80,5 @@ from them, in `verification/variant-2x2/`, written by
 0.9.2, `schema_version: 2`): 12/12 each, and the test list shows every
 check that programs and reads all four addresses. Like the nine, they carry
 per-run `real_time_s` and log pointers, so a fresh run is compared by
-result, not by bytes. They are not cited under `signoff/` while decision
-0009 is proposed.
+result, not by bytes. They are not cited under `signoff/`: decision 0009 records
+the 2 x 2 as a shuttle demonstrator variant and does not change the spec row.

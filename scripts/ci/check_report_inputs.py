@@ -43,9 +43,9 @@ the defect guarded here -- a report rewritten in place beside a stream that
 is separately regenerated -- is specific to reports that live beside their
 streams in a regenerated tree, and layout/variant-2x2/ has exactly that
 shape: pnr-report.json sits beside efuse_otp_ctrl.gds, and
-rtl/variant-2x2/run.sh regenerates both in place. Within that subtree only
-the P&R report's netlist hash is gated here; the variant DEF and as-built
-netlist carry no integrity gate until decision 0009 (#469).
+rtl/variant-2x2/run.sh regenerates both in place. This checker verifies the
+P&R report's netlist hash. Issue #479 tracks the variant DEF and as-built
+Verilog integrity checks.
 sim/**/records/**/report.json bundle their own netlist
 inside their own append-only record directory, so a record's
 report<->stream pair cannot drift once written (all such pairs match as of

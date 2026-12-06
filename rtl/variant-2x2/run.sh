@@ -2,7 +2,8 @@
 # 2 x 2 demo variant of the controller flow (spec/demo-variant.md): synthesis,
 # place and route, STA at the 10 MHz of decision 0006 and the functional bench,
 # all at ROWS 2, COLS 2, AW 2, through the pinned klt (signoff/klt-pin.txt).
-# Decision 0009 is proposed, so nothing here is cited under signoff/ (#469).
+# Decision 0009 records this as a variant, not a spec-row change, so nothing
+# here is cited under signoff/ (#469).
 #   rtl/variant-2x2/run.sh           run every stage and publish its outputs
 #   rtl/variant-2x2/run.sh --check   the mapped netlist regenerated and compared
 #                                     as rtl/regen-gl.sh --check does, klt --check

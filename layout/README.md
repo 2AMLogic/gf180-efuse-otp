@@ -55,8 +55,8 @@ Needs `openroad` on `PATH` and the gf180mcuD PDK (`PDK_ROOT`, default `~/.ciel`)
 
 `layout/variant-2x2/` holds the routed controller at `ROWS` 2, `COLS` 2, `AW`
 2, produced by `rtl/variant-2x2/run.sh` through `layout/pnr.sh`'s gate and
-post-route steps (`spec/demo-variant.md`; decision 0009 is proposed, so none
-of it is cited under `signoff/`). `variant-2x2/pnr-request.json` is
+post-route steps (`spec/demo-variant.md`; decision 0009 records it as a variant and does not change the spec row, so
+none of it is cited under `signoff/`). `variant-2x2/pnr-request.json` is
 `pnr-request.json` with one change, `utilization_pct` 30 instead of 40: at
 40 % the 131-cell netlist derives an 87.84 µm core height and klt refuses the
 floorplan, because the `gf180mcu_7t_6M` preset's Metal5 strap pair needs

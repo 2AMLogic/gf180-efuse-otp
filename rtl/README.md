@@ -119,7 +119,8 @@ one host is current on the other. Self-test: `rtl/test_cmp_netlist.py`
 ## 2 × 2 demo variant
 
 The same RTL at `ROWS` 2, `COLS` 2, `AW` 2 (`spec/demo-variant.md`; decision
-0009 is proposed, so nothing here is cited under `signoff/`):
+0009 records it as a variant and does not change the spec row, so nothing here is
+cited under `signoff/`):
 
 ```sh
 rtl/variant-2x2/run.sh           # synth, place and route, STA and bench; publishes into the
