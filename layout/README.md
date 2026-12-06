@@ -70,11 +70,11 @@ pins on the north edge; the 32 × 8 puts its 57 on the south). `pnr-report.json`
 is the verbatim response; `efuse_otp_ctrl.gds` is the 0.001 µm export after
 density fill (`fill-ctrl.report.json`, all seven rules pass), sha256 in the
 sidecar; two consecutive runs on one host produced the same bytes.
-`efuse_otp_ctrl.def` and `efuse_otp_ctrl.asbuilt.v` are gated by bytes in
-`check:ci` (#479): `scripts/ci/check_variant_outputs.py` hashes the DEF
-against the digest `sta/variant-2x2/sta-100ns.report.json` records for it,
-and the as-built netlist against the `.sha256` sidecar the flow's write mode
-publishes beside it.
+`efuse_otp_ctrl.gds`, `efuse_otp_ctrl.def` and `efuse_otp_ctrl.asbuilt.v` are
+gated by bytes in `check:ci` (#479, #541):
+`scripts/ci/check_variant_outputs.py` hashes the DEF against the digest
+`sta/variant-2x2/sta-100ns.report.json` records for it, and the as-built
+netlist and the GDS against the `.sha256` sidecars published beside them.
 
 The 2 × 2 **array** sits beside it (#466), produced by
 `design/variant-2x2/run.sh` through the 32 × 8 flow's own stage scripts

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Check that the two published 2 x 2 controller outputs no other term gates
+"""Check that the three published 2 x 2 controller outputs no other term gates
 still match the digests recorded for them (stdlib only).
 
 rtl/variant-2x2/run.sh publishes four controller outputs into
 layout/variant-2x2/. pnr-report.json is gated by
 scripts/ci/check_report_inputs.py, against the synthesized netlist. The other
 three had no reader in any hermetic CI term, so any of them could be
-regenerated or edited with check:ci green (#479). This checker binds the two
-the issue names, each by its bytes; the GDS sidecar is #541's:
+regenerated or edited with check:ci green (#479; the GDS: #541). This checker
+binds all three, each by its bytes:
 
   1. efuse_otp_ctrl.def against sta/variant-2x2/sta-100ns.report.json. The
      report already records the DEF's sha256 in
@@ -16,11 +16,15 @@ the issue names, each by its bytes; the GDS sidecar is #541's:
      (def_path, scope "repo") as its "layout" input, so a report timed on
      another file cannot vouch for it.
   2. efuse_otp_ctrl.asbuilt.v against efuse_otp_ctrl.asbuilt.v.sha256, the
-     sidecar the driver's write mode now publishes beside it (the GDS sidecar
+     sidecar the driver's write mode publishes beside it (the GDS sidecar
      convention): one sha256sum-format line naming the netlist.
+  3. efuse_otp_ctrl.gds against efuse_otp_ctrl.gds.sha256, the sidecar
+     layout/pnr.sh publishes beside the filled stream: one sha256sum-format
+     line naming the GDS. layout/pnr.sh --check runs the same compare, but
+     only after the pinned klt's own --check, so it is not a check:ci term.
 
 Fail closed: a missing output, a missing reference (the STA report, its
-content hash, the sidecar) or a malformed one is a defect, not a skip, and
+content hash, a sidecar) or a malformed one is a defect, not a skip, and
 each defect names the file it is about. A clean run names each pair it
 checked, so the CI log shows what was gated rather than a count.
 
@@ -40,6 +44,8 @@ from pathlib import Path
 DEF = "layout/variant-2x2/efuse_otp_ctrl.def"
 ASBUILT = "layout/variant-2x2/efuse_otp_ctrl.asbuilt.v"
 ASBUILT_SHA256 = ASBUILT + ".sha256"
+GDS = "layout/variant-2x2/efuse_otp_ctrl.gds"
+GDS_SHA256 = GDS + ".sha256"
 STA_REPORT = "sta/variant-2x2/sta-100ns.report.json"
 HASH_PREFIX = "sha256:"
 SHA256SUM_RECORD = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)\n?")
@@ -81,22 +87,23 @@ def recorded_def_hash(report):
     return source["content_hash"], None
 
 
-def recorded_sidecar_hash(path):
-    """(hash, None) for the digest a sha256sum-format sidecar records for the
-    as-built netlist, else (None, problem)."""
+def recorded_sidecar_hash(path, output):
+    """(hash, None) for the digest a sha256sum-format sidecar records for
+    OUTPUT's basename, else (None, problem)."""
     if not path.is_file():
         return None, "is missing"
     try:
         text = path.read_text()
     except (OSError, UnicodeDecodeError) as e:
         return None, f"is unreadable ({e})"
+    expected = Path(output).name
     record = SHA256SUM_RECORD.fullmatch(text)
     if record is None:
         return None, (f"must hold one sha256sum line, <64 hex digits> and "
-                      f"{Path(ASBUILT).name}, got {text!r}")
+                      f"{expected}, got {text!r}")
     digest, filename = record.groups()
-    if filename != Path(ASBUILT).name:
-        return None, f"names {filename!r}, not {Path(ASBUILT).name}"
+    if filename != expected:
+        return None, f"names {filename!r}, not {expected}"
     return digest, None
 
 
@@ -132,12 +139,13 @@ def check(root):
     elif compare(root, DEF, STA_REPORT, recorded, problems):
         checked.append((DEF, STA_REPORT))
 
-    recorded, problem = recorded_sidecar_hash(root / ASBUILT_SHA256)
-    if problem is not None:
-        problems.append(f"{ASBUILT_SHA256}: {problem} -- it holds the "
-                        f"reference digest for {ASBUILT}")
-    elif compare(root, ASBUILT, ASBUILT_SHA256, recorded, problems):
-        checked.append((ASBUILT, ASBUILT_SHA256))
+    for output, sidecar in ((ASBUILT, ASBUILT_SHA256), (GDS, GDS_SHA256)):
+        recorded, problem = recorded_sidecar_hash(root / sidecar, output)
+        if problem is not None:
+            problems.append(f"{sidecar}: {problem} -- it holds the "
+                            f"reference digest for {output}")
+        elif compare(root, output, sidecar, recorded, problems):
+            checked.append((output, sidecar))
     return problems, checked
 
 
