@@ -4,6 +4,23 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-06
+
+- **Issue #479** (closed): layout/variant-2x2/efuse_otp_ctrl.def and .asbuilt.v carry no committed integrity gate
+- **PR #542**: ci: gate the 2 x 2 DEF and as-built netlist by their recorded digests
+- **Issue #537** (closed): Share native DRC rule discovery between standalone and placed-array checks
+- **PR #538**: refactor(layout): share native DRC rule discovery across array checks
+- **Issue #470** (closed): Characterization report P01 still states the 256-bit Array bound after decision 0009
+- **Issue #469** (closed): Ratify decision 0009 (2 × 2 shuttle-attempt array): spec row change through both keys
+- **PR #471**: spec: record the 2 x 2 array as the shuttle demonstrator variant (0009), Array row unchanged
+- **Issue #319** (closed): File the klt native --check --rerun option-replay gap upstream, then drop drc.sh's cmp workaround
+
+### 2026-12-05
+
+- **PR #535**: feat(layout): compare die_top against a populated reference and verify the placed array
+- **Issue #523** (closed): Add the CoB seal ring, identification cells and die-level dummy fill
+- **PR #533**: feat(layout): add seal ring, CoB ID cells and core fill to die_top
+
 ### 2026-12-03
 
 - **Issue #522** (closed): Route the 2 × 2 pad signals, macro interconnect and core supplies
