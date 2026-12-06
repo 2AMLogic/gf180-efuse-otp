@@ -49,6 +49,8 @@ esac
 . "$root/sim/lib/pdk_env.sh"
 # shellcheck source=../signoff/klt.sh
 . "$root/signoff/klt.sh"
+# shellcheck source=lib/drc_categories.sh
+. "$root/layout/lib/drc_categories.sh"
 
 die_klt_pin="klayout-tools==0.10.0"
 die_klt() { uvx --from "$die_klt_pin" klt "$@"; }
@@ -483,8 +485,10 @@ jq -er 'select(.status == "match" and .error_count == 0) | "layout/lvs-die-top.r
 
 # 6. Native DRC of the array as placed in the die (cell efuse_otp_array of
 #    layout/die_top.gds), the deck and options of its standalone baseline
-#    layout/variant-2x2/drc-array.native.report.json. The die-level metal that
-#    lands on the array belongs to die_top and is step 1's.
+#    layout/variant-2x2/drc-array.native.report.json: the same deck arguments,
+#    and the expected rule set from the same discovery
+#    (layout/lib/drc_categories.sh). The die-level metal that lands on the
+#    array belongs to die_top and is step 1's.
 #    Producer: klayout-tools 0.10.0 (see the header): its report names the
 #    cell it checked; the pinned klt's does not.
 (
@@ -493,17 +497,7 @@ jq -er 'select(.status == "match" and .error_count == 0) | "layout/lvs-die-top.r
           --deck-file "pdk/$variant/libs.tech/klayout/tech/drc/gf180mcu.drc"
           --deck-var "variant=$variant" --deck-var decks=all --deck-var threads=1
           --min-klayout-version 0.30.9)
-  die_klt drc "${array[@]}" --list-rule-categories > array_categories
-  printf '%s\n' EF.{01..03} EF.04{a..d} EF.{05..15} EF.16{a,b} EF.{17..21} EF.22{a,b} >> array_categories
-  rc=0
-  die_klt drc "${array[@]}" --top efuse_otp_array "$gds" --max-violations 0 --format json > array_probe.json || rc=$?
-  case "$rc" in
-    0|3) ;;
-    4) jq -e '.status == "coverage_unknown"' array_probe.json > /dev/null ;;
-    *) cat array_probe.json >&2; exit "$rc" ;;
-  esac
-  jq -r '.rule_counts | to_entries[] | select(.value > 0) | .key' array_probe.json >> array_categories
-  LC_ALL=C sort -u array_categories > array_expected
+  discover_rule_categories array_expected efuse_otp_array "$gds" die_klt drc "${array[@]}"
   run_drc "$array_drc" die_klt drc "${array[@]}" --top efuse_otp_array "$gds" --expect-rule-categories-file array_expected
 )
 jq -er 'select(.top == "efuse_otp_array" and .status == "clean" and .violation_count == 0) |
