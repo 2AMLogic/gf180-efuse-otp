@@ -18,6 +18,8 @@ if [[ ${1:-} == --dir ]]; then
 fi
 # shellcheck source=../signoff/klt.sh
 . signoff/klt.sh
+# shellcheck source=lib/drc_categories.sh
+. layout/lib/drc_categories.sh
 check=false
 rerun=false
 native_check_args=()
@@ -96,21 +98,9 @@ for part in array ctrl; do
           --deck-file "pdk/$variant/libs.tech/klayout/tech/drc/gf180mcu.drc"
           --deck-var "variant=$variant" --deck-var decks=all --deck-var threads=1
           --min-klayout-version 0.30.9)
-  # klt requires an exact set to count zero-marker rules as checked. The
-  # empty-layout listing is independent of the stream. Some PDK categories
-  # (density and DBU) are emitted only on a finding. A positive rule count
-  # establishes execution for those, even after the geometry changes.
-  klt drc "${native[@]}" --list-rule-categories > categories
-  printf '%s\n' EF.{01..03} EF.04{a..d} EF.{05..15} EF.16{a,b} EF.{17..21} EF.22{a,b} >> categories
-  rc=0
-  klt drc "${native[@]}" --top "$top" "$gds" --max-violations 0 --format json > probe.json || rc=$?
-  case "$rc" in
-    0|3) ;;
-    4) jq -e '.status == "coverage_unknown"' probe.json >/dev/null ;;
-    *) cat probe.json >&2; exit "$rc" ;;
-  esac
-  jq -r '.rule_counts | to_entries[] | select(.value > 0) | .key' probe.json >> categories
-  LC_ALL=C sort -u categories > expected
+  # The exact rule set klt needs to count zero-marker rules as checked, from
+  # the discovery the placed-array check shares (layout/lib/drc_categories.sh).
+  discover_rule_categories expected "$top" "$gds" klt drc "${native[@]}"
   run_drc "${native[@]}" --top "$top" "$gds" --expect-rule-categories-file expected
   if "$check"; then
     # klt 0.9.2's native --rerun omits the original deck variables.
