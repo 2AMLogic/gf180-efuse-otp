@@ -1,0 +1,133 @@
+# One-shot publishing run for 2AMLogic/klayout-tools#8727. The operator
+# ruling of 2026-12-06 authorized publishing the native GF180 DRC verdict,
+# selection `all`, on the existing `layout-latest` release for the pinned die.
+#
+# Only this branch triggers it, so the chip's `layout-preview.yml` on main
+# keeps its render-only policy. The branch tip carries the pinned die
+# unchanged: layout/die_top.gds from 7a62ec28fbef9287231ab3a57a35c855a8c85779,
+# SHA-256 4ac6db8ff0cf56a8bce3af26c85e6bd3d16b38e7a3de44b9d314dec6689580c0.
+name: "Layout DRC verdict (klt verify #8727)"
+
+on:
+  push:
+    branches: [klt/8727-drc-verdict]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: layout-preview-release
+      cancel-in-progress: false
+    env:
+      OPEN_PDKS_COMMIT: f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+      KLAYOUT_DEB_URL: https://www.klayout.org/downloads/Ubuntu-24/klayout_0.30.12-1_amd64.deb
+      KLAYOUT_DEB_SHA256: 23480767fec91bc9a15e075a9bd6906ba85cd7fdda8b4040dde4ffc95c26a742
+      PINNED_DIE_SHA256: 4ac6db8ff0cf56a8bce3af26c85e6bd3d16b38e7a3de44b9d314dec6689580c0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify the pinned die
+        run: echo "$PINNED_DIE_SHA256  layout/die_top.gds" | sha256sum -c -
+      - name: Install the standalone KLayout application (0.30.12-1)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/klayout.deb" "$KLAYOUT_DEB_URL"
+          echo "$KLAYOUT_DEB_SHA256  $RUNNER_TEMP/klayout.deb" | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y "$RUNNER_TEMP/klayout.deb"
+          klayout -v
+      - name: Enable the pinned GF180MCU PDK
+        run: |
+          PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip install --user "ciel==2.6.1"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ciel enable --pdk-root "$HOME/.ciel" --pdk-family gf180mcu -l gf180mcu_fd_pr "$OPEN_PDKS_COMMIT"
+      - name: Run klt verify on the pinned die (protected main)
+        uses: 2AMLogic/klayout-tools@866d2c6fa6ee4271e0cda0073bd924c229bebf8e
+        with:
+          layout: layout/die_top.gds
+          verbs: drc,render
+          deck: gf180mcu
+          publish-release-tag: layout-latest
+          drc-engine: klayout
+          drc-pdk: gf180mcuC
+          drc-pdk-root: /home/runner/.ciel
+          drc-deck-vars: |
+            variant=gf180mcuC
+            decks=all
+            threads=1
+            workers=2
+            run_mode=deep
+          drc-timeout-s: "225"
+      - name: Compare the release page with the fresh report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          test -f klt-action-output/drc.json || { echo "::error::no drc.json from this run; nothing to compare"; exit 1; }
+          gh release view layout-latest --json body --jq '.body' > "$RUNNER_TEMP/published-notes.md"
+          gh release view layout-latest --json assets --jq '.assets' > "$RUNNER_TEMP/published-assets.json"
+          cat > "$RUNNER_TEMP/compare.py" <<'COMPARE_PY'
+          import hashlib
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          notes_path, assets_path = sys.argv[1], sys.argv[2]
+          out = Path("klt-action-output")
+
+
+          def sha256_file(path):
+              digest = hashlib.sha256()
+              with open(path, "rb") as handle:
+                  while chunk := handle.read(1024 * 1024):
+                      digest.update(chunk)
+              return "sha256:" + digest.hexdigest()
+
+
+          report = json.loads((out / "drc.json").read_text())
+          input_digest = sha256_file("layout/die_top.gds")
+          render_digest = sha256_file(out / "renders" / "overview.png")
+          report_digest = report["provenance"]["input"]["content_hash"]
+          selection = report.get("native_deck", {}).get("deck_selection", {})
+          count = report.get("violation_count")
+          notes = Path(notes_path).read_text()
+          assets = {asset["name"]: asset for asset in json.loads(Path(assets_path).read_text())}
+          published = assets.get("overview.png", {}).get("digest")
+
+          checks = [
+              ("the report identifies the input file's bytes", report_digest == input_digest),
+              ("the release page names the input file's SHA-256", f"`{input_digest}`" in notes),
+              ("the report's requested selection is decks=all", selection.get("requested") == "all"),
+              ("the release page names decks=all", "`decks=all`" in notes),
+              (f"the release page states the report's verdict ({count} violations)",
+               re.search(rf"\*\*{count} violations?\*\*", notes) is not None),
+              ("the report counts 232 CUP.3 markers", report.get("rule_counts", {}).get("CUP.3") == 232),
+              ("the published overview.png is this run's render", published == render_digest),
+          ]
+
+          deck = report["provenance"]["deck"]
+          environment = report.get("environment", {})
+          lines = [f"{'PASS' if ok else 'FAIL'}  {label}" for label, ok in checks]
+          lines += [
+              f"- input SHA-256: `{input_digest}`",
+              f"- report SHA-256: `{report_digest}`",
+              f"- selection: `decks={selection.get('requested')}`; status: {report['status']}; "
+              f"violations: {count}; rule_counts: {json.dumps(report.get('rule_counts'))}",
+              f"- deck: {deck['name']} `{deck['content_hash']}`; options: {json.dumps(deck['options'])}",
+              f"- klayout: {environment.get('klayout_binary')} `{environment.get('klayout_binary_sha256')}`; "
+              f"klt: {report['provenance'].get('klt_version')}",
+              f"- render SHA-256: `{render_digest}`; published asset digest: `{published}`",
+          ]
+          summary = "\n".join(lines) + "\n"
+          print(summary, end="")
+          if "GITHUB_STEP_SUMMARY" in __import__("os").environ:
+              Path(__import__("os").environ["GITHUB_STEP_SUMMARY"]).write_text("```\n" + summary + "```\n")
+          sys.exit(0 if all(ok for _, ok in checks) else 1)
+          COMPARE_PY
+          python3 "$RUNNER_TEMP/compare.py" "$RUNNER_TEMP/published-notes.md" "$RUNNER_TEMP/published-assets.json"
