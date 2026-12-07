@@ -21,14 +21,19 @@ One committed command builds and checks the stream through the pinned `klt`
 `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). It needs the vendored
 wafer.space assets in `layout/wafer-space/` beside the sources. Three of the
 reports have another producer than that pin, recorded in each report and in
-§ 5.
+§ 5. The `cup` deck is not in the pass verdict, as it is not in the wafer.space
+precheck's; it runs alone into a census that CI pins to the die (§ 5, "Circuit
+under pad").
 
 ```sh
 ./layout/die-top.sh            # regenerate die_top.gds, .sha256, .report.json, .spice
-./layout/die-top.sh --verify   # also regenerate the top-level DRC and LVS reports
+./layout/die-top.sh --verify   # also regenerate the top-level DRC and LVS reports and the CUP census
 ./layout/die-top.sh --check    # byte-identical GDS/report/spice, every report's hashes
-                               # replayed, their verdicts and die digest re-asserted
+                               # replayed, their verdicts and die digest re-asserted, and
+                               # the CUP census re-traced against its pin
 ./layout/die-top.sh --negative-control  # two scratch faults must lose the die-level match
+. signoff/klt.sh && klt_python -I layout/cup_census.py --check             # CI: the CUP census against the stream and its pin
+. signoff/klt.sh && klt_python -I layout/cup_census.py --negative-control  # CI: three mutated censuses must each be refused
 ```
 
 | Artifact | Purpose |
@@ -36,14 +41,16 @@ reports have another producer than that pin, recorded in each report and in
 | `layout/die_top_pinmap.json` | Machine-readable pin map (11 assigned pads, all 56 ring slots, `vprog`/DV3 rating analysis, §8 status, precheck checklist, seal ring, wafer.space assets and die fill) |
 | `layout/gen_die_top.py`, `layout/route_die_top.py` | KLayout assembly, seal ring, ID cells, die fill, pad and macro routing, conductor extraction, the checks of each, and the die-level reference netlist |
 | `layout/die-top.sh` | Single-command build, `--verify`, `--check` and `--negative-control` driver |
+| `layout/cup_census.py` | The CUP census: traces the `cup` deck's markers to the foundry bond pads and seals the census (`--write`), re-derives every record from the stream and reads the count and digest against the pin (`--check`, CI), and proves each gate fails alone (`--negative-control`, CI) |
 | `layout/wafer-space/` | Vendored wafer.space assets at the pinned template and precheck revisions: the golden 37/0 mask and the four CoB ID/marker cells, SHA-256 pinned in the pin map |
 | `layout/die_top.gds` | Top-level GDSII stream (`die_top`, `0.001 µm` DBU, `0,0 → 1936,2531 µm`) |
 | `layout/die_top.gds.sha256` | Sealed die with ID cells and die fill, SHA-256 `a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff` |
 | `layout/die_top.report.json` | Placement, seal ring, ID-cell boxes, pad-mask XOR, probed ports by net and metal layer, measured program-trunk sections, and die-fill shape counts and layer densities |
 | `layout/die_top.spice` | Populated die-level reference: all 425 instances of `die_top` (423 ring cells, the controller, the array) as pin-only black boxes, wired as the pin map intends (§ 5) |
-| `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna,-cup`), 0 violations, 27 `EF.*` rules checked |
+| `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna,-cup`), 0 violations, 27 `EF.*` rules checked. `cup` is left out as the wafer.space precheck leaves it out: the stock `gf180mcu_fd_io` bond pad is non-CUP and the DRM's `CUP.*` rules need active circuits under the pad. The deck runs alone, into the census two rows below |
 | `layout/drc-die-top.antenna.report.json` | Native PDK `gf180mcu.drc` (`decks=antenna`), 0 violations |
 | `layout/drc-die-top.density.report.json` | Native PDK `gf180mcu.drc` (`decks=density`), 0 findings; klt reports the finding-free deck as `coverage_unknown` (§ 5) |
+| `layout/drc-die-top.cup-census.report.json` | Native PDK `gf180mcu.drc` (`decks=cup`), the deck the verdict leaves out: 435 `CUP.3` markers, each traced to a `Bondpad_5LM` bond opening and to the slot that cell draws alone; 4,872 placed notches, the count of a flat run. Pinned to the die by count and marker digest (§ 5) |
 | `layout/drc-die-top-array.native.report.json` | Native PDK DRC of the array as placed (`top: efuse_otp_array`, recorded in the report; `decks=all`): `clean`, 763 rules checked, the 27 `EF.*` rules among them (producer klayout-tools 0.10.0, not the signoff pin; § 5) |
 | `layout/lvs-die-top-ctrl.report.json` | In-die `klt lvs` of `efuse_otp_ctrl` extracted from `die_top.gds`: `match`, `power_connectivity: match` |
 | `layout/lvs-die-top.report.json` | Die-level `klt lvs` of `die_top` against `die_top.spice`, every cell abstracted to its in-cell labels: `match`, 0 errors (producer klayout-tools 0.10.0, not the signoff pin; § 5) |
@@ -221,6 +228,7 @@ Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every 
 | Native DRC (geometry + `EF.*`) | klt 0.9.2 (pin) | `layout/drc-die-top.native.report.json` | **`clean`** (0 violations) | All **27 `EF.*` rules** (`EF.01`..`EF.22b`) verified checked, together with the seal ring's `GR.1`..`GR.11`, the dummy-metal `DM1.2b`..`DM5.8`, the dummy COMP and Poly2 `DCF.*`/`DPF.*` rules and the `ndmy`/`pmndmy` grid rules the ID cells fall under |
 | Native Antenna | klt 0.9.2 (pin) | `layout/drc-die-top.antenna.report.json` | **`clean`** (0 violations) | 24 antenna categories checked |
 | Native Density | klt 0.9.2 (pin) | `layout/drc-die-top.density.report.json` | **0 findings** (`coverage_unknown`) | klt cannot report this deck `clean` (gap 4 below). `layout/die-top.sh --verify` gates the run on zero findings after a negative control: the same stream without seal ring and die fill draws `M1.4`, `M2.4` and `PL.8`. |
+| **CUP census** | klt 0.9.2 (pin) | `layout/drc-die-top.cup-census.report.json` | **435 `CUP.3` markers, all the foundry pads'** | `decks=cup`, the deck the verdict leaves out as the precheck does: every marker traced to a `Bondpad_5LM` bond opening and to the slot that cell draws alone; 4,872 placed notches, the count of a flat run. Count and digest pinned to the die; not a verdict (below) |
 | In-die Controller LVS | klt 0.9.2 (pin) | `layout/lvs-die-top-ctrl.report.json` | **`match`** (`power: match`) | Verifies the placed controller inside `die_top.gds` against `efuse_otp_ctrl.asbuilt.v` |
 | **Die-level LVS** | klt 0.10.0 (not the pin) | `layout/lvs-die-top.report.json` | **`match`** (0 errors) | 425 black-box instances against `layout/die_top.spice`; every pin of every cell compared, supplies included. `power_connectivity: unchecked` for this reference form (below) |
 | **Placed-array DRC** | klt 0.10.0 (not the pin) | `layout/drc-die-top-array.native.report.json` | **`clean`** (0 violations) | The report names the cell it checked (`top: efuse_otp_array`), `decks=all`: the standalone baseline's 763 rules, none skipped, the same 27 `EF.*` rules |
@@ -284,9 +292,47 @@ The two placed-array reports select the `efuse_otp_array` cell inside `layout/di
 - **DRC** (`layout/drc-die-top-array.native.report.json`, klayout-tools 0.10.0): native PDK `gf180mcu.drc`, `decks=all`, the baseline's own deck options. `clean`, 0 violations, 763 rules checked and none skipped, the same rule set as the standalone array, the 27 `EF.*` rules among them. The report records the cell it checked, `top: efuse_otp_array`. Its producer is not the signoff pin for that reason: klt 0.9.2 does not echo `--top` in a report (2AMLogic/klayout-tools#7000, fixed for 0.10.0), and the baseline `layout/variant-2x2/drc-array.native.report.json` names its top only through its file name.
 - **LVS** (`layout/lvs-die-top-array.report.json`): `layout/check_fuse_lvs.py --placed` runs the fuse-aware candidate, klayout-tools commit `25da22a118053b44429be544e0ff0573250f8170`, against `design/variant-2x2/efuse_otp_array.spice` with the standalone variant's reference top, boundary pairings and four-fuse check. `match`, 0 errors, 53 nets and 84 devices paired, 4 layout and 4 reference fuses. As on the standalone array, the fuse class is paired on topology alone: its `R` is a placeholder and its geometry parameters are not compared. Its two controls run on scratch copies of the die: a Metal1 bridge over one fuse is a `mismatch` naming the bridged fuse and its merged net, and interchanged boundary pairings are a `mismatch`. The producer is candidate evidence, not the signoff pin (#32).
 
+### Circuit under pad: out of the verdict, censused (#540)
+
+**Ruling (operator, 2026-12-06).** `gf180mcu_fd_io` stays unmodified, the pass verdict takes the wafer.space precheck's selection, and a pinned census records what the excluded `cup` deck draws. The stock bond pad is **non-CUP**: `gf180mcu_fd_io` `docs/features.rst` § 2.1 says "The bond pad is non-CUP due to design manual restriction on 3LM", and the GF180MCU DRM (§ 9.3) adds its `CUP.*` rules only to designs "when active circuits are used under the pad". The precheck leaves the deck out for that reason: at `493be696`, `precheck.py:577` runs `all,-antenna,-density,-cup` ("disable CUP for now") with `density` and `antenna` as their own runs, which is the selection of the three die DRC rows above. The die puts nothing under its pads but the foundry pad's own stack. Measured on the sealed die, 2026-12-06: N-well, `COMP`, `Poly2`, `Pplus`, `Nplus`, `Metal1` and `Contact` intersect the 56 bond openings (201,600 µm²) in 0 µm², and so does every shape `die_top` draws itself except its 0/0 outline. What lies there is `Metal2` (165,648 µm²), `Via2`, `Via3` and `Via4` (18,443 µm² each), `Metal3` and `Metal4` (166,061 µm² each) and `Metal5` (the whole opening), drawn inside the pad cells.
+
+**What the deck draws.** Step 10 of `layout/die-top.sh --verify` runs `decks=cup` alone, in `run_mode=deep`, through the pinned klt, asserting the deck's whole empty-layout listing: `CUP.2` and `CUP.3`. `CUP.2`, the 1 µm minimum width of pad metal, draws nothing. `CUP.3`, the 1 µm minimum slot space, draws **435 markers**, every one the stock pad's. `Bondpad_5LM` fills its 60 × 60 µm opening with a comb, on each of `Metal2`, `Metal3` and `Metal4`: 29 vertical 1.7 µm stripes on a 2 µm pitch inside a frame. The 28 gaps between the stripes are 0.30 µm wide and the gap between the last stripe and the frame is 0.96 µm, so 29 of the comb's 30 holes are under the minimum; the 1.34 µm gap at the other end passes. `layout/cup_census.py` turns the run into `layout/drc-die-top.cup-census.report.json`: the stream's SHA-256, the deck's (`gf180mcu.drc` and the 41 rule decks, `cup.rb` among them), the klt version, the native KLayout version (`cup_census.klayout_version`), the Python binding version (`cup_census.klayout_python_version`), the command, and one record per marker.
+
+To replay `cup_census.command`, source `signoff/klt.sh` and `sim/lib/pdk_env.sh` from the repository root. Run the saved arguments in a scratch directory with `layout` linked to the repository’s `layout/` and `pdk` linked to `$PDK_ROOT`. The command reads both rule names from `layout/cup-rules.txt`. The recorded run used native KLayout 0.30.12 and Python bindings 0.30.14. Set `KLT_KLAYOUT_BINARY` to select a specific executable. An exit status of 3 records the expected violations.
+
+Deep mode reports a notch once per cell context, not once per placement:
+
+| Reporting cell | Markers | Metal level | Placed in |
+|---|---:|---|---|
+| `Bondpad_5LM` | 58 | `Metal3` and `Metal4`: the same 29 boxes on each | all 56 pads |
+| `gf180mcu_fd_io__bi_24t` | 29 | `Metal2` | 38 pads |
+| `gf180mcu_fd_io__in_c` | 29 | `Metal2` | 5 pads |
+| `gf180mcu_fd_io__asig_5p0` | 29 | `Metal2` | 3 pads |
+| `gf180mcu_fd_io__in_s` | 29 | `Metal2` | 1 pad |
+| `die_top` | 261 | `Metal2` | the 9 supply pads, 29 each: `gf180mcu_fd_io__dvdd` × 5, `gf180mcu_fd_io__dvss` × 4 |
+
+Expanded through the placements, the 435 markers are 4,872 notches under the pads, 1,624 on each of `Metal2`, `Metal3` and `Metal4` and none on `Metal1` or `Metal5`: the count a flat run of the deck's own chain (`metal.interacting(pad).not_interacting(guard_ring_mk).notch(1 µm)`) draws on `die_top`, 56 × 29 × 3.
+
+**The trace.** Each marker record says where the marker lies and whose geometry it is, and CI re-derives every record from the stream (`klt_python -I layout/cup_census.py --check`: no PDK, no deck run):
+
+1. **Inside a foundry opening.** The marker box lies inside a `37/0` bond opening that a placed `Bondpad_5LM` draws, the foundry cell's own shape, `(2, 2) → (62, 62) µm` in its frame. 435 of 435.
+2. **Drawn by the foundry pad alone.** At the marker's box the reporting cell's flat geometry holds the chain's notch on exactly one metal level per marker, and both of its edges are edges `Bondpad_5LM` draws by itself: no shape of the pad cell above it and none of the die forms a slot edge. 435 of 435 (`drawn_by: Bondpad_5LM`).
+3. **Complete.** Expanded through its cell's placements, every marker is a notch of the flat run, and the two agree per metal level (4,872).
+
+**The 261 markers in `die_top`** are the `Metal2` slots of the nine supply pads, 29 per placed pad. Each record names its pad and placement (for example `gf180mcu_fd_io__dvdd` at `r0 722500,26000`, the South[3] `vdd33` pad) and passes 1 and 2 like every other marker. The cell a marker is reported in is the deck's attribution, and that depends on the context the die gives each instance. Step 10 shows it: on a copy of the die without `die_top`'s own shapes the same deck reports **232** markers and none in `die_top`, `Metal2` once per pad cell type (`gf180mcu_fd_io__dvdd` and `gf180mcu_fd_io__dvss` included), over the same 4,872 placed notches. `die_top` draws no `CUP.3` slot of its own; its shapes only move where the supply pads' slots are reported.
+
+**The pin.** The census carries a SHA-256 over its canonical marker list (one line per marker, sorted by rule and cell, then by the integer left, bottom, right and top coordinates in dbu), and `layout/cup_census.py` pins count and digest per die, keyed by the stream's SHA-256: 435 and `sha256:a60b79b137b1038851185c5388e6679c380be6695942c521df9a582cc65b4997` for `a3875415…`. CI fails when:
+
+- the census's GDS digest differs from `layout/die_top.gds.sha256` or from the stream (`scripts/ci/check_report_inputs.py` gates the same digest);
+- a marker lies outside a `Bondpad_5LM` bond opening, or its slot is not drawn by that cell alone;
+- the count or the digest differs from the pinned figures on an unchanged GDS: an engine that reports the same slots in other cells moves both;
+- the markers no longer expand to the notches the flat run draws.
+
+A die that changes is pinned again together with its sidecar, as a deliberate step. `klt_python -I layout/cup_census.py --negative-control` proves that each gate fails alone, on censuses sealed the way a regeneration seals one: the same slots re-attributed to the pad cells (232 markers, well-formed, passing every other gate) are refused by the pin; a marker injected into the core is refused by the trace even when checked against its own count and digest; a census naming another die is refused by the digests. `layout/test_cup_census.py` exercises the same gates on a synthetic two-pad die.
+
 ### Replay
 
-`layout/die-top.sh --check` rebuilds the stream, the report and the reference and compares all three byte for byte. It then replays all eight reports of this section with the producer that wrote it, with no file-existence guard: `klt drc --check` or `klt lvs --check` names a missing report and exits nonzero itself. The placed-array LVS is replayed by fresh compares of the intact die and both of its controls (`layout/check_fuse_lvs.py --placed`). It then asks the pinned klt for the power-audit declaration again and requires the recorded refusal, byte for byte. Last it re-asserts, on the committed reports, the die digest each one names and what each verdict is: the three die DRC decks and the placed array's top and 27 `EF.*` rules; the controller's `match` with power `match`; the die-level compare's `match` with both tops resolved, every reference net paired once, the controller and the array among the compared instances, and `vprog`, `vdd33` and `vss` on three different extracted nets; the placed array's `match` with four layout and four reference fuses; and the probe's diagnostic, one `power.inconsistent_pin_net` finding on `DVDD` whose single-instance net is a `gf180mcu_fd_io__dvdd`. Negative control: with any one of the eight reports moved aside, `--check` exits 1 and names the file; restored, it exits 0.
+`layout/die-top.sh --check` rebuilds the stream, the report and the reference and compares all three byte for byte. It then replays all nine reports of this section with the producer that wrote it, with no file-existence guard: `klt drc --check` or `klt lvs --check` names a missing report and exits nonzero itself. The placed-array LVS is replayed by fresh compares of the intact die and both of its controls (`layout/check_fuse_lvs.py --placed`). The CUP census is replayed twice: `klt drc --check` for its input and deck hashes, then `layout/cup_census.py --check --pdk-root`, which re-traces every marker on the stream and reads the rule-deck hashes and the pinned count and digest. It then asks the pinned klt for the power-audit declaration again and requires the recorded refusal, byte for byte. Last it re-asserts, on the committed reports, the die digest each one names and what each verdict is: the three die DRC decks and the placed array's top and 27 `EF.*` rules; the controller's `match` with power `match`; the die-level compare's `match` with both tops resolved, every reference net paired once, the controller and the array among the compared instances, and `vprog`, `vdd33` and `vss` on three different extracted nets; the placed array's `match` with four layout and four reference fuses; the probe's diagnostic, one `power.inconsistent_pin_net` finding on `DVDD` whose single-instance net is a `gf180mcu_fd_io__dvdd`; and the census's `violations` with both CUP rules known. Negative control: with any one of the nine reports moved aside, `--check` exits 1 and names the file; restored, it exits 0.
 
 **`klayout-tools` gaps observed and tracked (generic issues filed without design detail):**
 1. **Curated `klt drc --deck gf180mcu`:** Does not include `EF.*` rules (only native `gf180mcu.drc` checks `EF.01`..`EF.22b`), and flattens all ~50M contact/via shapes across the 56 foundry pad cells (timing out past 180 s; tracked in `2AMLogic/klayout-tools#8307`). Native `klt drc --engine klayout` in `run_mode=deep` completes cleanly in ~2m22s.
@@ -341,7 +387,7 @@ klayout -b -zz -r scripts/klayout/zero_area.drc -rd input="$GDS" -rd topcell=die
 | CoB ID & marker cells (`qrcode_id`, `shuttle_id`, `project_id`, `marker`) (`generate_id.py --cob`) | **met** (placement); **open** (contents) | Each instantiated once at its required box (§ 2); the ID step passes with test ID `FEEDFACE`. **Open item:** no wafer.space slot or ID is assigned as of 2026-12-05, so the three ID cells carry the template's placeholder content. They must be regenerated with the assigned ID before submission; a passing precheck with the placeholder in place is not a final result (tracked on #525) |
 | CoB pad mask match against `mask_0p5x0p5.gds` (`check_mask.drc`) | **met** | `Success: Pad mask matches!`; XOR empty on all 57 polygons, also on every build |
 | Zero-area polygons (`zero_area.drc`) | **met** | 0 items from the upstream deck run on the sealed die |
-| KLayout DRC (`gf180mcu.drc`, `all,-density,-antenna,-cup`, incl. 27 `EF.*` rules) | **met** | `layout/drc-die-top.native.report.json`: `clean`, `0` violations |
+| KLayout DRC (`gf180mcu.drc`, `all,-density,-antenna,-cup`, incl. 27 `EF.*` rules) | **met** | `layout/drc-die-top.native.report.json`: `clean`, `0` violations. `cup` is left out as the precheck leaves it out (`precheck.py` at `493be696`: `all,-antenna,-density,-cup`): the stock `gf180mcu_fd_io` bond pad is non-CUP (`docs/features.rst` § 2.1) and the DRM's `CUP.*` rules need active circuits under the pad (§ 9.3). That deck runs alone into `layout/drc-die-top.cup-census.report.json`, 435 markers all inside the foundry pads' openings (§ 5, "Circuit under pad") |
 | KLayout Antenna (`gf180mcu.drc`, `decks=antenna`) | **met** | `layout/drc-die-top.antenna.report.json`: `clean`, `0` violations |
 | KLayout Density (`gf180mcu.drc`, `decks=density`) | **met** | `layout/drc-die-top.density.report.json`: 0 findings (reported `coverage_unknown`, § 5); the stream without seal ring and die fill draws `M1.4`, `M2.4` and `PL.8` |
 | Magic DRC (`Magic.DRC`, advisory `ERROR_ON_MAGIC_DRC=False`) | **not checked** | Magic not run in this repo's `klt` flow |

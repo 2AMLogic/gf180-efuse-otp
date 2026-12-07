@@ -6,11 +6,13 @@
 # wafer.space assets in layout/wafer-space.
 #
 #   layout/die-top.sh            regenerate die_top.gds, .sha256, .report.json, .spice
-#   layout/die-top.sh --verify   also regenerate the top-level DRC and LVS reports
+#   layout/die-top.sh --verify   also regenerate the top-level DRC and LVS
+#                                reports and the CUP census
 #   layout/die-top.sh --check    verify byte-identical GDS/report/spice, replay
 #                                every report's hashes, re-assert their
 #                                verdicts and the die digest each one names,
-#                                and draw again the recorded power-audit refusal
+#                                re-trace the CUP census against its pin, and
+#                                draw again the recorded power-audit refusal
 #   layout/die-top.sh --negative-control
 #                                two scratch faults must each lose the die-level
 #                                match: an open in the array's vdd33 strap, and
@@ -32,6 +34,13 @@
 # Not a report: lvs-die-top-power.refusal.json is the pinned klt's verbatim
 # refusal of options.power_connectivity on the runset engine, the declaration
 # the power audit asks for and this die cannot be given.
+#
+# CUP: step 1 leaves the cup deck out of the verdict, as the wafer.space
+# precheck does, because the stock gf180mcu_fd_io bond pad is non-CUP. The
+# deck is not skipped: step 10 runs it alone and layout/cup_census.py follows
+# every marker to the foundry pad that draws it, into
+# layout/drc-die-top.cup-census.report.json (#540). That census is pinned to
+# the die: --check re-traces it on the stream and reads it against the pin.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -71,6 +80,7 @@ probe_lvs="$root/layout/lvs-die-top-probe.report.json"
 array_drc="$root/layout/drc-die-top-array.native.report.json"
 array_lvs="$root/layout/lvs-die-top-array.report.json"
 power_refusal="$root/layout/lvs-die-top-power.refusal.json"
+cup_census="$root/layout/drc-die-top.cup-census.report.json"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -244,10 +254,11 @@ if [ "$mode" = check ]; then
   die_drcs=()
   for part in native antenna density; do die_drcs+=("$root/layout/drc-die-top.$part.report.json"); done
   ctrl_lvs="$root/layout/lvs-die-top-ctrl.report.json"
-  reports=("${die_drcs[@]}" "$array_drc" "$ctrl_lvs" "$die_lvs" "$array_lvs" "$probe_lvs")
+  reports=("${die_drcs[@]}" "$array_drc" "$ctrl_lvs" "$die_lvs" "$array_lvs" "$probe_lvs" "$cup_census")
   (
     cd "$tmp"
     for r in "${die_drcs[@]}"; do klt drc --check "$r"; done
+    klt drc --check "$cup_census"
     die_klt drc --check "$array_drc"
     klt lvs --check "$probe_lvs"
   )
@@ -262,6 +273,10 @@ if [ "$mode" = check ]; then
     echo "layout/lvs-die-top-power.refusal.json: the pinned klt no longer answers options.power_connectivity on the runset engine with the recorded refusal" >&2
     exit 3
   fi
+  # The CUP census, replayed: klt drc --check above read its input and deck
+  # hashes. This re-traces every marker on the stream, reads the rule-deck
+  # hashes against the PDK tree, and the count and digest against the pin.
+  klt_python -I "$root/layout/cup_census.py" --check --pdk-root "$PDK_ROOT"
 
   # The replays prove the reports describe this tree. These re-assert what each
   # recorded verdict is, and that every report names this die.
@@ -280,6 +295,7 @@ if [ "$mode" = check ]; then
   expect "${die_drcs[0]}" "$named_die $clean"
   expect "${die_drcs[1]}" "$named_die $clean"
   expect "${die_drcs[2]}" "$named_die and .status == \"coverage_unknown\" and .violation_count == 0"
+  expect "$cup_census" "$named_die and .status == \"violations\" and .coverage.known == true and .coverage_assertion.satisfied == true"
   array_scope='and .top == "efuse_otp_array"'
   ef_rules='([.coverage.rules_checked[] | select(startswith("EF."))] | length) == 27'
   expect "$array_drc" "$named_die $array_scope $clean and $ef_rules"
@@ -318,7 +334,7 @@ if [ "$mode" = check ]; then
     and .power_connectivity.instance_count > 0 and .power_connectivity.finding_count == 1
     and ($island)"
   expect "$probe_lvs" "$probe_audit"
-  echo "layout/die-top.sh --check: ${#reports[@]} reports replayed on die $sha, and the power-audit refusal"
+  echo "layout/die-top.sh --check: ${#reports[@]} reports replayed on die $sha, the CUP census re-traced, and the power-audit refusal"
   exit 0
 fi
 
@@ -545,3 +561,78 @@ jq -er --arg refused "$refused" \
   'select(.error.command == "lvs" and (.error.message | startswith($refused)))' "$power_refusal" > /dev/null
 jq -r --arg pin "$(cat "$root/signoff/klt-pin.txt")" \
   '"layout/lvs-die-top-power.refusal.json: \($pin): \(.error.message)"' "$power_refusal"
+
+# 10. The cup deck step 1 leaves out of the verdict: the wafer.space precheck's
+#     selection excludes it because the stock gf180mcu_fd_io bond pad is
+#     non-CUP (layout/die-top.md section 5, "Circuit under pad"). Not skipped:
+#     run alone, every marker is followed to the foundry pad that draws it
+#     (layout/cup_census.py) and the census is pinned to the die. The deck
+#     declares CUP.2 and CUP.3 on an empty layout; both must be checked.
+#     Attribution control: deep mode reports a notch in a cell that depends on
+#     the context the die gives each instance. On a copy of the die without
+#     die_top's own shapes the deck reports no marker in die_top and the same
+#     notches under the pads, so the markers die_top carries are the pads'
+#     geometry in the die's context, not the die's own.
+(
+  cd "$tmp"
+  ln -s "$root/layout" layout
+  # Probe and run the same native executable, including a caller's override.
+  KLT_KLAYOUT_BINARY=$(type -P -- "${KLT_KLAYOUT_BINARY:-klayout}") || {
+    echo "CUP census: could not locate the selected KLayout executable" >&2
+    exit 1
+  }
+  export KLT_KLAYOUT_BINARY
+  version=$("$KLT_KLAYOUT_BINARY" -v 2>&1)
+  [[ "$version" =~ KLayout[[:space:]]+([0-9]+(\.[0-9]+)+) ]] || {
+    echo "CUP census: unrecognized KLayout version: $version" >&2
+    exit 1
+  }
+  native_version=${BASH_REMATCH[1]}
+  cup=(klt drc --engine klayout --deck gf180mcu --pdk "$variant" --pdk-root pdk
+       --deck-file "pdk/$variant/libs.tech/klayout/tech/drc/gf180mcu.drc"
+       --deck-var "variant=$variant" --deck-var decks=cup
+       --deck-var run_mode=deep --deck-var workers=2 --deck-var threads=1
+       --timeout-s 600 --min-klayout-version 0.30.9)
+  "${cup[@]}" --list-rule-categories | LC_ALL=C sort -u > cup_exp
+  diff -u layout/cup-rules.txt cup_exp
+  cup_run() {
+    local rc=0
+    local -a command=("${cup[@]}" --top die_top "$1"
+                      --expect-rule-categories-file layout/cup-rules.txt --format json)
+    "${command[@]}" > cup.json || rc=$?
+    [ "$rc" = 3 ] || { cat cup.json >&2; return 1; }
+    klt_python -I "$root/layout/cup_census.py" --write cup.json --gds "$1" \
+      --pdk-root pdk --klayout-version "$native_version" -o "$2" -- "${command[@]}"
+  }
+  cup_run layout/die_top.gds "$cup_census"
+  klt_python -I - "$gds" "$tmp/nodie.gds" <<'PYTHON'
+import sys
+
+import klayout.db as kdb
+
+source, target = sys.argv[1:]
+layout = kdb.Layout()
+layout.read(source)
+top = layout.top_cell()
+for layer in layout.layer_indexes():
+    top.shapes(layer).clear()
+options = kdb.SaveLayoutOptions()
+options.gds2_write_timestamps = False
+layout.write(target, options)
+PYTHON
+  cup_run nodie.gds "$tmp/nodie-census.json" > /dev/null
+  if ! jq -e -n --slurpfile a "$cup_census" --slurpfile b "$tmp/nodie-census.json" '
+       ($b[0].cup_census.summary.per_cell | has("die_top")) | not
+       and $b[0].cup_census.summary.placed_per_metal == $a[0].cup_census.summary.placed_per_metal' > /dev/null
+  then
+    echo "CUP attribution control: without die_top's own shapes the deck must report no marker in die_top and the same notches under the pads" >&2
+    jq -c '.cup_census.summary | {per_cell, placed_per_metal}' "$tmp/nodie-census.json" >&2
+    exit 1
+  fi
+  echo "CUP attribution control: without die_top's own shapes the deck reports $(jq -c '.cup_census.summary.per_cell' "$tmp/nodie-census.json"), the same $(jq '.cup_census.summary.placed_count' "$tmp/nodie-census.json") notches under the pads"
+)
+# The census just written must read the figures pinned for this die: an
+# unchanged die with a moved count or digest stops here.
+klt_python -I "$root/layout/cup_census.py" --check --pdk-root "$PDK_ROOT"
+jq -r '"layout/drc-die-top.cup-census.report.json: \(.violation_count) CUP.3 markers (CUP.2: \(.rule_counts["CUP.2"] // 0)), digest \(.cup_census.marker_digest), per cell \(.cup_census.summary.per_cell | to_entries | map("\(.key)=\(.value)") | join(", ")); \(.cup_census.summary.placed_count) placed notches, all inside a Bondpad_5LM opening: \(.cup_census.summary.all_inside_bond_opening)"' \
+  "$cup_census"
