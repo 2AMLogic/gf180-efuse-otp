@@ -6,6 +6,7 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-06
 
+- **PR #544**: ci: gate the 2 x 2 controller GDS by its committed sha256 sidecar
 - **Issue #479** (closed): layout/variant-2x2/efuse_otp_ctrl.def and .asbuilt.v carry no committed integrity gate
 - **PR #542**: ci: gate the 2 x 2 DEF and as-built netlist by their recorded digests
 - **Issue #537** (closed): Share native DRC rule discovery between standalone and placed-array checks
