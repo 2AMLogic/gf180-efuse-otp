@@ -30,6 +30,7 @@ run "PVT grid binding" signoff/check-pvt-grid.sh
 run "pdk_env self-test" sim/lib/test_pdk_env.sh
 run "klt helper self-test" signoff/test-klt.sh
 run "DRC rule discovery self-test" layout/lib/test_drc_categories.sh
+run "power refusal gate self-test" layout/lib/test_power_refusal.sh
 run "netlist comparison self-test" python3 -I rtl/test_cmp_netlist.py
 run "bench_record load_reports self-test" python3 -I sim/lib/test_bench_record.py
 run "shared sense decision definitions" python3 -I sim/lib/test_sense_decision.py
