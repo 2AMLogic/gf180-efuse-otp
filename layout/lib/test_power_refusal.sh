@@ -65,7 +65,15 @@ request='{"engine": "klayout-runset",
   "portable_paths": true}'
 nothing="$tmp/nothing"; : > "$nothing"
 report="$tmp/report"; printf '{"status": "match"}\n' > "$report"
-another='{"schema_version": 1, "error": {"command": "drc", "message": "deck not found"}}'
+# Valid klt JSON diagnostics, each file-backed like the other stderr cases,
+# that differ from the recorded refusal in the command, the message, or both:
+# the gate's predicate has two parts and each needs a case that fails only it.
+another="$tmp/another"
+printf '%s\n' '{"schema_version": 1, "error": {"command": "drc", "message": "deck not found"}}' > "$another"
+wrongcmd="$tmp/wrongcmd"
+printf '%s\n' '{"schema_version": 1, "error": {"command": "drc", "message": "options.power_connectivity is not supported by engine '"'"'klayout-runset'"'"' (supported: runset_timeout_s)"}}' > "$wrongcmd"
+wrongmsg="$tmp/wrongmsg"
+printf '%s\n' '{"schema_version": 1, "error": {"command": "lvs", "message": "deck not found"}}' > "$wrongmsg"
 traceback="$tmp/traceback"; printf 'Traceback (most recent call last):\n' > "$traceback"
 # The same refusal with its supported-option list cut short: the diagnostic
 # prefix unchanged, the bytes not the recorded ones.
@@ -146,11 +154,13 @@ lit "exit 2 names the recorded file" "$refused" "$out"
 # Exit 1 and an empty stdout are not enough: stderr must be the LVS
 # diagnostic. Another command's error, plain text and nothing at all are each
 # refused.
-for case in "other-error|$another" "not-json|$traceback" "no-stderr|$nothing"; do
+for case in "other-error|$another" "wrong-command|$wrongcmd" "wrong-message|$wrongmsg" \
+            "not-json|$traceback" "no-stderr|$nothing"; do
   answer_case "${case%%|*}" 1 "" "${case#*|}" record
   check "${case%%|*} is refused" 1 "$rc"
   lit "${case%%|*} names the recorded file" "$refused" "$out"
   unlit "${case%%|*} stops the caller" REACHED "$out"
+  ok "${case%%|*} shows the captured stderr" grep -qF -- "$(head -c 40 "${case#*|}")" <<<"$out"
 done
 
 # A message that keeps the diagnostic prefix but changes its bytes passes the
