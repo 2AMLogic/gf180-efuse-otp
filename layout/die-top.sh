@@ -60,6 +60,8 @@ esac
 . "$root/signoff/klt.sh"
 # shellcheck source=lib/drc_categories.sh
 . "$root/layout/lib/drc_categories.sh"
+# shellcheck source=lib/power_refusal.sh
+. "$root/layout/lib/power_refusal.sh"
 
 die_klt_pin="klayout-tools==0.10.0"
 die_klt() { uvx --from "$die_klt_pin" klt "$@"; }
@@ -133,7 +135,6 @@ runset_request() {
 REQ
 }
 power_options='  "options": {"power_connectivity": {"expected_nets": {"DVDD": "VDD33", "DVSS": "VSS", "VDD": "VDD33", "VSS": "VSS"}}},'
-refused='options.power_connectivity is not supported by engine'
 
 if [ "$mode" = negative ]; then
   # Two scratch faults must each lose step 5's die-level match: an open in
@@ -265,14 +266,14 @@ if [ "$mode" = check ]; then
   klt lvs --check "$ctrl_lvs"
   die_klt lvs --check "$die_lvs"
   uv run --script "$root/layout/check_fuse_lvs.py" --placed
-  # Step 9's record, replayed: the power audit's remedy, asked of the pinned
-  # klt again, must draw the same refusal and nothing on stdout.
-  rc=0
-  (cd "$tmp" && runset_request "$power_options" | klt lvs - --format json > /dev/null 2> "$tmp/power_refusal.err") || rc=$?
-  if [ "$rc" != 1 ] || ! cmp -s "$tmp/power_refusal.err" "$power_refusal"; then
+  # Step 9's record, replayed through the gate that recorded it: the power
+  # audit's remedy, asked of the pinned klt again, must draw the same refusal
+  # -- exit 1, nothing on stdout, the LVS diagnostic -- and the same bytes.
+  runset_request "$power_options" | power_refusal_answer "$tmp" "$tmp/power_refusal" klt || exit 3
+  cmp -s "$tmp/power_refusal.err" "$power_refusal" || {
     echo "layout/lvs-die-top-power.refusal.json: the pinned klt no longer answers options.power_connectivity on the runset engine with the recorded refusal" >&2
     exit 3
-  fi
+  }
   # The CUP census, replayed: klt drc --check above read its input and deck
   # hashes. This re-traces every marker on the stream, reads the rule-deck
   # hashes against the PDK tree, and the count and digest against the pin.
@@ -545,20 +546,13 @@ jq -r '"layout/lvs-die-top-probe.report.json: klt \(.provenance.klt_version) sta
 # 9. The audit's own remedy, asked for and refused. The probe's finding says to
 #    declare options.power_connectivity.expected_nets; the runset engine is the
 #    only one whose audit runs on this reference, and the pinned klt refuses
-#    the option before anything runs: exit 1, nothing on stdout. The tool's
-#    answer is kept verbatim (layout/die-top.md section 5, "Power audit: open").
-(
-  cd "$tmp"
-  rc=0
-  runset_request "$power_options" | klt lvs - --format json > "$tmp/power_refusal.out" 2> "$tmp/power_refusal.err" || rc=$?
-  if [ "$rc" != 1 ] || [ -s "$tmp/power_refusal.out" ]; then
-    cat "$tmp/power_refusal.out" "$tmp/power_refusal.err" >&2
-    exit 1
-  fi
-)
+#    the option before anything runs: exit 1, nothing on stdout. The gate
+#    (layout/lib/power_refusal.sh) takes that answer and no other -- the
+#    LVS diagnostic on stderr included -- and only then is the tool's stderr
+#    kept verbatim (layout/die-top.md section 5, "Power audit: open"). The
+#    same gate replays it in --check.
+runset_request "$power_options" | power_refusal_answer "$tmp" "$tmp/power_refusal" klt
 cp "$tmp/power_refusal.err" "$power_refusal"
-jq -er --arg refused "$refused" \
-  'select(.error.command == "lvs" and (.error.message | startswith($refused)))' "$power_refusal" > /dev/null
 jq -r --arg pin "$(cat "$root/signoff/klt-pin.txt")" \
   '"layout/lvs-die-top-power.refusal.json: \($pin): \(.error.message)"' "$power_refusal"
 
