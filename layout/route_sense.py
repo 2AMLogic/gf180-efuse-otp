@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """efuse_comp / efuse_sense routing: one row, lanes up, tracks above, rails below.
 
-comp_cell and sense_cell, their row-placement and channel helpers (_row_unit,
-_unit_pins, _row_channels, _row_place_all) -- see layout/README.md,
-"efuse_comp routing" / "efuse_sense routing". Both cells reuse the coldrv
-planes and pitches (route_drivers.py): one row of leaf devices (efuse_comp:
+comp_cell and sense_cell place their rows with _row_unit and _row_place_all
+and share _unit_pins and _row_channels with coldrv_cell (see layout/README.md,
+"efuse_comp routing" / "efuse_sense routing"). Both cells use the coldrv
+planes and pitches: one row of leaf devices (efuse_comp:
 seven MOS; efuse_sense: twenty leaves and the routed efuse_comp instance
 among them, in netlist order), one via1 + M2 pad + via2 + vertical M3 lane
 per signal pin, one M2 track per multi-pin net in a channel above the row,
@@ -15,9 +15,8 @@ it).
 
 import klayout.db as kdb
 
-from analog_core import (DBU_UM, GAP_UM, LS_M2, LS_M3, LS_VIA2, LS_W2, LS_W3N,
-                         gs, snap)
-from route_drivers import CD_SHIFT, CD_TRACK_PITCH, SUPPLY
+from analog_core import (CD_SHIFT, CD_TRACK_PITCH, DBU_UM, GAP_UM, LS_M2, LS_M3,
+                         LS_VIA2, LS_W2, LS_W3N, SUPPLY, gs, snap)
 
 # End-of-line reach of a narrow (< 0.34 um) M3 lane past a via2 centre in the
 # comp/sense row routing: the 0.26 um cut's half size plus the 0.06 um V2.4b
@@ -54,11 +53,10 @@ def _row_unit(b, cell, subckt, inst, x):
 
 
 def _unit_pins(b, cell, u, net_pins, taps, label_at):
-    """Stacks, ring bridges and taps for one row unit (see coldrv_cell:
-    same conventions -- S lane 0.16 um west of its pin, G on it, D 0.16 um
-    east; a source on its body net is merged into the guard ring with an
-    M1 bridge and the ring leaves at TAP_S; a resistor's two heads are
-    signals with lanes on the pad centres)."""
+    """Stacks, ring bridges and taps for one coldrv, comp or sense unit.
+    The S lane sits 0.16 um west of its pin, G on it and D 0.16 um east.
+    An M1 bridge joins a source on its body net to the guard ring, which
+    leaves at TAP_S. A resistor's two heads have lanes on the pad centres."""
     inst, pt = u["inst"], u["pt"]
     if inst["master"] == "ppolyf_u":
         a, bb, bulk = inst["nodes"]
@@ -90,10 +88,22 @@ def _unit_pins(b, cell, u, net_pins, taps, label_at):
     label_at.setdefault(bb, (tp[0], tp[1]))
 
 
-def _row_channels(b, cell, net_pins, taps, rail_x, y):
+def _cs_lane(b, cell, x, y0, y1, land0, land1):
+    """Comp/sense extends below the first endpoint and above the second,
+    by M3_END regardless of whether either endpoint carries a via2."""
+    b._box(cell, LS_M3, x - LS_W3N / 2, y0 - M3_END, x + LS_W3N / 2, y1 + M3_END)
+
+
+def _row_channels(b, cell, net_pins, taps, rail_x, y, *, rails=None, lane=None):
     """One M2 track per multi-pin net (stacked from y at CD_TRACK_PITCH),
     lanes from every pin up to its net's track, and the supply rails below
-    the row with one lane down per ring tap. Returns (net -> track y)."""
+    the row with one lane down per ring tap. rails maps supply names to y.
+    lane draws an M3 strip with land0/land1 marking the via2 endpoints.
+    Both default to the comp/sense geometry. Returns (net -> track y)."""
+    if rails is None:
+        rails = CS_RAIL_Y
+    if lane is None:
+        lane = _cs_lane
     track_y = {}
     for net, pins in net_pins.items():
         if len(pins) < 2:
@@ -102,22 +112,22 @@ def _row_channels(b, cell, net_pins, taps, rail_x, y):
         xs = [p[0] for p in pins]
         b._box(cell, LS_M2, min(xs) - LS_W2 / 2, y - LS_W2 / 2, max(xs) + LS_W2 / 2, y + LS_W2 / 2)
         for lx, y0, pad in pins:
-            b._box(cell, LS_M3, lx - LS_W3N / 2, y0 - M3_END, lx + LS_W3N / 2, y + M3_END)
+            lane(b, cell, lx, y0, y, land0=pad, land1=True)
             if pad:  # only where _stack left an M2 pad for the cut to land on
                 b._cut(cell, LS_VIA2, lx, y0)
             b._cut(cell, LS_VIA2, lx, y)
         y = gs(y + CD_TRACK_PITCH)
     for net, tx, ty, pad in taps:
-        ry = CS_RAIL_Y[net]
+        ry = rails[net]
         if pad:
             b._stack(cell, tx, ty)
         else:
             b._cut(cell, LS_VIA2, tx, ty)
-        b._box(cell, LS_M3, tx - LS_W3N / 2, ry - M3_END, tx + LS_W3N / 2, ty + M3_END)
+        lane(b, cell, tx, ry, ty, land0=True, land1=True)
         b._cut(cell, LS_VIA2, tx, ry)
         rail_x.setdefault(net, []).append(tx)
     for net, xs in rail_x.items():
-        ry = CS_RAIL_Y[net]
+        ry = rails[net]
         b._box(cell, LS_M2, min(xs) - LS_W2 / 2, ry - LS_W2 / 2, max(xs) + LS_W2 / 2, ry + LS_W2 / 2)
     return track_y
 

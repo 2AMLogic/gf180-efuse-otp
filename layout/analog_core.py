@@ -64,6 +64,11 @@ LS_W2 = 0.42  # M2 routing width (rails and strips)
 LS_W3 = 0.42  # M3 routing width
 LS_W3N = 0.30  # M3 width where two verticals share a device column
 
+# Shared by the column-driver, comparator and sense rows.
+SUPPLY = ("vdd33", "vprog", "vss")
+CD_SHIFT = 0.16  # S lane west / D lane east of the pin, so a device's three lanes sit 0.59 um apart
+CD_TRACK_PITCH = 0.72  # M2 signal tracks above the device row (0.42 um wide)
+
 
 def parse_value(text):
     m = re.fullmatch(r"([0-9.]+(?:e[+-]?[0-9]+)?)(meg|[fpnumk])?", text.strip().lower())
@@ -393,8 +398,8 @@ class Builder:
 
     def _m1_ring_bridge(self, cell, source, tap_w):
         """M1 bridge merging a source pad into its own guard ring through the
-        ring's west strap (source and body are one net), as ls_cell,
-        coldrv_cell and _unit_pins draw it: LS_W1 wide, from half a pad width
+        ring's west strap (source and body are one net), as ls_cell and
+        _unit_pins draw it: LS_W1 wide, from half a pad width
         west of the TAP_W strap to the source pad's west edge, at the source
         pad's own height."""
         self._box(cell, LS_M1, tap_w[0] - LS_W1 / 2, source[1] - source[2] / 2,
