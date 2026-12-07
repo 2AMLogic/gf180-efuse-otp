@@ -575,29 +575,36 @@ jq -r --arg pin "$(cat "$root/signoff/klt-pin.txt")" \
 #     geometry in the die's context, not the die's own.
 (
   cd "$tmp"
-  cup=(--engine klayout --deck gf180mcu --pdk "$variant"
+  ln -s "$root/layout" layout
+  # Probe and run the same native executable, including a caller's override.
+  KLT_KLAYOUT_BINARY=$(type -P -- "${KLT_KLAYOUT_BINARY:-klayout}") || {
+    echo "CUP census: could not locate the selected KLayout executable" >&2
+    exit 1
+  }
+  export KLT_KLAYOUT_BINARY
+  version=$("$KLT_KLAYOUT_BINARY" -v 2>&1)
+  [[ "$version" =~ KLayout[[:space:]]+([0-9]+(\.[0-9]+)+) ]] || {
+    echo "CUP census: unrecognized KLayout version: $version" >&2
+    exit 1
+  }
+  native_version=${BASH_REMATCH[1]}
+  cup=(klt drc --engine klayout --deck gf180mcu --pdk "$variant" --pdk-root pdk
        --deck-file "pdk/$variant/libs.tech/klayout/tech/drc/gf180mcu.drc"
        --deck-var "variant=$variant" --deck-var decks=cup
        --deck-var run_mode=deep --deck-var workers=2 --deck-var threads=1
        --timeout-s 600 --min-klayout-version 0.30.9)
-  klt drc "${cup[@]}" --pdk-root "$PDK_ROOT" --list-rule-categories > cup_cat
-  LC_ALL=C sort -u cup_cat > cup_exp
-  # cup_run <gds>: one deep cup-deck run into cup.json. Exit 3 is the markers.
+  "${cup[@]}" --list-rule-categories | LC_ALL=C sort -u > cup_exp
+  diff -u layout/cup-rules.txt cup_exp
   cup_run() {
     local rc=0
-    klt drc "${cup[@]}" --pdk-root "$PDK_ROOT" --top die_top "$1" \
-      --expect-rule-categories-file cup_exp --format json > cup.json || rc=$?
+    local -a command=("${cup[@]}" --top die_top "$1"
+                      --expect-rule-categories-file layout/cup-rules.txt --format json)
+    "${command[@]}" > cup.json || rc=$?
     [ "$rc" = 3 ] || { cat cup.json >&2; return 1; }
+    klt_python -I "$root/layout/cup_census.py" --write cup.json --gds "$1" \
+      --pdk-root pdk --klayout-version "$native_version" -o "$2" -- "${command[@]}"
   }
-  cup_run "$gds"
-  # The command is recorded without the host's PDK root: as the literal
-  # $PDK_ROOT, which klt reads, and with the categories in place of the
-  # scratch listing file (SC2016 is wrong here).
-  # shellcheck disable=SC2016
-  klt_python -I "$root/layout/cup_census.py" --write cup.json --gds "$gds" \
-    --pdk-root "$PDK_ROOT" -o "$cup_census" -- \
-    klt drc "${cup[@]}" --pdk-root '$PDK_ROOT' --top die_top layout/die_top.gds \
-    --expect-rule-categories-file "$(paste -sd' ' cup_exp)" --format json
+  cup_run layout/die_top.gds "$cup_census"
   klt_python -I - "$gds" "$tmp/nodie.gds" <<'PYTHON'
 import sys
 
@@ -613,9 +620,7 @@ options = kdb.SaveLayoutOptions()
 options.gds2_write_timestamps = False
 layout.write(target, options)
 PYTHON
-  cup_run "$tmp/nodie.gds"
-  klt_python -I "$root/layout/cup_census.py" --write cup.json --gds "$tmp/nodie.gds" \
-    -o "$tmp/nodie-census.json" -- > /dev/null
+  cup_run nodie.gds "$tmp/nodie-census.json" > /dev/null
   if ! jq -e -n --slurpfile a "$cup_census" --slurpfile b "$tmp/nodie-census.json" '
        ($b[0].cup_census.summary.per_cell | has("die_top")) | not
        and $b[0].cup_census.summary.placed_per_metal == $a[0].cup_census.summary.placed_per_metal' > /dev/null

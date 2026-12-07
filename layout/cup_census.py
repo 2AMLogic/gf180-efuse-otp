@@ -23,7 +23,7 @@ cell name alone says nothing about whose geometry it is. The trace shows:
   3. how many times the reporting cell is placed under the top cell, so the
      markers expand to the notches a flat run draws (placed == flat).
 
-  layout/cup_census.py --write CUP_REPORT --gds GDS --pdk-root DIR -o CENSUS -- <klt drc argv...>
+  layout/cup_census.py --write CUP_REPORT --gds GDS --klayout-version VERSION --pdk-root DIR -o CENSUS -- <klt drc argv...>
   layout/cup_census.py --check [--pdk-root DIR]
   layout/cup_census.py --negative-control
 
@@ -71,8 +71,8 @@ RECORD_KEYS = ("rule", "cell", "bbox_dbu", "metal", "inside_bond_opening",
                "bond_opening_dbu", "drawn_by", "placements", "pad")
 DIGEST_SPEC = ("sha256 over the UTF-8 text of one line per marker, "
                "`<rule>\\t<cell>\\t<left>\\t<bottom>\\t<right>\\t<top>\\n`, "
-               "markers sorted by (rule, cell, bbox) in byte order, "
-               "duplicates kept")
+               "sorted by rule and cell in Unicode code point order, then by "
+               "(left, bottom, right, top) as integers, all ascending, duplicates kept")
 # What each die's census is pinned to, keyed by the stream's sha256 (what
 # layout/die_top.gds.sha256 names): (marker count, marker digest). The
 # markers are a property of the stream, the deck and the engine, so an
@@ -395,7 +395,7 @@ def rule_deck_hashes(pdk_root, deck):
             "cup_rb": "sha256:" + sha256_file(folder / "cup.rb")}
 
 
-def assemble(envelope, markers, geom, gds_sha256, command, rule_decks):
+def assemble(envelope, markers, geom, gds_sha256, command, rule_decks, native_version):
     """(census, problems): the census of these markers, and every reason it
     is not the foundry pads' own slot census."""
     records, _, problems = trace(geom, markers)
@@ -415,7 +415,8 @@ def assemble(envelope, markers, geom, gds_sha256, command, rule_decks):
         "rule": RULE,
         "gds_sha256": gds_sha256,
         "klt_version": provenance.get("klt_version"),
-        "klayout_version": provenance.get("klayout_version"),
+        "klayout_version": native_version,
+        "klayout_python_version": provenance.get("klayout_version"),
         "rule_decks": rule_decks,
         "command": list(command),
         "marker_digest": marker_digest(markers),
@@ -425,7 +426,7 @@ def assemble(envelope, markers, geom, gds_sha256, command, rule_decks):
     return census, problems
 
 
-def build_census(report, gds_path, geom, command, pdk_root=None):
+def build_census(report, gds_path, geom, command, native_version, pdk_root=None):
     """(census, problems) from the klt report of one cup-deck run on gds_path."""
     problems = []
     gds_sha256 = sha256_file(gds_path)
@@ -451,7 +452,7 @@ def build_census(report, gds_path, geom, command, pdk_root=None):
     if section(report, "rule_counts").get(RULE, 0) != len(markers):
         problems.append("rule_counts disagrees with the markers")
     rule_decks = rule_deck_hashes(pdk_root, report["deck"]) if pdk_root is not None else None
-    census, found = assemble(report, markers, geom, gds_sha256, command, rule_decks)
+    census, found = assemble(report, markers, geom, gds_sha256, command, rule_decks, native_version)
     return census, problems + found
 
 
@@ -626,7 +627,7 @@ def negative_control(gds_path, sidecar_path, census_path):
             scratch, over an envelope that counts them the way a report
             listing them would: (path, the problems assemble found in it)."""
             base = dict(envelope, violation_count=len(mutated), rule_counts={RULE: len(mutated)})
-            built, found = assemble(base, mutated, geom, sha, command, decks)
+            built, found = assemble(base, mutated, geom, sha, command, decks, block["klayout_version"])
             path = Path(scratch) / name
             path.write_text(dumps(built))
             return path, found
@@ -683,6 +684,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--write", metavar="CUP_REPORT", help="klt drc JSON report of the cup deck")
     parser.add_argument("--gds", help="the stream the report was run on")
+    parser.add_argument("--klayout-version", help="native KLayout version measured for this deck run")
     parser.add_argument("--pdk-root", help="PDK root the report's deck path is relative to")
     parser.add_argument("-o", "--output", help="the census --write writes")
     parser.add_argument("--check", action="store_true", help="check the committed census")
@@ -690,14 +692,14 @@ def main(argv=None):
                         help="three mutated censuses must each be refused")
     args = parser.parse_args(argv)
     if args.write:
-        if not args.gds or not args.output:
-            parser.error("--write needs --gds and -o")
+        if not args.gds or not args.output or not args.klayout_version:
+            parser.error("--write needs --gds, --klayout-version and -o")
         try:
             report = json.loads(Path(args.write).read_text())
             layout = kdb.Layout()
             layout.read(args.gds)
             census, problems = build_census(report, args.gds, Geometry(layout), command,
-                                            args.pdk_root)
+                                            args.klayout_version, args.pdk_root)
         except (OSError, ValueError, KeyError, RuntimeError) as error:
             print(f"FAIL: {Path(args.output).name}: {error}", file=sys.stderr)
             return 1

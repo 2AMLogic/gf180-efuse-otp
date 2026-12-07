@@ -98,8 +98,9 @@ def record(rule, cell, box, metal, opening, placements, pad=None):
 
 class DigestTests(unittest.TestCase):
     def test_order_and_duplicates(self):
-        a = (cc.RULE, cc.BOND_PAD, SLOTS[0])
-        b = (cc.RULE, cc.BOND_PAD, SLOTS[1])
+        # Numeric coordinate order differs from the order of serialized lines.
+        a = (cc.RULE, cc.BOND_PAD, (2, 0, 3, 1))
+        b = (cc.RULE, cc.BOND_PAD, (10, 0, 11, 1))
         self.assertEqual(cc.marker_digest([a, b]), cc.marker_digest([b, a]))
         self.assertNotEqual(cc.marker_digest([a, b]), cc.marker_digest([a, a, b]))
         text = "".join(cc.marker_line(marker) + "\n" for marker in (a, a, b))
@@ -193,7 +194,7 @@ class CensusTests(unittest.TestCase):
     def seal(self, found=None):
         census, problems = cc.build_census(
             report(found if found is not None else markers(), self.sha), self.gds, self.geom,
-            ["klt", "drc"])
+            ["klt", "drc"], native_version="0.30.12")
         return census, problems
 
     def pin_of(self, census):
@@ -222,6 +223,8 @@ class CensusTests(unittest.TestCase):
             "bond_pads": 2, "all_inside_bond_opening": True, "drawn_by": {cc.BOND_PAD: 6},
             "die_top_markers": {"count": 2, "per_metal": {"2": 2},
                                 "pads": {IN_C: {"pads": 1, "markers": 2}}}})
+        self.assertEqual(block["klayout_version"], "0.30.12")
+        self.assertEqual(block["klayout_python_version"], "0.0")
         self.assertEqual((block["gds_sha256"], block["command"]), (self.sha, ["klt", "drc"]))
         self.assertEqual(self.check(census, self.pin_of(census)), [])
 
@@ -318,7 +321,7 @@ class CensusTests(unittest.TestCase):
         other["provenance"]["deck"]["options"]["decks"] = "all"
         other["coverage"]["checked"] = [cc.RULE]
         del other["coverage_assertion"]
-        _, problems = cc.build_census(other, self.gds, self.geom, [])
+        _, problems = cc.build_census(other, self.gds, self.geom, [], native_version="0.30.12")
         self.assertEqual(problems, [
             "the report is not a deep-mode cup-deck run: deck options "
             "{'decks': 'all', 'run_mode': 'deep'}",
