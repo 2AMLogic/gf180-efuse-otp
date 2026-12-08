@@ -72,7 +72,16 @@ def read_report(path):
     return report, None
 
 
-def recorded_def_hash(report):
+def variant_paths(variant="variant-2x2"):
+    """Published controller paths for a variant directory stem (e.g. variant-2x2, variant-8x8)."""
+    def_file = f"layout/{variant}/efuse_otp_ctrl.def"
+    asbuilt = f"layout/{variant}/efuse_otp_ctrl.asbuilt.v"
+    gds = f"layout/{variant}/efuse_otp_ctrl.gds"
+    sta_report = f"sta/{variant}/sta-100ns.report.json"
+    return def_file, asbuilt, asbuilt + ".sha256", gds, gds + ".sha256", sta_report
+
+
+def recorded_def_hash(report, expected_def=DEF):
     """The sha256 the variant STA report records for the published DEF, else
     (None, what keeps the report from vouching for that file)."""
     provenance = report.get("provenance")
@@ -81,9 +90,9 @@ def recorded_def_hash(report):
         return None, "provenance.input.content_hash must be a string"
     if source.get("role") != "layout":
         return None, f"provenance.input.role is {source.get('role')!r}, not \"layout\""
-    if report.get("def_path") != {"path": DEF, "scope": "repo"}:
+    if report.get("def_path") != {"path": expected_def, "scope": "repo"}:
         return None, (f"def_path is {report.get('def_path')!r}, not the published "
-                      f"{DEF} with scope \"repo\"")
+                      f"{expected_def} with scope \"repo\"")
     return source["content_hash"], None
 
 
@@ -124,22 +133,23 @@ def compare(root, output, reference, recorded, problems):
     return True
 
 
-def check(root):
+def check(root, variant="variant-2x2"):
     """(problems, checked): for each published output whose bytes match the
     digest its reference records, (output, reference)."""
     root = Path(root)
     problems, checked = [], []
+    def_file, asbuilt, asbuilt_sha, gds, gds_sha, sta_report = variant_paths(variant)
 
-    report, problem = read_report(root / STA_REPORT)
+    report, problem = read_report(root / sta_report)
     if problem is None:
-        recorded, problem = recorded_def_hash(report)
+        recorded, problem = recorded_def_hash(report, expected_def=def_file)
     if problem is not None:
-        problems.append(f"{STA_REPORT}: {problem} -- it holds the reference "
-                        f"digest for {DEF}")
-    elif compare(root, DEF, STA_REPORT, recorded, problems):
-        checked.append((DEF, STA_REPORT))
+        problems.append(f"{sta_report}: {problem} -- it holds the reference "
+                        f"digest for {def_file}")
+    elif compare(root, def_file, sta_report, recorded, problems):
+        checked.append((def_file, sta_report))
 
-    for output, sidecar in ((ASBUILT, ASBUILT_SHA256), (GDS, GDS_SHA256)):
+    for output, sidecar in ((asbuilt, asbuilt_sha), (gds, gds_sha)):
         recorded, problem = recorded_sidecar_hash(root / sidecar, output)
         if problem is not None:
             problems.append(f"{sidecar}: {problem} -- it holds the "
@@ -152,15 +162,17 @@ def check(root):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".")
+    ap.add_argument("--variant", default="variant-2x2")
     args = ap.parse_args(argv)
-    problems, checked = check(args.root)
+    problems, checked = check(args.root, variant=args.variant)
     for p in problems:
         print(f"FAIL: {p}")
     if problems:
         return 1
     for output, reference in checked:
         print(f"{reference} -> {output}")
-    print(f"OK: {len(checked)} published 2 x 2 output hash(es) match the "
+    label = "2 x 2" if args.variant == "variant-2x2" else args.variant.removeprefix("variant-").replace("x", " x ")
+    print(f"OK: {len(checked)} published {label} output hash(es) match the "
           f"digests recorded for them")
     return 0
 

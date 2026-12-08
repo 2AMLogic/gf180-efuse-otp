@@ -1,0 +1,66 @@
+{
+  "variant": "8x8",
+  "parameters": {
+    "ROWS": 8,
+    "COLS": 8,
+    "AW": 6
+  },
+  "mutant_count": 5,
+  "killed_count": 5,
+  "survived_count": 0,
+  "mutation_score": 1.0,
+  "status": "pass",
+  "mutants": [
+    {
+      "mutant": "arming_bypassed",
+      "expected_catching_test": "test_arming_boundary",
+      "failed_tests": [
+        "test_arming_boundary",
+        "test_reset_mid_pulse"
+      ],
+      "killed": true
+    },
+    {
+      "mutant": "pulse_off_by_one",
+      "expected_catching_test": "test_pulse_width_and_selects",
+      "failed_tests": [
+        "test_address_change_while_busy",
+        "test_arming_boundary",
+        "test_enable_stuck_high_never_programs",
+        "test_pulse_width_and_selects",
+        "test_request_while_busy_ignored_and_back_to_back"
+      ],
+      "killed": true
+    },
+    {
+      "mutant": "outputs_not_reset_gated",
+      "expected_catching_test": "test_reset_mid_pulse",
+      "failed_tests": [
+        "test_reset_mid_pulse"
+      ],
+      "killed": true
+    },
+    {
+      "mutant": "row_decode_corrupted",
+      "expected_catching_test": "test_exhaustive_all_64_addresses",
+      "failed_tests": [
+        "test_address_change_while_busy",
+        "test_pulse_width_and_selects",
+        "test_read_settle_and_sample",
+        "test_exhaustive_all_64_addresses"
+      ],
+      "killed": true
+    },
+    {
+      "mutant": "col_decode_corrupted",
+      "expected_catching_test": "test_exhaustive_all_64_addresses",
+      "failed_tests": [
+        "test_address_change_while_busy",
+        "test_pulse_width_and_selects",
+        "test_read_settle_and_sample",
+        "test_exhaustive_all_64_addresses"
+      ],
+      "killed": true
+    }
+  ]
+}

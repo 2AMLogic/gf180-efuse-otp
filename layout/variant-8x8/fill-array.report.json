@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "input": "efuse_otp_array.gds",
+  "output": "filled.gds",
+  "top_cell": "efuse_otp_array",
+  "dbu_um": 0.001,
+  "extent_um": [
+    -20.89,
+    -122.0,
+    1083.68,
+    173.36
+  ],
+  "extent_area_um2": 326245.8,
+  "fill_cell": "density_fill",
+  "fuse_keepout_um": 6.0,
+  "keepouts": {
+    "comp_dummy": {
+      "22/0": 3.5,
+      "30/0": 1.5,
+      "21/0": 1.3,
+      "12/0": 4.0,
+      "204/0": 1.3,
+      "55/0": 1.3,
+      "110/5": 3.5,
+      "111/5": 3.5,
+      "151/5": 3.0,
+      "37/0": 6.7
+    },
+    "poly2_dummy": {
+      "22/0": 3.2,
+      "30/0": 5.0,
+      "21/0": 1.0,
+      "12/0": 2.0,
+      "204/0": 1.0,
+      "55/0": 1.0,
+      "110/5": 19.7,
+      "37/0": 6.7,
+      "111/5": 29.7,
+      "151/5": 3.0,
+      "122/5": 3.0,
+      "152/5": 8.0
+    },
+    "metal_dummy_same_layer": 2.0,
+    "fuse_markers_um": 6.0
+  },
+  "pattern_um": {
+    "feol_square": 6.0,
+    "feol_pitch": 8.0,
+    "metal_square": 6.0,
+    "metal_pitch": 7.0,
+    "metal_second_square": 3.0,
+    "metal_second_pitch": 4.0,
+    "metal_third_square": 2.0,
+    "metal_third_pitch": 3.0,
+    "metal_third_layers": [
+      "Metal2"
+    ],
+    "frame_max_width": 25.0
+  },
+  "layers": [
+    {
+      "name": "COMP",
+      "drawing": "22/0",
+      "fill_layer": "22/4",
+      "drawn_pct": 3.7355354089786594,
+      "fill_pct": 44.5715684736586,
+      "total_pct": 48.30710388263726,
+      "fill_shapes": 3292,
+      "rule": "DCF.1b",
+      "bound": 25,
+      "description": "COMP+dummy over extent, DCF.1b >= 25% / DCF.1d <= 70%",
+      "pass": true
+    },
+    {
+      "name": "Poly2",
+      "drawing": "30/0",
+      "fill_layer": "30/4",
+      "drawn_pct": 1.771440210120446,
+      "fill_pct": 52.40533748341165,
+      "total_pct": 54.176777693532095,
+      "fill_shapes": 3292,
+      "rule": "PL.8",
+      "bound": 14,
+      "description": "Poly2+dummy over extent, PL.8 >= 14% (dummy poly2 covers dummy COMP, DPF.1)",
+      "pass": true
+    },
+    {
+      "name": "Metal1",
+      "drawing": "34/0",
+      "fill_layer": "34/4",
+      "drawn_pct": 2.701874699901113,
+      "fill_pct": 58.360062505412486,
+      "total_pct": 61.0619372053136,
+      "fill_shapes": 4918,
+      "rule": "M1.4",
+      "bound": 30,
+      "description": "Metal1+dummy over extent, M1.4 >= 30%",
+      "pass": true
+    },
+    {
+      "name": "Metal2",
+      "drawing": "36/0",
+      "fill_layer": "36/4",
+      "drawn_pct": 3.416920605265168,
+      "fill_pct": 39.12548510295712,
+      "total_pct": 42.54240570822229,
+      "fill_shapes": 6313,
+      "rule": "M2.4",
+      "bound": 30,
+      "description": "Metal2+dummy over extent, M2.4 >= 30%",
+      "pass": true
+    },
+    {
+      "name": "Metal3",
+      "drawing": "42/0",
+      "fill_layer": "42/4",
+      "drawn_pct": 1.5811956126017221,
+      "fill_pct": 56.729696665221574,
+      "total_pct": 58.31089227782329,
+      "fill_shapes": 4987,
+      "rule": "M3.4",
+      "bound": 30,
+      "description": "Metal3+dummy over extent, M3.4 >= 30%",
+      "pass": true
+    },
+    {
+      "name": "Metal4",
+      "drawing": "46/0",
+      "fill_layer": "46/4",
+      "drawn_pct": 18.50787531621189,
+      "fill_pct": 42.05579106878248,
+      "total_pct": 60.56366638499438,
+      "fill_shapes": 4401,
+      "rule": "M4.4",
+      "bound": 30,
+      "description": "Metal4+dummy over extent, M4.4 >= 30%",
+      "pass": true
+    },
+    {
+      "name": "Metal5",
+      "drawing": "81/0",
+      "fill_layer": "81/4",
+      "drawn_pct": 12.947300661486043,
+      "fill_pct": 52.160207887332184,
+      "total_pct": 65.10750854881823,
+      "fill_shapes": 5124,
+      "rule": "M5.4",
+      "bound": 30,
+      "description": "Metal5+dummy over extent, M5.4 >= 30%; MT.3 >= 30% shares this layer on the 5-level stack",
+      "pass": true
+    }
+  ],
+  "all_pass": true
+}

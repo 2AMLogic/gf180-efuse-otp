@@ -25,6 +25,9 @@ run "attestation pin" python3 scripts/ci/check_attest_pins.py
 run "report input hashes" python3 scripts/ci/check_report_inputs.py
 run "routed STA input" python3 -I sta/check_route.py
 run "2 x 2 published outputs" python3 -I scripts/ci/check_variant_outputs.py
+run "8 x 8 published outputs" python3 -I scripts/ci/check_variant_outputs.py --variant variant-8x8
+run "8 x 8 verification evidence" python3 -I verification/variant-8x8/verify_8x8.py --check
+run "published hard-macro packages" python3 -I scripts/ci/check_macro_packages.py
 run "item 6 spec binding" signoff/check-item6-digital.sh
 run "PVT grid binding" signoff/check-pvt-grid.sh
 run "pdk_env self-test" sim/lib/test_pdk_env.sh
@@ -39,6 +42,7 @@ run "sense-margin summarize self-test" python3 -I sim/sense-margin/test_summariz
 run "sense-breakeven summarize self-test" python3 -I sim/sense-breakeven/test_summarize.py
 run "corner-verification summarize self-test" python3 -I sim/corner-verification/test_summarize.py
 run "2 x 2 array netlist" python3 -I design/variant-2x2/gen_netlist.py --rows 2 --cols 2 -o design/variant-2x2/efuse_otp_array.spice --check
+run "8 x 8 array netlist" python3 -I design/variant-2x2/gen_netlist.py --rows 8 --cols 8 -o design/variant-8x8/efuse_otp_array.spice --check
 
 printf -v checks '%s, ' "${ran[@]}"
 echo "check:ci OK -- hermetic checks only: ${checks%, }. This does NOT run the CI steps that need an EDA tool, the PDK or a diff base (verification/run.sh, rtl/synth.sh, the klt signoff steps, check_sim_append_only.py), so a green check:ci is not a prediction that CI will pass."

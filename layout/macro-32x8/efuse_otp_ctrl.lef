@@ -1,0 +1,841 @@
+VERSION 5.8 ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+UNITS
+    DATABASE MICRONS 2000 ;
+END UNITS
+
+MACRO efuse_otp_ctrl
+  FOREIGN efuse_otp_ctrl 0 0 ;
+  CLASS BLOCK ;
+  SIZE 165.355 BY 165.355 ;
+  PIN VDD
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER Metal5 ;
+        RECT  10.08 99.12 155.12 103.6 ;
+    END
+  END VDD
+  PIN VSS
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER Metal5 ;
+        RECT  10.08 143.92 155.12 148.4 ;
+        RECT  10.08 54.32 155.12 58.8 ;
+    END
+  END VSS
+  PIN addr[0]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  50.82 0 51.1 0.52 ;
+    END
+  END addr[0]
+  PIN addr[1]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  82.18 0 82.46 0.52 ;
+    END
+  END addr[1]
+  PIN addr[2]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  84.42 0 84.7 0.52 ;
+    END
+  END addr[2]
+  PIN addr[3]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  98.98 0 99.26 0.52 ;
+    END
+  END addr[3]
+  PIN addr[4]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  79.94 0 80.22 0.52 ;
+    END
+  END addr[4]
+  PIN addr[5]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  78.82 0 79.1 0.52 ;
+    END
+  END addr[5]
+  PIN addr[6]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  111.3 0 111.58 0.52 ;
+    END
+  END addr[6]
+  PIN addr[7]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  88.9 0 89.18 0.52 ;
+    END
+  END addr[7]
+  PIN busy
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  100.1 0 100.38 0.52 ;
+    END
+  END busy
+  PIN clk
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  107.94 0 108.22 0.52 ;
+    END
+  END clk
+  PIN col_sel[0]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  83.3 0 83.58 0.52 ;
+    END
+  END col_sel[0]
+  PIN col_sel[1]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  85.54 0 85.82 0.52 ;
+    END
+  END col_sel[1]
+  PIN col_sel[2]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  73.22 0 73.5 0.52 ;
+    END
+  END col_sel[2]
+  PIN col_sel[3]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  101.22 0 101.5 0.52 ;
+    END
+  END col_sel[3]
+  PIN col_sel[4]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  70.98 0 71.26 0.52 ;
+    END
+  END col_sel[4]
+  PIN col_sel[5]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  86.66 0 86.94 0.52 ;
+    END
+  END col_sel[5]
+  PIN col_sel[6]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  113.54 0 113.82 0.52 ;
+    END
+  END col_sel[6]
+  PIN col_sel[7]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  77.7 0 77.98 0.52 ;
+    END
+  END col_sel[7]
+  PIN dout
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  102.34 0 102.62 0.52 ;
+    END
+  END dout
+  PIN prog_en
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  87.78 0 88.06 0.52 ;
+    END
+  END prog_en
+  PIN prog_strobe
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  66.5 0 66.78 0.52 ;
+    END
+  END prog_strobe
+  PIN rd_en
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  65.38 0 65.66 0.52 ;
+    END
+  END rd_en
+  PIN row_sel[0]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  109.06 0 109.34 0.52 ;
+    END
+  END row_sel[0]
+  PIN row_sel[10]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  103.46 0 103.74 0.52 ;
+    END
+  END row_sel[10]
+  PIN row_sel[11]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  90.02 0 90.3 0.52 ;
+    END
+  END row_sel[11]
+  PIN row_sel[12]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  75.46 0 75.74 0.52 ;
+    END
+  END row_sel[12]
+  PIN row_sel[13]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  63.14 0 63.42 0.52 ;
+    END
+  END row_sel[13]
+  PIN row_sel[14]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  93.38 0 93.66 0.52 ;
+    END
+  END row_sel[14]
+  PIN row_sel[15]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  59.78 0 60.06 0.52 ;
+    END
+  END row_sel[15]
+  PIN row_sel[16]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  58.66 0 58.94 0.52 ;
+    END
+  END row_sel[16]
+  PIN row_sel[17]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  67.62 0 67.9 0.52 ;
+    END
+  END row_sel[17]
+  PIN row_sel[18]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  91.14 0 91.42 0.52 ;
+    END
+  END row_sel[18]
+  PIN row_sel[19]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  94.5 0 94.78 0.52 ;
+    END
+  END row_sel[19]
+  PIN row_sel[1]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  72.1 0 72.38 0.52 ;
+    END
+  END row_sel[1]
+  PIN row_sel[20]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  104.58 0 104.86 0.52 ;
+    END
+  END row_sel[20]
+  PIN row_sel[21]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  92.26 0 92.54 0.52 ;
+    END
+  END row_sel[21]
+  PIN row_sel[22]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  76.58 0 76.86 0.52 ;
+    END
+  END row_sel[22]
+  PIN row_sel[23]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  57.54 0 57.82 0.52 ;
+    END
+  END row_sel[23]
+  PIN row_sel[24]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  56.42 0 56.7 0.52 ;
+    END
+  END row_sel[24]
+  PIN row_sel[25]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  105.7 0 105.98 0.52 ;
+    END
+  END row_sel[25]
+  PIN row_sel[26]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  55.3 0 55.58 0.52 ;
+    END
+  END row_sel[26]
+  PIN row_sel[27]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  110.18 0 110.46 0.52 ;
+    END
+  END row_sel[27]
+  PIN row_sel[28]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  64.26 0 64.54 0.52 ;
+    END
+  END row_sel[28]
+  PIN row_sel[29]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  112.42 0 112.7 0.52 ;
+    END
+  END row_sel[29]
+  PIN row_sel[2]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  53.06 0 53.34 0.52 ;
+    END
+  END row_sel[2]
+  PIN row_sel[30]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  95.62 0 95.9 0.52 ;
+    END
+  END row_sel[30]
+  PIN row_sel[31]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  62.02 0 62.3 0.52 ;
+    END
+  END row_sel[31]
+  PIN row_sel[3]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  97.86 0 98.14 0.52 ;
+    END
+  END row_sel[3]
+  PIN row_sel[4]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  74.34 0 74.62 0.52 ;
+    END
+  END row_sel[4]
+  PIN row_sel[5]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  68.74 0 69.02 0.52 ;
+    END
+  END row_sel[5]
+  PIN row_sel[6]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  51.94 0 52.22 0.52 ;
+    END
+  END row_sel[6]
+  PIN row_sel[7]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  96.74 0 97.02 0.52 ;
+    END
+  END row_sel[7]
+  PIN row_sel[8]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  60.9 0 61.18 0.52 ;
+    END
+  END row_sel[8]
+  PIN row_sel[9]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  69.86 0 70.14 0.52 ;
+    END
+  END row_sel[9]
+  PIN rst
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  81.06 0 81.34 0.52 ;
+    END
+  END rst
+  PIN sense_en
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  106.82 0 107.1 0.52 ;
+    END
+  END sense_en
+  PIN sense_in
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal2 ;
+        RECT  54.18 0 54.46 0.52 ;
+    END
+  END sense_in
+  OBS
+    LAYER Pwell ;
+     RECT  9.65 11.33 155.55 13.52 ;
+     RECT  16.065 17.715 17.32 17.84 ;
+     RECT  142.625 17.715 143.88 17.84 ;
+     RECT  9.65 17.84 155.55 21.36 ;
+     RECT  89.985 21.36 91.24 21.485 ;
+     RECT  16.065 25.555 17.32 25.68 ;
+     RECT  114.625 25.555 115.88 25.68 ;
+     RECT  137.585 25.555 138.84 25.68 ;
+     RECT  9.65 25.68 155.55 29.2 ;
+     RECT  39.585 29.2 40.84 29.325 ;
+     RECT  63.665 29.2 64.92 29.325 ;
+     RECT  16.625 33.395 17.88 33.52 ;
+     RECT  51.905 33.395 53.16 33.52 ;
+     RECT  112.945 33.395 114.2 33.52 ;
+     RECT  9.65 33.52 155.55 37.04 ;
+     RECT  88.865 37.04 90.12 37.165 ;
+     RECT  56.385 41.235 57.64 41.36 ;
+     RECT  142.625 41.235 143.88 41.36 ;
+     RECT  9.65 41.36 155.55 44.88 ;
+     RECT  36.785 44.88 38.04 45.005 ;
+     RECT  70.385 44.88 71.64 45.005 ;
+     RECT  99.505 44.88 100.76 45.005 ;
+     RECT  129.745 44.88 131 45.005 ;
+     RECT  17.745 49.075 19 49.2 ;
+     RECT  115.185 49.075 116.44 49.2 ;
+     RECT  140.385 49.075 141.64 49.2 ;
+     RECT  9.65 49.2 155.55 52.72 ;
+     RECT  16.065 56.915 17.32 57.04 ;
+     RECT  83.265 56.915 84.52 57.04 ;
+     RECT  9.65 57.04 155.55 60.56 ;
+     RECT  39.585 60.56 40.84 60.685 ;
+     RECT  67.025 60.56 68.28 60.685 ;
+     RECT  99.505 60.56 100.76 60.685 ;
+     RECT  16.065 64.755 17.32 64.88 ;
+     RECT  53.025 64.755 54.28 64.88 ;
+     RECT  112.945 64.755 114.2 64.88 ;
+     RECT  138.705 64.755 139.96 64.88 ;
+     RECT  9.65 64.88 155.55 68.4 ;
+     RECT  67.025 68.4 68.28 68.525 ;
+     RECT  85.505 72.595 86.76 72.72 ;
+     RECT  103.425 72.595 104.68 72.72 ;
+     RECT  9.65 72.72 155.55 76.24 ;
+     RECT  59.745 76.24 61 76.365 ;
+     RECT  129.745 76.24 131 76.365 ;
+     RECT  47.425 80.435 48.68 80.56 ;
+     RECT  9.65 80.56 155.55 84.08 ;
+     RECT  30.625 84.08 31.88 84.205 ;
+     RECT  20.545 88.275 21.8 88.4 ;
+     RECT  9.65 88.4 155.55 91.92 ;
+     RECT  40.705 91.92 41.96 92.045 ;
+     RECT  112.945 96.115 114.2 96.24 ;
+     RECT  132.545 96.115 133.8 96.24 ;
+     RECT  9.65 96.24 155.55 99.76 ;
+     RECT  60.865 99.76 62.12 99.885 ;
+     RECT  121.905 99.76 123.16 99.885 ;
+     RECT  47.985 103.955 49.24 104.08 ;
+     RECT  9.65 104.08 155.55 107.6 ;
+     RECT  42.385 107.6 43.64 107.725 ;
+     RECT  129.185 107.6 130.44 107.725 ;
+     RECT  9.65 111.92 155.55 115.44 ;
+     RECT  63.105 115.44 64.36 115.565 ;
+     RECT  100.625 115.44 101.88 115.565 ;
+     RECT  45.185 119.635 46.44 119.76 ;
+     RECT  9.65 119.76 155.55 123.28 ;
+     RECT  100.625 123.28 101.88 123.405 ;
+     RECT  107.905 127.475 109.16 127.6 ;
+     RECT  9.65 127.6 155.55 131.12 ;
+     RECT  42.385 131.12 43.64 131.245 ;
+     RECT  98.945 131.12 100.2 131.245 ;
+     RECT  50.785 135.315 52.04 135.44 ;
+     RECT  9.65 135.44 155.55 138.96 ;
+     RECT  45.185 143.155 46.44 143.28 ;
+     RECT  9.65 143.28 155.55 146.8 ;
+     RECT  71.505 146.8 72.76 146.925 ;
+     RECT  9.65 151.12 155.55 153.31 ;
+    LAYER Nwell ;
+     RECT  9.65 13.52 155.55 17.715 ;
+     RECT  9.65 17.715 16.065 17.84 ;
+     RECT  17.32 17.715 142.625 17.84 ;
+     RECT  143.88 17.715 155.55 17.84 ;
+     RECT  9.65 21.36 89.985 21.485 ;
+     RECT  91.24 21.36 155.55 21.485 ;
+     RECT  9.65 21.485 155.55 25.555 ;
+     RECT  9.65 25.555 16.065 25.68 ;
+     RECT  17.32 25.555 114.625 25.68 ;
+     RECT  115.88 25.555 137.585 25.68 ;
+     RECT  138.84 25.555 155.55 25.68 ;
+     RECT  9.65 29.2 39.585 29.325 ;
+     RECT  40.84 29.2 63.665 29.325 ;
+     RECT  64.92 29.2 155.55 29.325 ;
+     RECT  9.65 29.325 155.55 33.395 ;
+     RECT  9.65 33.395 16.625 33.52 ;
+     RECT  17.88 33.395 51.905 33.52 ;
+     RECT  53.16 33.395 112.945 33.52 ;
+     RECT  114.2 33.395 155.55 33.52 ;
+     RECT  9.65 37.04 88.865 37.165 ;
+     RECT  90.12 37.04 155.55 37.165 ;
+     RECT  9.65 37.165 155.55 41.235 ;
+     RECT  9.65 41.235 56.385 41.36 ;
+     RECT  57.64 41.235 142.625 41.36 ;
+     RECT  143.88 41.235 155.55 41.36 ;
+     RECT  9.65 44.88 36.785 45.005 ;
+     RECT  38.04 44.88 70.385 45.005 ;
+     RECT  71.64 44.88 99.505 45.005 ;
+     RECT  100.76 44.88 129.745 45.005 ;
+     RECT  131 44.88 155.55 45.005 ;
+     RECT  9.65 45.005 155.55 49.075 ;
+     RECT  9.65 49.075 17.745 49.2 ;
+     RECT  19 49.075 115.185 49.2 ;
+     RECT  116.44 49.075 140.385 49.2 ;
+     RECT  141.64 49.075 155.55 49.2 ;
+     RECT  9.65 52.72 155.55 56.915 ;
+     RECT  9.65 56.915 16.065 57.04 ;
+     RECT  17.32 56.915 83.265 57.04 ;
+     RECT  84.52 56.915 155.55 57.04 ;
+     RECT  9.65 60.56 39.585 60.685 ;
+     RECT  40.84 60.56 67.025 60.685 ;
+     RECT  68.28 60.56 99.505 60.685 ;
+     RECT  100.76 60.56 155.55 60.685 ;
+     RECT  9.65 60.685 155.55 64.755 ;
+     RECT  9.65 64.755 16.065 64.88 ;
+     RECT  17.32 64.755 53.025 64.88 ;
+     RECT  54.28 64.755 112.945 64.88 ;
+     RECT  114.2 64.755 138.705 64.88 ;
+     RECT  139.96 64.755 155.55 64.88 ;
+     RECT  9.65 68.4 67.025 68.525 ;
+     RECT  68.28 68.4 87.265 68.525 ;
+     RECT  90.805 68.4 155.55 68.525 ;
+     RECT  9.65 68.525 155.55 72.595 ;
+     RECT  9.65 72.595 85.505 72.72 ;
+     RECT  86.76 72.595 103.425 72.72 ;
+     RECT  104.68 72.595 155.55 72.72 ;
+     RECT  9.65 76.24 59.745 76.365 ;
+     RECT  61 76.24 129.745 76.365 ;
+     RECT  131 76.24 155.55 76.365 ;
+     RECT  9.65 76.365 155.55 80.435 ;
+     RECT  9.65 80.435 47.425 80.56 ;
+     RECT  48.68 80.435 103.015 80.56 ;
+     RECT  116.5 80.435 155.55 80.56 ;
+     RECT  9.65 84.08 30.625 84.205 ;
+     RECT  31.88 84.08 155.55 84.205 ;
+     RECT  9.65 84.205 155.55 88.275 ;
+     RECT  9.65 88.275 20.545 88.4 ;
+     RECT  21.8 88.275 74.995 88.4 ;
+     RECT  78.535 88.275 130.945 88.4 ;
+     RECT  134.485 88.275 155.55 88.4 ;
+     RECT  9.65 91.92 40.705 92.045 ;
+     RECT  41.96 91.92 55.975 92.045 ;
+     RECT  69.46 91.92 155.55 92.045 ;
+     RECT  9.65 92.045 155.55 96.115 ;
+     RECT  9.65 96.115 112.945 96.24 ;
+     RECT  114.2 96.115 132.545 96.24 ;
+     RECT  133.8 96.115 155.55 96.24 ;
+     RECT  9.65 99.76 60.865 99.885 ;
+     RECT  62.12 99.76 121.905 99.885 ;
+     RECT  123.16 99.76 155.55 99.885 ;
+     RECT  9.65 99.885 155.55 103.955 ;
+     RECT  9.65 103.955 47.985 104.08 ;
+     RECT  49.24 103.955 155.55 104.08 ;
+     RECT  9.65 107.6 42.385 107.725 ;
+     RECT  43.64 107.6 129.185 107.725 ;
+     RECT  130.44 107.6 155.55 107.725 ;
+     RECT  9.65 107.725 155.55 111.795 ;
+     RECT  9.65 111.795 103.015 111.92 ;
+     RECT  116.5 111.795 155.55 111.92 ;
+     RECT  9.65 115.44 63.105 115.565 ;
+     RECT  64.36 115.44 100.625 115.565 ;
+     RECT  101.88 115.44 155.55 115.565 ;
+     RECT  9.65 115.565 155.55 119.635 ;
+     RECT  9.65 119.635 45.185 119.76 ;
+     RECT  46.44 119.635 79.475 119.76 ;
+     RECT  80.72 119.635 155.55 119.76 ;
+     RECT  9.65 123.28 100.625 123.405 ;
+     RECT  101.88 123.28 155.55 123.405 ;
+     RECT  9.65 123.405 155.55 127.475 ;
+     RECT  9.65 127.475 107.905 127.6 ;
+     RECT  109.16 127.475 155.55 127.6 ;
+     RECT  9.65 131.12 42.385 131.245 ;
+     RECT  43.64 131.12 98.945 131.245 ;
+     RECT  100.2 131.12 155.55 131.245 ;
+     RECT  9.65 131.245 155.55 135.315 ;
+     RECT  9.65 135.315 50.785 135.44 ;
+     RECT  52.04 135.315 155.55 135.44 ;
+     RECT  9.65 138.96 155.55 143.155 ;
+     RECT  9.65 143.155 45.185 143.28 ;
+     RECT  46.44 143.155 155.55 143.28 ;
+     RECT  9.65 146.8 61.555 146.925 ;
+     RECT  62.8 146.8 71.505 146.925 ;
+     RECT  72.76 146.8 155.55 146.925 ;
+     RECT  9.65 146.925 155.55 151.12 ;
+    LAYER Metal1 ;
+     RECT  10.08 11.46 155.12 153.18 ;
+    LAYER Metal2 ;
+     RECT  50.82 0.26 113.82 0.37 ;
+     RECT  132.02 0.93 135.1 1.49 ;
+     RECT  45.78 0.37 113.82 11.57 ;
+     RECT  128.66 1.49 135.1 11.57 ;
+     RECT  149.1 12.55 149.38 13.67 ;
+     RECT  45.78 11.57 135.1 13.81 ;
+     RECT  147.42 13.67 149.38 13.81 ;
+     RECT  31.3 11.57 33.66 15.49 ;
+     RECT  45.78 13.81 149.38 15.49 ;
+     RECT  31.3 15.49 149.38 16.47 ;
+     RECT  31.3 16.47 153.02 16.99 ;
+     RECT  12.18 17.51 12.46 17.73 ;
+     RECT  12.18 17.73 16.1 17.78 ;
+     RECT  12.18 17.78 16.38 18.15 ;
+     RECT  31.3 16.99 148.54 18.15 ;
+     RECT  12.18 18.15 148.54 25.9 ;
+     RECT  12.74 25.9 148.54 32.29 ;
+     RECT  12.74 32.29 149.38 33.74 ;
+     RECT  13.3 33.74 149.38 41.11 ;
+     RECT  13.3 41.11 153.58 41.63 ;
+     RECT  13.3 41.63 151.34 42.14 ;
+     RECT  13.86 42.14 151.34 50.03 ;
+     RECT  13.86 50.03 150.22 52.22 ;
+     RECT  13.86 52.22 149.38 56.19 ;
+     RECT  13.86 56.19 149.1 56.65 ;
+     RECT  12.46 56.65 149.1 56.98 ;
+     RECT  12.18 56.98 149.1 64.03 ;
+     RECT  12.18 64.03 140.42 64.81 ;
+     RECT  17.22 64.81 140.42 67.39 ;
+     RECT  21.14 67.39 140.42 69.63 ;
+     RECT  21.14 69.63 140.14 84.79 ;
+     RECT  21.14 84.79 140.42 87.73 ;
+     RECT  16.66 87.73 140.42 88.11 ;
+     RECT  16.66 88.11 16.94 88.33 ;
+     RECT  31.3 88.11 140.42 94.87 ;
+     RECT  31.3 94.87 142.94 95.39 ;
+     RECT  31.3 95.39 140.14 107.15 ;
+     RECT  31.3 107.15 131.18 107.66 ;
+     RECT  31.3 107.66 129.22 107.71 ;
+     RECT  31.3 107.71 128.3 130.67 ;
+     RECT  31.3 130.67 102.62 139.07 ;
+     RECT  31.3 139.07 97.58 140.14 ;
+     RECT  31.3 140.14 97.02 140.19 ;
+     RECT  31.3 140.19 96.46 142.43 ;
+     RECT  31.3 142.43 83.5 143.21 ;
+     RECT  50.54 143.21 83.5 148.03 ;
+     RECT  31.3 143.21 38.7 149.15 ;
+     RECT  52.5 148.03 83.5 149.15 ;
+     RECT  120.9 130.67 128.3 149.15 ;
+     RECT  52.5 149.15 79.66 150.83 ;
+     RECT  96.18 142.43 96.46 150.83 ;
+     RECT  59.78 150.83 79.66 151.05 ;
+     RECT  60.62 151.05 79.66 151.07 ;
+     RECT  60.62 151.07 78.46 151.95 ;
+     RECT  60.9 151.95 78.46 152.46 ;
+     RECT  31.3 149.15 33.66 153.07 ;
+     RECT  76.1 152.46 78.46 153.07 ;
+     RECT  120.9 149.15 123.26 153.07 ;
+    LAYER Metal3 ;
+     RECT  13.81 59.22 14.93 59.5 ;
+     RECT  14.93 59.22 17.17 61.74 ;
+     RECT  19.41 40.18 20.53 40.46 ;
+     RECT  16.05 20.58 21.65 27.02 ;
+     RECT  21.65 18.34 22.21 27.02 ;
+     RECT  20.53 40.18 22.21 41.02 ;
+     RECT  22.21 18.34 22.77 41.02 ;
+     RECT  17.17 59.22 22.77 67.34 ;
+     RECT  22.77 18.34 23.33 67.34 ;
+     RECT  23.33 18.34 25.57 71.82 ;
+     RECT  16.61 87.78 25.57 88.06 ;
+     RECT  25.57 18.34 31.25 88.06 ;
+     RECT  31.25 11.62 33.71 153.02 ;
+     RECT  33.71 15.54 38.75 149.1 ;
+     RECT  38.75 100.66 50.77 140.7 ;
+     RECT  38.75 17.22 51.19 88.62 ;
+     RECT  51.19 16.1 51.33 88.62 ;
+     RECT  50.77 100.66 51.33 147.98 ;
+     RECT  51.33 16.1 52.45 147.98 ;
+     RECT  45.73 0.42 59.59 0.7 ;
+     RECT  59.59 0.42 70.19 1.26 ;
+     RECT  52.45 16.1 71.91 150.78 ;
+     RECT  71.91 15.54 72.61 150.78 ;
+     RECT  72.61 9.94 76.05 150.78 ;
+     RECT  76.05 9.94 78.51 153.02 ;
+     RECT  78.51 13.86 83.55 150.78 ;
+     RECT  83.55 13.86 83.63 138.46 ;
+     RECT  83.63 13.86 84.19 137.9 ;
+     RECT  83.25 2.1 86.61 2.38 ;
+     RECT  86.61 0.42 90.91 2.38 ;
+     RECT  90.91 0.98 92.77 2.38 ;
+     RECT  84.19 13.86 92.77 136.78 ;
+     RECT  83.55 150.5 96.51 150.78 ;
+     RECT  92.77 0.98 98.37 136.78 ;
+     RECT  98.37 0.98 102.67 139.02 ;
+     RECT  102.67 0.98 103.97 130.62 ;
+     RECT  103.97 0.42 107.15 130.62 ;
+     RECT  107.15 0.42 107.29 105.42 ;
+     RECT  107.29 0.98 120.85 105.42 ;
+     RECT  107.15 121.38 120.85 130.62 ;
+     RECT  120.85 0.98 123.31 153.02 ;
+     RECT  123.31 0.98 128.35 149.1 ;
+     RECT  128.35 0.98 128.43 103.18 ;
+     RECT  128.43 0.98 128.99 100.94 ;
+     RECT  128.99 0.98 135.15 98.7 ;
+     RECT  135.15 12.18 137.95 98.7 ;
+     RECT  137.95 69.3 138.51 98.7 ;
+     RECT  138.51 72.1 140.14 98.7 ;
+     RECT  137.95 12.18 140.19 52.22 ;
+     RECT  140.14 72.1 140.19 72.38 ;
+     RECT  140.14 84.98 140.19 98.7 ;
+     RECT  140.19 84.98 140.47 95.34 ;
+     RECT  140.47 95.06 142.99 95.34 ;
+     RECT  140.19 12.18 145.79 51.66 ;
+     RECT  145.79 32.34 148.59 51.66 ;
+     RECT  145.79 12.18 149.1 16.94 ;
+     RECT  148.59 32.34 149.15 51.1 ;
+     RECT  149.1 12.74 149.43 16.94 ;
+     RECT  149.15 41.3 150.27 51.1 ;
+     RECT  150.27 41.3 151.39 49.98 ;
+     RECT  149.43 16.66 153.07 16.94 ;
+     RECT  151.39 41.3 153.63 41.58 ;
+    LAYER Metal4 ;
+     RECT  59.78 0.93 67.9 9.89 ;
+     RECT  59.78 9.89 74.62 11.46 ;
+     RECT  59.78 11.46 79.52 13.81 ;
+     RECT  30.24 11.46 34.72 15.38 ;
+     RECT  119.84 11.46 124.32 15.38 ;
+     RECT  106.82 0.37 107.1 15.49 ;
+     RECT  59.78 13.81 86.38 16.05 ;
+     RECT  119.84 15.38 129.36 17.17 ;
+     RECT  51.38 16.05 86.38 19.97 ;
+     RECT  51.38 19.97 86.94 22.77 ;
+     RECT  51.38 22.77 88.06 33.41 ;
+     RECT  100.1 15.49 107.1 33.41 ;
+     RECT  51.38 33.41 107.1 34.35 ;
+     RECT  51.38 34.35 91.98 34.91 ;
+     RECT  119.84 17.17 131.18 45.55 ;
+     RECT  59.78 34.91 91.98 47.79 ;
+     RECT  30.24 15.38 39.76 55.81 ;
+     RECT  106.82 34.35 107.1 57.31 ;
+     RECT  30.24 55.81 40.46 64.03 ;
+     RECT  60.9 47.79 91.98 66.27 ;
+     RECT  67.62 66.27 91.98 71.87 ;
+     RECT  72.66 71.87 91.98 87.55 ;
+     RECT  73.22 87.55 91.98 94.83 ;
+     RECT  73.22 94.83 88.06 98.75 ;
+     RECT  74.34 98.75 88.06 99.31 ;
+     RECT  74.34 99.31 84.56 100.99 ;
+     RECT  58.1 106.21 58.38 118.35 ;
+     RECT  30.24 64.03 39.76 149.26 ;
+     RECT  75.04 100.99 84.56 149.26 ;
+     RECT  119.84 45.55 129.36 149.26 ;
+     RECT  30.24 149.26 34.72 153.18 ;
+     RECT  75.04 149.26 79.52 153.18 ;
+     RECT  119.84 149.26 124.32 153.18 ;
+    LAYER Metal5 ;
+     RECT  10.08 54.32 155.12 58.8 ;
+     RECT  10.08 99.12 155.12 103.6 ;
+     RECT  10.08 143.92 155.12 148.4 ;
+  END
+END efuse_otp_ctrl
+END LIBRARY
