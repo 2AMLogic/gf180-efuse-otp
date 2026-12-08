@@ -150,7 +150,7 @@ class Test(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_fortyone_reports(self):
+    def test_real_tree_gates_fortyseven_reports(self):
         problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
@@ -164,18 +164,20 @@ class Test(unittest.TestCase):
         # three more die-top reports (#524), each naming layout/die_top.gds:
         # the placed array's native DRC and fuse-aware LVS, and the die-level
         # runset probe, plus the CUP census (#540),
-        # layout/drc-die-top.cup-census.report.json, on the same stream.
-        self.assertEqual(gated, 41)
+        # layout/drc-die-top.cup-census.report.json, on the same stream, plus
+        # the 8 x 8 variant's six under layout/variant-8x8/: pnr-report.json,
+        # drc-array{,.native} and the three fuse-aware LVS reports.
+        self.assertEqual(gated, 47)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
         # (generator report), die_top.report.json (#468 generator report), plus
         # the fill-*.report.json files, whose input is the generators' unwritten
         # intermediate -- the root filled streams are gated by
         # regen-gds.sh/pnr.sh byte compares and the drc.sh input hashes instead
-        # (#310), the controller variant's by rtl/variant-2x2/run.sh --check,
-        # the array variant's by design/variant-2x2/run.sh --check, and the die
-        # top by layout/die-top.sh --check. Six before #468, plus
-        # die_top.report.json.
-        self.assertEqual(skipped, 7)
+        # (#310), the controller variants' by rtl/variant-{2x2,8x8}/run.sh --check,
+        # the array variants' by design/variant-{2x2,8x8}/run.sh --check, and the die
+        # top by layout/die-top.sh --check. Seven through #468, plus three under
+        # layout/variant-8x8/ (efuse_otp_array.report.json, fill-{array,ctrl}.report.json).
+        self.assertEqual(skipped, 10)
 
     def test_program_current_is_bound_to_delivered_array(self):
         stream = "layout/efuse_otp_array.gds"

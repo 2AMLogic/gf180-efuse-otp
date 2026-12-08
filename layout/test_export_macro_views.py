@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Hermetic unit tests for `layout/export_macro_views.py` (no PDK or OpenROAD required)."""
+
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import export_macro_views as emv  # noqa: E402
+import klayout.db as kdb  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ExportMacroViewsTest(unittest.TestCase):
+    def test_parse_and_convert_spice_8x8_and_32x8(self):
+        for rel, exp_rows, exp_cols in [
+            ("design/variant-8x8/efuse_otp_array.spice", 8, 8),
+            ("design/efuse_otp_array.spice", 32, 8),
+        ]:
+            sp = ROOT / rel
+            rows, cols = emv.parse_array_shape(sp)
+            self.assertEqual((rows, cols), (exp_rows, exp_cols))
+            cdl = emv.convert_xschem_to_cdl_lvs_spice(sp, rows, cols)
+            self.assertIn(f".subckt efuse_otp_array row_sel[{rows - 1}]", cdl)
+            self.assertIn("prog_strobe sense_en clk sense_out VDD VPROG VSS", cdl)
+            self.assertIn("Rf bl n efuse R=200", cdl)
+            self.assertIn("Msel n wl vss vss nfet_06v0 L=0.7u W=60u", cdl)
+            # Multi-unit column driver PMOS (m=3) expands to 3 explicit devices
+            self.assertIn("Mdrv_0 bl pg vprog vprog pfet_06v0 L=0.55u W=100u", cdl)
+            self.assertIn("Mdrv_2 bl pg vprog vprog pfet_06v0 L=0.55u W=100u", cdl)
+
+    def test_verilog_and_liberty_views(self):
+        v_txt = emv.render_verilog(8, 8)
+        self.assertIn("input  wire [7:0]       row_sel", v_txt)
+        self.assertIn("input  wire [7:0]       col_sel", v_txt)
+        self.assertIn("inout  wire              VPROG", v_txt)
+
+        lib_txt = emv.render_liberty(8, 8, 363612.928)
+        self.assertIn('pg_pin ("VDD")', lib_txt)
+        self.assertIn('pg_pin ("VSS")', lib_txt)
+        self.assertIn('pin ("VPROG")', lib_txt)
+        self.assertIn("bit_width : 8;", lib_txt)
+
+    def test_lef_obs_excludes_pin_ports(self):
+        ly = kdb.Layout()
+        ly.dbu = 0.001
+        top = ly.create_cell(emv.MACRO)
+        pins = [
+            {
+                "name": "row_sel[0]",
+                "direction": "INPUT",
+                "use": "SIGNAL",
+                "ports": [("Metal3", (0.0, 10.0, 3.2, 11.12))],
+                "antenna_gate_um2": 3.64,
+                "antenna_diff_um2": 0.0,
+            },
+            {
+                "name": "VDD",
+                "direction": "INOUT",
+                "use": "POWER",
+                "ports": [("Metal4", (50.0, 8.0, 55.0, 90.0))],
+                "antenna_gate_um2": 0.0,
+                "antenna_diff_um2": 0.0,
+            },
+        ]
+        lef = emv.render_lef(ly, top, 60.0, 100.0, pins)
+        self.assertIn("CLASS BLOCK ;", lef)
+        self.assertIn("SIZE 60.000 BY 100.000 ;", lef)
+        # Verify Metal3 OBS rectangles never overlap the Metal3 PIN rectangle
+        obs_section = lef.split("  OBS\n", 1)[1]
+        m3_obs_block = obs_section.split("    LAYER Metal3 ;\n", 1)[1].split("    LAYER ", 1)[0]
+        pin_box = kdb.DBox(0.0, 10.0, 3.2, 11.12).to_itype(0.001)
+        obs_reg = kdb.Region()
+        for x0, y0, x1, y1 in re.findall(r"RECT\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", m3_obs_block):
+            obs_reg.insert(kdb.DBox(float(x0), float(y0), float(x1), float(y1)).to_itype(0.001))
+        self.assertTrue((obs_reg & kdb.Region(pin_box)).is_empty(), "LEF OBS overlapped Metal3 PIN port")
+
+    def test_passivation_layer_refused_in_macro_package(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            ly = kdb.Layout()
+            ly.dbu = 0.001
+            c = ly.create_cell(emv.MACRO)
+            c.shapes(ly.layer(37, 0)).insert(kdb.DBox(0, 0, 10, 10).to_itype(0.001))
+            bad_gds = td_path / "bad.gds"
+            ly.write(str(bad_gds))
+            with self.assertRaisesRegex(RuntimeError, "37/0"):
+                emv.build_macro_package(
+                    bad_gds,
+                    ROOT / "design" / "variant-8x8" / "efuse_otp_array.spice",
+                    td_path / "out",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
