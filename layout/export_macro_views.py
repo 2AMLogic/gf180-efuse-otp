@@ -64,6 +64,10 @@ LABEL_MAP = {
     "Metal5": (81, 10),
 }
 DUMMY_METALS = [34, 36, 42, 46, 81]
+PLFUSE_LAYER = (125, 5)
+PMNDMY_LAYER = (152, 5)
+PMNDMY_PAD_UM = 0.410  # 1.260 x 0.180 um PLFUSE -> 2.080 x 1.000 um PMNDMY (>= 0.800 um DE.2)
+PG_PORT_WIDTH_UM = 1.600  # < 1.860 um V4.2b 4x4 threshold (<= 3 Via4 rows at 0.520 um pitch)
 
 
 def snap_track(coord_um: float) -> float:
@@ -445,6 +449,20 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
     _insert_box(top, li_m4, dbu, core_vp_bus_x1 - 2.000, 14.000, w_macro, 38.000)
     _insert_label(top, li_m4_lbl, dbu, "VPROG", 1.000, 26.000)
 
+    # Expose centered 1.600 um (< 1.860 um V4.2b 4x4 threshold) PG LEF PORT strips >= 5.0 um clear
+    # of all internal corner Via4 arrays so OpenROAD pdngen connects cleanly in any orientation (N/E)
+    # without generating >= 4x4 0.26 um-spaced Via4 arrays or overlapping internal corner Via4 cuts.
+    pg_north_x0 = 20.000
+    pg_north_x1 = round(vdd_east_x0 - 5.000, 3)
+    pg_east_y0 = 64.000
+    pg_east_y1 = round(vdd_north_y0 - 5.000, 3)
+    m4_pg_pad = round((4.000 - PG_PORT_WIDTH_UM) / 2.0, 3)
+    m5_pg_pad = round((5.000 - PG_PORT_WIDTH_UM) / 2.0, 3)
+    vdd_north_port = (pg_north_x0, round(vdd_north_y0 + m4_pg_pad, 3), pg_north_x1, round(vdd_north_y1 - m4_pg_pad, 3))
+    vdd_east_port = (round(vdd_east_x0 + m5_pg_pad, 3), pg_east_y0, round(vdd_east_x1 - m5_pg_pad, 3), pg_east_y1)
+    vss_north_port = (pg_north_x0, round(vss_north_y0 + m4_pg_pad, 3), pg_north_x1, round(vss_north_y1 - m4_pg_pad, 3))
+    vss_east_port = (round(vss_east_x0 + m5_pg_pad, 3), pg_east_y0, round(vss_east_x1 - m5_pg_pad, 3), pg_east_y1)
+
     pins.extend(
         [
             {
@@ -462,7 +480,7 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
                 "name": "VDD",
                 "direction": "INOUT",
                 "use": "POWER",
-                "ports": [("Metal4", vdd_north_rect), ("Metal5", vdd_east_m5_rect)],
+                "ports": [("Metal4", vdd_north_port), ("Metal5", vdd_east_port)],
                 "antenna_gate_um2": 0.0,
                 "antenna_diff_um2": 0.0,
             },
@@ -470,25 +488,105 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
                 "name": "VSS",
                 "direction": "INOUT",
                 "use": "GROUND",
-                "ports": [("Metal4", vss_north_rect), ("Metal5", vss_east_m5_rect)],
+                "ports": [("Metal4", vss_north_port), ("Metal5", vss_east_port)],
                 "antenna_gate_um2": 0.0,
                 "antenna_diff_um2": 0.0,
             },
         ]
     )
 
+    # Emit PMNDMY (152/5) dummy-fill exclusion over every PLFUSE (125/5) link so chip-level
+    # KLayout.Filler (`fill_poly2.rb` 8 um keep-out, `fill_metal.rb` 6 um keep-out even under
+    # `Metal2_ignore_active: true`) never places dummy Poly2 or Metal1..Metal5 over eFuse links
+    # (preventing EF.18 / EF.19 after precheck merges */4 -> */0), while keeping Magic DRC clean.
+    li_plfuse = ly.find_layer(*PLFUSE_LAYER)
+    pmndmy_global = kdb.Region()
+    if li_plfuse is not None:
+        plfuse_reg = kdb.Region(top.begin_shapes_rec(li_plfuse))
+        if not plfuse_reg.is_empty():
+            pmndmy_global = plfuse_reg.sized(round(PMNDMY_PAD_UM / dbu))
+            pmndmy_global.merge()
+            li_pmndmy = ly.layer(*PMNDMY_LAYER)
+            for bb in sorted(
+                (poly.bbox() for poly in pmndmy_global.each()),
+                key=lambda b: (b.bottom, b.left, b.top, b.right),
+            ):
+                top.shapes(li_pmndmy).insert(bb)
+
     # Prune any inner dummy-metal tiles within 2.05 um (DM.n.3 = 2.0 um) of new collar routes
+    # or within 6.05 um (DM.n.8 = 6.0 um) of PMNDMY, and any inner dummy-poly2 cover tiles
+    # within 8.05 um (DPF.19 = 8.0 um) of PMNDMY.
     if fill_cell is not None:
         fill_inst = next(i for i in top.each_inst() if i.cell.name == fill_cell.name)
         to_fill_local = fill_inst.trans.inverted()
+        pmndmy_local = pmndmy_global.transformed(to_fill_local)
         for mnum in DUMMY_METALS:
             collar_routes = (kdb.Region(top.shapes(ly.layer(mnum, 0))) - pre_collar_metal[mnum]).transformed(to_fill_local)
-            if collar_routes.is_empty():
+            exclude = kdb.Region()
+            if not collar_routes.is_empty():
+                exclude += collar_routes.sized(round(2.050 / dbu))
+            if not pmndmy_local.is_empty():
+                exclude += pmndmy_local.sized(round(6.050 / dbu))
+            if exclude.is_empty():
                 continue
             dshapes = fill_cell.shapes(ly.layer(mnum, 4))
-            kept = kdb.Region(dshapes).not_interacting(collar_routes.sized(round(2.050 / dbu)))
+            kept = kdb.Region(dshapes).not_interacting(exclude)
             dshapes.clear()
             dshapes.insert(kept)
+        if not pmndmy_local.is_empty() and ly.find_layer(30, 4) is not None:
+            p2_shapes = fill_cell.shapes(ly.layer(30, 4))
+            kept_p2 = kdb.Region(p2_shapes).not_interacting(pmndmy_local.sized(round(8.050 / dbu)))
+            p2_shapes.clear()
+            p2_shapes.insert(kept_p2)
+
+        # Fill expanded collar margins with 5.0 x 5.0 um COMP_Dummy (22/4) squares at 8.0 um pitch
+        # (>= 4.0 um inside macro boundary, satisfying all DCF.* halos against any abutting neighbor)
+        # so open_pdks 90e033b's standalone DCF.1a (20 um unfilled COMP window check) is 0 too.
+        def _merged_reg(lnum: int, dt: int) -> kdb.Region:
+            li_tmp = ly.find_layer(lnum, dt)
+            return kdb.Region(top.begin_shapes_rec(li_tmp)).merged() if li_tmp is not None else kdb.Region()
+
+        um = lambda val: round(val / dbu)
+        nwell_r, dnwell_r, lvpwell_r, dualgate_r = (
+            _merged_reg(21, 0),
+            _merged_reg(12, 0),
+            _merged_reg(204, 0),
+            _merged_reg(55, 0),
+        )
+        comp_blocker = (
+            _merged_reg(22, 0).sized(um(3.5))
+            + _merged_reg(22, 4).sized(um(3.0))
+            + _merged_reg(30, 0).sized(um(1.5))
+            + _merged_reg(110, 5).sized(um(3.5))
+            + _merged_reg(111, 5).sized(um(3.5))
+            + _merged_reg(151, 5).sized(um(3.0))
+            + _merged_reg(125, 5).sized(um(6.0))
+            + _merged_reg(80, 5).sized(um(6.0))
+            + (nwell_r.sized(um(1.3)) - nwell_r.sized(-um(1.3)))
+            + (dnwell_r.sized(um(4.0)) - dnwell_r.sized(-um(4.0)))
+            + (lvpwell_r.sized(um(1.3)) - lvpwell_r.sized(-um(1.3)))
+            + (dualgate_r.sized(um(1.3)) - dualgate_r.sized(-um(1.3)))
+        )
+        macro_ext = kdb.Region(kdb.DBox(0.0, 0.0, w_macro, h_macro).to_itype(dbu))
+        comp_free = macro_ext - comp_blocker
+        cand_sq = kdb.Region()
+        sd, pd, inset = um(5.0), um(8.0), um(4.0)
+        mbb = macro_ext.bbox()
+        cy = inset
+        while cy + sd <= mbb.top - inset:
+            cx = inset
+            while cx + sd <= mbb.right - inset:
+                cand_sq.insert(kdb.Box(cx, cy, cx + sd, cy + sd))
+                cx += pd
+            cy += pd
+        collar_comp_local = cand_sq.inside(comp_free).transformed(to_fill_local)
+        if not collar_comp_local.is_empty():
+            c_shapes = fill_cell.shapes(ly.layer(22, 4))
+            for bb in sorted(
+                (poly.bbox() for poly in collar_comp_local.each()),
+                key=lambda b: (b.bottom, b.left, b.top, b.right),
+            ):
+                c_shapes.insert(bb)
 
     # Assert 0 passivation / Pad (37/0) shapes
     li_pad = ly.find_layer(37, 0)
@@ -561,7 +659,8 @@ def render_lef(ly: kdb.Layout, top: kdb.Cell, w_um: float, h_um: float, pins: li
         "  SYMMETRY X Y R90 ;",
     ]
 
-    pin_regions: dict[str, kdb.Region] = {m: kdb.Region() for m in LAYER_MAP}
+    signal_pin_regions: dict[str, kdb.Region] = {m: kdb.Region() for m in LAYER_MAP}
+    pg_pin_regions: dict[str, kdb.Region] = {m: kdb.Region() for m in LAYER_MAP}
     for p in pins:
         lines.append(f"  PIN {p['name']}")
         lines.append(f"    DIRECTION {p['direction']} ;")
@@ -572,18 +671,21 @@ def render_lef(ly: kdb.Layout, top: kdb.Cell, w_um: float, h_um: float, pins: li
             if p["antenna_diff_um2"] > 0:
                 lines.append(f"    ANTENNADIFFAREA {p['antenna_diff_um2']:.3f} ;")
         lines.append("    PORT")
+        target_regions = signal_pin_regions if p["use"] == "SIGNAL" else pg_pin_regions
         for layer_name, (x0, y0, x1, y1) in p["ports"]:
             lines.append(f"      LAYER {layer_name} ;")
             lines.append(f"        RECT {x0:.3f} {y0:.3f} {x1:.3f} {y1:.3f} ;")
-            pin_regions[layer_name].insert(kdb.DBox(x0, y0, x1, y1).to_itype(dbu))
+            target_regions[layer_name].insert(kdb.DBox(x0, y0, x1, y1).to_itype(dbu))
         lines.append("    END")
         lines.append(f"  END {p['name']}")
 
-    # Exact complement OBS: block entire macro footprint minus exact pin rectangles (+0.28 um halo on pin layers)
+    # Exact complement OBS: block entire macro footprint minus exact pin rectangles
+    # (+0.28 um routing-access halo on SIGNAL pins; exact 0.00 um window on POWER/GROUND pins
+    # so OpenROAD pdngen never exceeds PG_PORT_WIDTH_UM < 1.860 um V4.2b 4x4 Via4 threshold).
     full_box = kdb.Region(kdb.DBox(0.0, 0.0, w_um, h_um).to_itype(dbu))
     lines.append("  OBS")
     for layer_name in ("Metal1", "Via1", "Metal2", "Via2", "Metal3", "Via3", "Metal4", "Via4", "Metal5"):
-        obs_reg = full_box - pin_regions[layer_name].sized(round(0.280 / dbu))
+        obs_reg = full_box - signal_pin_regions[layer_name].sized(round(0.280 / dbu)) - pg_pin_regions[layer_name]
         obs_reg.merge()
         if obs_reg.is_empty():
             continue
@@ -1019,6 +1121,7 @@ def verify_foundry_drc_and_lvs(macro_dir: Path, raw_spice: Path) -> dict:
 
         # Anchored Pin-Name + Fuse LVS via `klt lvs` (`anchor_top_level_pins: true`, exact name-to-name pin check)
         klt_lvs_res = verify_klt_anchored_lvs(gds, raw_spice, bad_gds, td_path)
+    (macro_dir / f"{MACRO}_extracted.cir").unlink(missing_ok=True)
 
     result = {
         "foundry_drc_gf180mcuD_11K": {"status": "clean", "violations": 0, "decks": "all,-cup"},

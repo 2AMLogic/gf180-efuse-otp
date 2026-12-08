@@ -80,6 +80,70 @@ class ExportMacroViewsTest(unittest.TestCase):
             obs_reg.insert(kdb.DBox(float(x0), float(y0), float(x1), float(y1)).to_itype(0.001))
         self.assertTrue((obs_reg & kdb.Region(pin_box)).is_empty(), "LEF OBS overlapped Metal3 PIN port")
 
+        # Verify POWER/GROUND pin ports have exact 0.000 um OBS halo (exact complement = port box)
+        m4_obs_block = obs_section.split("    LAYER Metal4 ;\n", 1)[1].split("    LAYER ", 1)[0]
+        m4_obs_reg = kdb.Region()
+        for x0, y0, x1, y1 in re.findall(r"RECT\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", m4_obs_block):
+            m4_obs_reg.insert(kdb.DBox(float(x0), float(y0), float(x1), float(y1)).to_itype(0.001))
+        full_reg = kdb.Region(kdb.DBox(0.0, 0.0, 60.0, 100.0).to_itype(0.001))
+        m4_open = full_reg - m4_obs_reg
+        exp_m4_open = kdb.Region(kdb.DBox(50.0, 8.0, 55.0, 90.0).to_itype(0.001))
+        self.assertTrue((m4_open ^ exp_m4_open).is_empty())
+
+    def test_committed_macro_packages_pmndmy_and_pg_port_invariants(self):
+        for pkg_rel, exp_fuses in [
+            ("layout/variant-8x8/macro", 64),
+            ("layout/macro-32x8", 256),
+        ]:
+            pkg_dir = ROOT / pkg_rel
+            ly = kdb.Layout()
+            ly.read(str(pkg_dir / "efuse_otp_array.gds"))
+            top = ly.cell(emv.MACRO)
+            dbu = ly.dbu
+
+            # 1. Every PLFUSE (125/5) is covered by PMNDMY (152/5) with DE.2 >= 0.80 um,
+            #    DMn.8 >= 6.0 um to Metal1..5_Dummy, DPF.19 >= 8.0 um to Poly2_Dummy, DPF.1 == 0,
+            #    and zero Magic-DRC-hostile Metal*_blk (34..81/5) shapes.
+            plfuse = kdb.Region(top.begin_shapes_rec(ly.layer(125, 5)))
+            pmndmy = kdb.Region(top.begin_shapes_rec(ly.layer(152, 5)))
+            self.assertEqual(plfuse.count(), exp_fuses)
+            self.assertEqual(pmndmy.count(), exp_fuses)
+            self.assertTrue((plfuse - pmndmy).is_empty(), f"{pkg_rel}: PLFUSE not covered by PMNDMY")
+            self.assertEqual(pmndmy.width_check(round(0.800 / dbu), True).count(), 0, f"{pkg_rel}: DE.2 violation")
+            for mnum in emv.DUMMY_METALS:
+                li_blk = ly.find_layer(mnum, 5)
+                if li_blk is not None:
+                    self.assertTrue(kdb.Region(top.begin_shapes_rec(li_blk)).is_empty())
+                mdum = kdb.Region(top.begin_shapes_rec(ly.layer(mnum, 4)))
+                self.assertEqual(mdum.separation_check(pmndmy, round(6.000 / dbu), True).count(), 0)
+            p2dum = kdb.Region(top.begin_shapes_rec(ly.layer(30, 4)))
+            cdum = kdb.Region(top.begin_shapes_rec(ly.layer(22, 4)))
+            self.assertEqual(p2dum.separation_check(pmndmy, round(8.000 / dbu), True).count(), 0)
+            self.assertEqual(p2dum.not_covering(cdum).count(), 0)
+
+            # 2. Every VDD/VSS LEF PORT strip has minor width <= 1.600 um (< 1.860 um V4.2b 4x4 threshold)
+            #    and >= 5.000 um separation from every internal Via4 cut in the macro GDS.
+            v4_internal = kdb.Region(top.begin_shapes_rec(ly.layer(41, 0)))
+            lef_txt = (pkg_dir / "efuse_otp_array.lef").read_text()
+            for pg_name in ("VDD", "VSS"):
+                m = re.search(rf"  PIN {pg_name}\n(.*?)  END {pg_name}\n", lef_txt, re.S)
+                self.assertIsNotNone(m)
+                rects = [
+                    tuple(float(v) for v in r)
+                    for r in re.findall(r"RECT\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", m.group(1))
+                ]
+                self.assertEqual(len(rects), 2)
+                for x0, y0, x1, y1 in rects:
+                    minor = round(min(x1 - x0, y1 - y0), 3)
+                    major = round(max(x1 - x0, y1 - y0), 3)
+                    self.assertLessEqual(minor, 1.600)
+                    self.assertGreater(major, 100.0)
+                    port_reg = kdb.Region(kdb.DBox(x0, y0, x1, y1).to_itype(dbu))
+                    self.assertTrue(
+                        v4_internal.interacting(port_reg.sized(round(5.000 / dbu))).is_empty(),
+                        f"{pkg_rel} {pg_name} PORT {x0},{y0}..{x1},{y1} within 5 um of internal Via4",
+                    )
+
     def test_passivation_layer_refused_in_macro_package(self):
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
