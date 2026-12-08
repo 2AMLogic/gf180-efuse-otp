@@ -4,6 +4,24 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #554**: feat(layout,rtl): add 8x8 variant flow and hard-macro views for 8x8 and 32x8 arrays
+
+### 2026-12-07
+
+- **PR #553**: refactor(layout): gate the die-top power refusal replay with the record's own check
+- **Issue #550** (closed): Share die-top LVS power-refusal validation between verify and check
+- **PR #551**: docs: drop the hand-copied status snapshot from ROADMAP.md
+- **Issue #549** (closed): ROADMAP.md: remove the hand-copied status snapshot; every status claim in it is stale and two generated records already carry it
+- **PR #548**: refactor: share pin and channel routing across the three analog rows
+- **Issue #547** (closed): efuse_coldrv's pin and track/rail routing is a second copy of route_sense.py's _unit_pins / _row_channels
+- **Issue #541** (closed): Verify the 2 × 2 controller GDS against its committed SHA-256 sidecar in check:ci
+- **Issue #540** (closed): Decision: CUP.3 vs MSLOT.1 on stock non-CUP gf180mcu_fd_io bond pads (#536 / PR #539)
+- **Issue #536** (closed): Native GF180 deck: 232 CUP.3 violations on the full die (fix the design, not the selection)
+- **PR #546**: feat(layout): pin the stock pad's CUP.3 marker census to the die
+- **Issue #258** (closed): Host provisioning: the provisioned yosys build's abc pass deadlocks; regen-gl needs a pipe-protocol shim or a fixed build
+
 ### 2026-12-06
 
 - **PR #544**: ci: gate the 2 x 2 controller GDS by its committed sha256 sidecar
