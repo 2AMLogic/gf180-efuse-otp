@@ -12,7 +12,10 @@ provenance.input.content_hash:
   2. require that field to carry a string "path" with scope "repo", and
      the named file to exist in the tree;
   3. compare the stream's sha256 against the recorded content_hash (the
-     "sha256:" prefix is optional).
+     "sha256:" prefix is optional). Several reports name one stream, so
+      each stream is read and hashed once per run and its digest reused;
+      every report is still judged on its own recorded hash, and nothing
+      is kept between runs.
 
 The selected program-current diagnostic has a separate schema. When
 layout/program-current.json is present, its gds must name the delivered
@@ -168,6 +171,7 @@ def check(root):
     gated = 0
     skipped = 0
     checked = []
+    digests = {}
     reports = committed_reports(root)
     current = root / PROGRAM_CURRENT
     if current.exists():
@@ -219,7 +223,10 @@ def check(root):
             problems.append(f"{path}: names input stream {stream}, which is "
                             f"not present in the tree")
             continue
-        actual = hashlib.sha256(stream_file.read_bytes()).hexdigest()
+        if stream not in digests:
+            digests[stream] = hashlib.sha256(
+                stream_file.read_bytes()).hexdigest()
+        actual = digests[stream]
         if normalize_hash(content_hash) != actual:
             problems.append(f"{path}: recorded input {content_hash} does not "
                             f"match stream {stream} (actual "
