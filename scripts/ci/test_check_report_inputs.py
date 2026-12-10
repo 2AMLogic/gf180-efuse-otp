@@ -6,6 +6,7 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 import check_report_inputs as cri
 
@@ -121,6 +122,18 @@ class Test(unittest.TestCase):
             rc = cri.main(["--root", str(make_tree(self, files)), *args])
         return rc, out.getvalue()
 
+    def check_counting_reads(self, root):
+        reads = []
+        read_bytes = Path.read_bytes
+
+        def counting(path):
+            reads.append(path)
+            return read_bytes(path)
+
+        with mock.patch.object(Path, "read_bytes", counting):
+            result = cri.check(root)
+        return result, reads
+
     def test_clean_tree_passes(self):
         rc, out = self.run_main(clean_tree())
         self.assertEqual(rc, 0)
@@ -178,6 +191,15 @@ class Test(unittest.TestCase):
         # top by layout/die-top.sh --check. Seven through #468, plus three under
         # layout/variant-8x8/ (efuse_otp_array.report.json, fill-{array,ctrl}.report.json).
         self.assertEqual(skipped, 10)
+
+    def test_real_tree_reads_each_stream_once(self):
+        (problems, gated, _, checked), reads = self.check_counting_reads(
+            REPO_ROOT)
+        self.assertEqual(problems, [])
+        streams = {REPO_ROOT / stream for _, stream in checked}
+        self.assertGreater(gated, len(streams))
+        self.assertEqual(sorted(p for p in reads if p in streams),
+                         sorted(streams))
 
     def test_program_current_is_bound_to_delivered_array(self):
         stream = "layout/efuse_otp_array.gds"
@@ -347,6 +369,33 @@ class Test(unittest.TestCase):
         # Hashed against its own stream, not the 32 x 8 netlist it shadows.
         self.assertIn(sha(VARIANT_NETLIST), out)
         self.assertNotIn(sha(NETLIST), out)
+
+    def test_stream_named_by_two_reports_is_read_once(self):
+        stream = "layout/efuse_otp_array.gds"
+        good = "layout/drc-array.report.json"
+        stale = "layout/drc-ls.report.json"
+        files = {stream: ARRAY,
+                 good: report("layout", "file", stream, ARRAY),
+                 stale: report("layout", "file", stream, ARRAY,
+                               recorded=DRIFT)}
+        root = make_tree(self, files)
+        (problems, gated, _, checked), reads = self.check_counting_reads(root)
+        self.assertEqual(reads.count(root / stream), 1)
+        self.assertEqual((gated, checked), (2, [(root / good, stream)]))
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith(f"{root}/{stale}: "),
+                        problems[0])
+        self.assertIn(f"(actual sha256:{sha(ARRAY)})", problems[0])
+
+        regenerated = ARRAY + b"regenerated\n"
+        (root / stream).write_bytes(regenerated)
+        (problems, gated, _, checked), reads = self.check_counting_reads(root)
+        self.assertEqual(reads.count(root / stream), 1)
+        self.assertEqual((gated, checked), (2, []))
+        self.assertEqual(len(problems), 2)
+        for problem, name in zip(problems, (good, stale)):
+            self.assertTrue(problem.startswith(f"{root}/{name}: "), problem)
+            self.assertIn(f"(actual sha256:{sha(regenerated)})", problem)
 
     def test_scratch_tree_reports_are_not_gated(self):
         # layout/**/ also reaches the gitignored klt scratch trees --
