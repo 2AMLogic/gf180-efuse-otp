@@ -4,8 +4,14 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-10
+
+- **PR #558**: perf(ci): hash each layout report input stream once per check
+- **Issue #557** (closed): Hash each input stream once per layout report check
+
 ### 2026-12-08
 
+- **PR #556**: fix(layout): add PMNDMY fuse fill blockages and corner-cleared 1.6um PG LEF ports
 - **PR #554**: feat(layout,rtl): add 8x8 variant flow and hard-macro views for 8x8 and 32x8 arrays
 
 ### 2026-12-07
