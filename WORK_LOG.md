@@ -8,6 +8,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-21
+
+- **Issue #524** (closed): Verify die_top power-aware LVS and the four-fuse array as placed
+
 ### 2026-12-17
 
 - **PR #560**: Bump Repo Skills 0.26.1 -> 0.29.20
@@ -534,12 +538,3 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 - **PR #17**: feat(sim): program-select width sweep bench, 60 um passes all PVT points
 - **PR #16**: feat(rtl): add eFuse OTP controller with arm-after-reset and cocotb bench
 - **Issue #15** (closed): sim: size the nfet_06v0 program-select device for >= 10 mA across the decision-0005 corner set (T1 items 1, 5 groundwork, analog partition)
-
-### 2026-10-21
-
-- **PR #11**: Bump Repo Skills 0.24.3 -> 0.24.7
-
-### 2026-10-20
-
-- **PR #6**: ci: add PDK-free harness workflow and committed signoff record
-- **Issue #5** (closed): T1 item 10: add a block manifest, a committed signoff record and a PDK-free CI that keeps evidence formats valid
