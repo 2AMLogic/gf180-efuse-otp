@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 8,
-  "summary": "T1 item 8 (Characterization report): 86/86 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 8 (Characterization report): 88/88 attestation checks passed (klt signoff --attest)",
   "source": "signoff/attest/item8.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 86,
-    "passed_count": 86,
+    "check_count": 88,
+    "passed_count": 88,
     "checks": [
       {
         "check": "present",
         "role": "report",
         "path": "measurements/characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:12fac20bdd79992af70e42f72448426217261d909ee8a1fc39b5f776bd48a1a6"
+        "content_hash": "sha256:799f792b29215094b78d941c16d2421647b3885d2773b0981b73bb923742aa42"
       },
       {
         "check": "present",
@@ -52,7 +52,14 @@
         "role": "evidence",
         "path": "layout/efuse_otp_array.report.json",
         "passed": true,
-        "content_hash": "sha256:76ec0a86778b71eae00492316914213afb82fa61804e7e61a5eed11f5ed1256a"
+        "content_hash": "sha256:f004b330195ae04cf230505efaefcf4e697556fb1cab67f36b5dc25576fd6753"
+      },
+      {
+        "check": "present",
+        "role": "evidence",
+        "path": "layout/lvs-array.report.json",
+        "passed": true,
+        "content_hash": "sha256:dc524e4ac7c09e48e892e74d8f0e53253258133341b73ef8bbd84662b8086d61"
       },
       {
         "check": "present",
@@ -73,7 +80,7 @@
         "role": "evidence",
         "path": "signoff/block-manifest.signoff.json",
         "passed": true,
-        "content_hash": "sha256:97e0188ee47858ea3ab1fb4eb64ee3f904e3c1fe72b0163c534900e4dda267d4"
+        "content_hash": "sha256:4e50afe68abba4013d4d8c2e03e533696429d6506bdae558ec9e385935828722"
       },
       {
         "check": "present",
@@ -415,6 +422,7 @@
           "layout/drc-array.report.json",
           "layout/drc-ctrl.native.report.json",
           "layout/drc-ctrl.report.json",
+          "layout/lvs-array.report.json",
           "layout/lvs-ctrl.report.json",
           "layout/pnr-report.json",
           "signoff/block-manifest.signoff.json",
@@ -482,6 +490,19 @@
           "test",
           "-s",
           "layout/efuse_otp_array.report.json"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "layout/lvs-array.report.json",
+        "argv": [
+          "test",
+          "-s",
+          "layout/lvs-array.report.json"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -935,7 +956,7 @@
         "path": "signoff/attest/item8.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:588bac64bb12273691ae043643c58228801fba136689d8d28a5762c824501455"
+      "content_hash": "sha256:c31755b1fcbc4d09567d0a3f4c30dbc7a94ba378d8f2b6f9127a0805cf779fef"
     }
   }
 }

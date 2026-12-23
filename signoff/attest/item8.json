@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "t1-attestation-inventory",
   "t1_item": 8,
-  "description": "Characterization report: measurements/characterization/README.md aggregates the committed records per ratified spec row (P01-P13, C1-C3). P08, P09, P10 and C2 cite the graded post-#85 sense-margin corner reports (sim/sense-margin/records/20261109T002043Z-f6eeac7, margin_v >= 0 declared) and, for P10 and C2, the sense-mc klt yield reports; P02 and P13 cite the committed partition DRC reports, curated and PDK-native (the native reports check all 27 foundry EF.* rules); no placeholder citations. Each cited record's freshness command is a presence check only (the records are append-only evidence, not regenerated). Controller Fmax, area and power are bound per klt sta corner (power is an engine-default estimate).",
+  "description": "Characterization report: measurements/characterization/README.md aggregates the committed records per ratified spec row (P01-P13, C1-C3). P08, P09, P10 and C2 cite the graded post-#85 sense-margin corner reports (sim/sense-margin/records/20261109T002043Z-f6eeac7, margin_v >= 0 declared) and, for P10 and C2, the sense-mc klt yield reports; P02 and P13 cite the committed partition DRC reports, curated and PDK-native (the native reports check all 27 foundry EF.* rules); P13 also cites the routed-array LVS report layout/lvs-array.report.json (match, 256 eFuses paired on each side; produced by the released klayout-tools 0.10.9 that layout/check_fuse_lvs.py pins, not the signoff pin, whose deck has no fuse device); no placeholder citations. Each cited record's freshness command is a presence check only (the records are append-only evidence, not regenerated). Controller Fmax, area and power are bound per klt sta corner (power is an engine-default estimate).",
   "report": "measurements/characterization/README.md",
   "spec_rows": [
     "P01",
@@ -113,6 +113,7 @@
       "layout/drc-ctrl.native.report.json",
       "layout/drc-ctrl.report.json",
       "layout/lvs-ctrl.report.json",
+      "layout/lvs-array.report.json",
       "layout/pnr-report.json",
       "signoff/block-manifest.signoff.json",
       "sim/controller-sta/sta-100ns.ddba55a3.report.json"
@@ -176,6 +177,13 @@
         "test",
         "-s",
         "layout/efuse_otp_array.report.json"
+      ]
+    },
+    "layout/lvs-array.report.json": {
+      "argv": [
+        "test",
+        "-s",
+        "layout/lvs-array.report.json"
       ]
     },
     "layout/lvs-ctrl.report.json": {

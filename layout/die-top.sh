@@ -28,7 +28,7 @@
 # does not echo --top in a report (2AMLogic/klayout-tools#7000) and that report
 # must name the cell it checked. The placed-array LVS
 # (lvs-die-top-array.report.json) needs the fuse-aware extractor and comes from
-# the klayout-tools commit layout/check_fuse_lvs.py pins. None of the three is
+# the released klayout-tools layout/check_fuse_lvs.py pins. None of the three is
 # the signoff pin; each report records its own version and commit.
 #
 # Not a report: lvs-die-top-power.refusal.json is the pinned klt's verbatim
@@ -523,7 +523,7 @@ jq -er 'select(.top == "efuse_otp_array" and .status == "clean" and .violation_c
 
 # 7. LVS of the placed array against its netlist, all four fuses compared,
 #    with the bridge and boundary-swap controls on scratch copies of the die.
-#    Producer: the fuse-aware klayout-tools commit check_fuse_lvs.py pins.
+#    Producer: the released fuse-aware klayout-tools check_fuse_lvs.py pins.
 uv run --script "$root/layout/check_fuse_lvs.py" --placed --write
 jq -r '"layout/lvs-die-top-array.report.json: klt \(.provenance.klt_version) status=\(.status) errors=\(.error_count) fuses=\([.mismatches[] | select(.category == "device.geometry_not_compared" and .device.class == "efuse") | .details.layout_devices] | join(","))"' \
   "$array_lvs"

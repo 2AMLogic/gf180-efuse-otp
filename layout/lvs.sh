@@ -97,7 +97,9 @@ analog_request() {
       # 1 sense block) into its implicit `.TOP` circuit with 0 declared pins
       # (klayout-tools#7918). Compare with reference.top=".TOP", flattened and
       # combined, plus ppolyf_u R comparison (same as sense). Separately named
-      # from any future item-4 analog match report (#32).
+      # from the item-4 analog match report, layout/lvs-array.report.json
+      # (layout/check_fuse_lvs.py, released klt 0.10.9: this pin's deck has no
+      # fuse device, so the fuses read as shorts here).
       ref_top=.TOP ;;
   esac
   case "$part" in

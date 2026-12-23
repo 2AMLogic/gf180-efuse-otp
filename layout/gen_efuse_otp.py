@@ -112,8 +112,8 @@ VARIANT_CAVEAT = (
     "efuse_sense, efuse_row and efuse_otp_array) are routed (see 'routed'). The "
     "per-cell LVS matches and probes in layout/lvs-*.report.json were recorded on "
     "that 32 x 8 stream, not on this one; this top's own LVS is the fuse-aware "
-    "candidate replay (layout/check_fuse_lvs.py), candidate evidence from an "
-    "unreleased producer. Analog item 4 LVS signoff with recognized fuses remains with #32")
+    "replay (layout/check_fuse_lvs.py) under released klt 0.10.9, evidence for "
+    "this stream only and not cited under signoff/")
 VARIANT_SIMULATED = (
     "No simulation is recorded for this stream: new simulation and margin claims "
     "are outside #466. The 32 x 8 schematic record (sim/corner-verification record "
@@ -214,9 +214,11 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
                   "efuse_ls, efuse_rowdrv, efuse_coldrv, efuse_comp, efuse_sense, "
                   "efuse_row and efuse_otp_array) are routed (see 'routed'); "
                   "the five fuse-free cells LVS-match their subckts under pinned "
-                  "klt 0.9.2 while the three fuse-bearing cells (efuse_bitcell, "
-                  "efuse_row, efuse_otp_array) carry LVS probes only -- analog "
-                  "item 4 LVS signoff with recognized fuses remains with #32",
+                  "klt 0.9.2, the array top LVS-matches with its 256 fuses "
+                  "recognized under released klt 0.10.9 "
+                  "(layout/lvs-array.report.json, cited for analog item 4), while "
+                  "the two fuse-bearing leaf cells (efuse_bitcell, efuse_row) "
+                  "carry LVS probes only under the pinned klt",
         "routed": {"cells": ["efuse_bitcell", "efuse_ls", "efuse_rowdrv", "efuse_coldrv",
                              "efuse_comp", "efuse_sense", "efuse_row", "efuse_otp_array"],
                    "planes": {"m1": "device pads, guard-ring taps and the source-ring bridge",

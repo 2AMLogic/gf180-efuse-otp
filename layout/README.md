@@ -84,7 +84,7 @@ pointed at these directories: `design/variant-2x2/gen_netlist.py` derives the
 with the same routers, whose array shape is the netlist's now
 (`gen_efuse_otp.array_shape`; the 32 × 8 stream still regenerates byte for
 byte); `layout/drc.sh --dir` runs the array top through the curated and native
-decks; `layout/check_fuse_lvs.py` replays the fuse-aware candidate and its
+decks; `layout/check_fuse_lvs.py` replays the fuse-aware LVS and its
 controls. Top cell `efuse_otp_array`, bbox −20.89, −122.00 → 269.42, 41.84 µm:
 **290.31 × 163.84 µm**, `demo_variant_size.py`'s figure for 2 × 2 exactly
 (`spec/demo-variant.md`, DV4: the fixed periphery and the router's absolute
@@ -97,9 +97,9 @@ holds two bitcells instead of eight. Evidence, none of it cited under
 |---|---|
 | `drc-array.report.json` | Curated deck, array top: `status: clean`, 0 violations, 87 rules checked (the 32 × 8's count). |
 | `drc-array.native.report.json` | Native deck (`gf180mcuC`, `decks=all`): `status: clean`, 0 violations, 763 rules checked, the same 27 `EF.*` rules as the 32 × 8. |
-| `lvs-array-fuse-candidate.report.json` | Intact 2 × 2 against its netlist: **match**, 0 errors, 53 nets and 84 devices paired, 4 layout / 4 reference fuses. Candidate evidence (the producer pinned in `check_fuse_lvs.py`, not the signoff pin). |
-| `lvs-array-fuse-candidate.swap.report.json` | SENSE_EN / PROG_STROBE pairings interchanged: **mismatch**, both swapped pairs rejected. |
-| `one-fuse-bridge.gds`, `lvs-array-fuse-candidate.bridge.report.json` | One Metal1 bridge over BL and N at one fuse, placed on the top: **mismatch**, the unmatched `ARR[0]_B[1]_XF` and its select, and the merged `ARR[0]_B[1]_N`. The bridge stream is committed so its report names a file the tree holds; the replay re-derives it from the intact stream and requires the same bytes. |
+| `lvs-array.report.json` | Intact 2 × 2 against its netlist: **match**, 0 errors, 53 nets and 84 devices paired, 4 layout / 4 reference fuses. Released-tool evidence (the producer pinned in `check_fuse_lvs.py`, not the signoff pin). |
+| `lvs-array.swap.report.json` | SENSE_EN / PROG_STROBE pairings interchanged: **mismatch**, both swapped pairs rejected. |
+| `one-fuse-bridge.gds`, `lvs-array.bridge.report.json` | One Metal1 bridge over BL and N at one fuse, placed on the top: **mismatch**, the unmatched `ARR[0]_B[1]_XF` and its select, and the merged `ARR[0]_B[1]_N`. The bridge stream is committed so its report names a file the tree holds; the replay re-derives it from the intact stream and requires the same bytes. |
 | `efuse_otp_array.report.json`, `fill-array.report.json`, `efuse_otp_array.gds.sha256` | Generator report (its `caveat` and `program_path` texts claim nothing that was recorded for the 32 × 8), the fill (every rule passes) and the stream's sha256. |
 
 ```sh
@@ -184,7 +184,8 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `drc-bitcell.report.json`, `drc-row.report.json` | The same for the routed `efuse_bitcell` and `efuse_row` cells (tops of this stream); `status: clean`. |
 | `lvs-rowdrv.report.json`, `lvs-coldrv.report.json` | Committed `klt lvs` reports of the routed `efuse_rowdrv` and `efuse_coldrv` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` — see "efuse_rowdrv / efuse_coldrv LVS" below. |
 | `lvs-bitcell.report.json`, `lvs-row.report.json` | Committed `klt lvs` reports of the routed `efuse_bitcell` and `efuse_row` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: mismatch`, every discrepancy the missing fuse model on the fuse's own two nets — see "efuse_bitcell / efuse_row LVS probes" below. |
-| `lvs-array-probe.report.json` | Committed pinned-klt top-level `klt lvs` probe of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: mismatch` (separately named probe, not cited for item 4), every discrepancy accounted to the 256 missing fuse instances merging each column's 32 internal `n` nets onto `bl[0..7]` — see "efuse_otp_array LVS probe & PDK runset probe" below. |
+| `lvs-array.report.json` | Committed fuse-aware `klt lvs` report of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/check_fuse_lvs.py` with released `klayout-tools==0.10.9`; `status: match`, 485/485 nets and 876/876 devices paired including 256 eFuses, `power_connectivity.status: unchecked` — cited for item 4 (analog) and as the LVS member of `11.analog`; see "Fuse-aware LVS" below. |
+| `lvs-array-probe.report.json` | Committed pinned-klt top-level `klt lvs` probe of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: mismatch` (separately named probe, not cited), every discrepancy accounted to the 256 missing fuse instances merging each column's 32 internal `n` nets onto `bl[0..7]` — see "efuse_otp_array LVS probe & PDK runset probe" below. |
 | `lvs-ls.report.json` | Committed `klt lvs` report of the routed `efuse_ls` cell against its `.subckt` in `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: match` — see "efuse_ls LVS" below. |
 | `lvs-comp.report.json`, `lvs-sense.report.json` | Committed `klt lvs` reports of the routed `efuse_comp` and `efuse_sense` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` — see "efuse_comp / efuse_sense LVS" below. |
 | `demo_variant_size.py` | Sizes small-array variants of the array top from the committed reports (stdlib only, reads no stream): scales the committed 32 × 8 bbox by the column and row pitch for 1 ≤ rows ≤ 32 and 2 ≤ cols ≤ 8, adds the committed controller die as an upper bound (or, per `--measured-controller RxC=DIR`, a placed-and-routed variant's own die as a measurement), the die-level pad list and the fit against the smallest wafer.space slot. [`spec/demo-variant.md`](../spec/demo-variant.md) quotes its output (#447); unit tests in `test_demo_variant_size.py`. |
@@ -765,8 +766,8 @@ record this local-tap case and rejects a pass label while it is below 10 mA.
 On the ideal-supply control the original geometry measured 9.27576 mA nominal and 7.11335 mA high with
 the same contact model. The 4 µm select negative control gives 1.04492 mA.
 The model adds contacts on both sides of the 260 Ω fuse and uses the
-archived static transistor bench. Fuse-aware LVS (#32) and qualified PEX
-(#61) remain necessary to resolve the physical well and substrate paths.
+archived static transistor bench. Fuse-aware LVS now matches (`lvs-array.report.json`); qualified PEX
+(#61) remains necessary to resolve the physical well and substrate paths.
 CI binds the current diagnostic to the delivered array GDS by its raw
 SHA-256. If the array changes before a new sweep is available, retain and
 cite the previous result as historical with its measured GDS digest.
@@ -803,9 +804,8 @@ Each faulty stream still shows one island per rail. The committed
 `erc-array-ties.report.json` contains 204 checked rules, zero skipped or
 inapplicable entries and an empty `layers_in_stream_without_declaration`.
 The findings-only command omits antenna analysis. The pinned 0.9.2 grader
-pairs this ERC evidence with `lvs-array-probe.report.json` and returns
-`11.analog: unmet` with reason `lvs_did_not_pass`. The routed supply
-ties pass ERC. Full-array LVS correspondence is tracked in #32.
+pairs this ERC evidence with `lvs-array.report.json` ("Fuse-aware LVS", above)
+and returns `11.analog: met`. The routed supply ties pass ERC.
 
 The controller uses the released 0.9.2 producer and a 33/0 contact
 requirement on both ties. `layout/erc.sh --negative-control` also replays
@@ -816,15 +816,21 @@ rails have 243 tap footprints. Each faulty run retains one island per rail.
 
 ## efuse_otp_array LVS probe & PDK runset probe
 
-### Fuse-aware source candidate
+### Fuse-aware LVS (T1 item 4, analog): the routed array matches its schematic
 
 `uv run --script layout/check_fuse_lvs.py` compares the actual array stream
 against the unmodified xschem SPICE file, then runs two independent failure
 controls, then does the same for the 2 × 2 demo variant's stream and netlist,
-whose controls are committed beside its report ("2 × 2 demo variant"). Use
-`--write` to regenerate the candidate reports. The script pins
-klayout-tools commit `25da22a118053b44429be544e0ff0573250f8170` and KLayout
-0.30.14. The released 0.9.2 probe below remains the signoff input of record.
+whose controls are committed beside its report ("2 × 2 demo variant"), and for
+that variant as placed in the die. Use `--write` to regenerate the reports. The
+script pins released `klayout-tools==0.10.9` (which carries the eFuse extractor,
+[klayout-tools#4312](https://github.com/2AMLogic/klayout-tools/issues/4312)) and
+KLayout 0.30.14; it replaced the source commit the candidate reports were made
+with. `layout/lvs-array.report.json` is the signoff input of record for
+`4.analog` and the LVS member of `11.analog`. The producer is not the signoff
+pin: the pinned 0.9.2 deck has no fuse device, and its probe below
+(`lvs-array-probe.report.json`) reads each layout fuse as a short. Why the
+signoff pin is not bumped to 0.10.9: `signoff/README.md`, "Pin".
 
 The checker restricts device combination to `nfet` and `pfet`, preserving
 the separate two-terminal fuse devices. With unrestricted combination the
@@ -852,31 +858,17 @@ device recognition and terminal wiring. The `subckt-call` reference reports
 `power_connectivity.status: unchecked`. Each of the three actual supplies
 has an explicit name-to-name match in the ordinary comparison.
 
-A scratch manifest citing `lvs-array-fuse-candidate.report.json` for both
-`4.analog` and the LVS member of `11.analog` grades both rows met with
-released 0.9.2. That gives 19/22 met and one N/A on the #425 stack.
-The ordinary manifest continues to grade 17/22 with one N/A. #32 requires
-adoption of a published release carrying the fuse extractor before changing
-the record. The released `klt lvs --check` confirms the layout and
-schematic hashes but reports a different deck hash from this source
-candidate. The exact candidate producer confirms all three hashes.
-
-To reproduce the provisional grade from the repository root, place a
-temporary manifest under `signoff` so its relative evidence paths resolve:
-
-```sh
-probe=$(mktemp -d signoff/.fuse-grade.XXXXXX)
-jq '.evidence["4.analog"] = (.evidence["11.analog"][1] |
-    .file = "layout/lvs-array-fuse-candidate.report.json") |
-    .evidence["11.analog"][1] = .evidence["4.analog"]' \
-    signoff/block-manifest.json > "$probe/manifest.json"
-uvx --from "$(cat signoff/klt-pin.txt)" klt signoff \
-    --manifest "$probe/manifest.json" --format json > "$probe/grade.json"
-# Exit 3 indicates the two item 7 rows are still unmet.
-jq '{t1_met_count, t1_item_count, t1_not_applicable_count}' "$probe/grade.json"
-rm "$probe/grade.json" "$probe/manifest.json"
-rmdir "$probe"
-```
+`signoff/block-manifest.json` cites `lvs-array.report.json` for `4.analog` and
+as the LVS member of `11.analog`. The pinned 0.9.2 grader reads both rows `met`
+(`check_status: match`, `input_verified: true`), which makes the record 19/22
+met and one N/A; only the two item 7 rows remain unmet. The grader verifies the
+stream hash and the report's `status` and, for item 11, the supply
+participation; it does not re-run the compare. The replay is
+`uv run --script layout/check_fuse_lvs.py` (CI); the producer's own hash gate is
+`uvx --from klayout-tools==0.10.9 klt lvs --check layout/lvs-array.report.json`.
+The `.TOP` reference and the 47 header-name hints are kept: whether 0.10.9 reads
+the commented top header as a real subcircuit (klayout-tools#7918) was not
+tested.
 
 ### Pinned-klt top-level probe (`layout/lvs-array-probe.report.json`)
 
@@ -886,7 +878,8 @@ rmdir "$probe"
 `design/efuse_otp_array.spice` (`reference.form: "subckt-call"`,
 `reference.deck: "gf180mcu"`, `combine_devices: true`,
 `compare_parameters: {"ppolyf_u": ["R"]}`). It is separately named
-`lvs-array-probe.report.json` and is **not** cited for T1 item 4 (#32).
+`lvs-array-probe.report.json` and is **not** cited: item 4 (analog) cites the fuse-aware
+`lvs-array.report.json` above.
 
 - **How the pinned reader selects the top (reader limitation):** xschem writes
   the top-level header as commented `**.subckt efuse_otp_array` / `**.ends`,
@@ -946,7 +939,7 @@ rmdir "$probe"
   `counts.nets.matched` **20 → 30**, +10 nets). The undamaged stream
   `7657f02a...` is committed.
 
-### PDK runset route probe (#32)
+### PDK runset route probe
 
 Exercised `klt lvs` (`klayout-tools==0.9.2`, standalone `klayout 0.30.12`, pip
 `klayout 0.30.14`) with `engine: "klayout-runset"` and `--deck-file` pointing
@@ -964,9 +957,9 @@ includes `rule_decks/efuse_extraction.lvs`), with `--deck-var metal_level=5LM`,
 | `efuse_bitcell` / `efuse_otp_array` (`schematic_translate=true`) | error (exit 1) | PDK script `gf180_xschem_klayout_spice_convert.py` strips the leading `X` from `Xrd[31] ... efuse_rowdrv` into `rd[31] ...`, which KLayout's SPICE reader rejects at `gf180mcu.lvs:274` as a malformed resistor card (`Too many specs (nodes, value, model) for a R, C or L device`). |
 
 No recognized-fuse top-level `status: match` is obtainable at pinned
-`klayout-tools==0.9.2`. Analog item 4 stays with #32, blocked on the published
-klt release carrying `klayout-tools#4312` (`#6897`) and commented top-header
-handling (`#7918`).
+`klayout-tools==0.9.2`; the match above comes from the released 0.10.9 the
+fuse-aware checker pins. This runset route is kept as a probe and is not the
+producer of record.
 
 
 ## What is in the stream
@@ -1506,20 +1499,19 @@ names declared on both sides anchored by name first).
 
 ## What is not claimed
 
-- **No recognized-fuse analog LVS match (`4.analog`) yet.** All eight cells of
-  the analog hierarchy — `efuse_bitcell`, `efuse_ls`, `efuse_rowdrv`,
-  `efuse_coldrv`, `efuse_comp`, `efuse_sense`, `efuse_row` and the array top
-  `efuse_otp_array` — are now routed (above). The LVS sections above cover item
-  4's digital half (`lvs-ctrl`, `match`/`match`), the five fuse-free analog
-  cells (`lvs-ls`, `lvs-rowdrv`, `lvs-coldrv`, `lvs-comp`, `lvs-sense`, all
-  `match`), and the three fuse-bearing probes (`lvs-bitcell`, `lvs-row`,
-  `lvs-array-probe`, all `mismatch` with every discrepancy accounted to the
-  missing fuse device class under pinned klt 0.9.2). Item 4's analog partition
-  signoff (`4.analog`) remains with #32 (blocked on the published klt release
-  carrying `klayout-tools#4312`, `#6897`, and commented top-header handling
-  `#7918`), PEX post-layout re-simulation is #61, analog ERC is #33, and the
-  program-path via-stack / parasitic resistance shortfall against the 20 Ω
-  schematic assumption is tracked in #407. No analog LVS row is cited. DRC
+- **Analog LVS matches by topology only.** Item 4's digital half is `lvs-ctrl`
+  (`match`/`match`), the five fuse-free analog cells are `lvs-ls`, `lvs-rowdrv`,
+  `lvs-coldrv`, `lvs-comp`, `lvs-sense` (all `match`), and the array top is the
+  fuse-aware `lvs-array.report.json` (`match`, released 0.10.9): each of the 256
+  eFuses is recognized as a two-terminal device and paired on both terminals, but
+  its `R` is a placeholder, its A/L/P/W geometry is not compared, and the report's
+  `power_connectivity.status` is `unchecked` (`subckt-call`; the supplies take
+  part in the ordinary compare instead). The three fuse-bearing probes under the
+  signoff pin (`lvs-bitcell`, `lvs-row`, `lvs-array-probe`) stay `mismatch`,
+  every discrepancy the missing fuse device class in the 0.9.2 deck. PEX
+  post-layout re-simulation is #61, analog ERC is #33, and the
+  program-path via-stack / parasitic resistance
+  shortfall against the 20 Ω schematic assumption is tracked in #407. DRC
   status is not restated here: the `DRC (T1 item 3)` section above is the one
   place it is reported. Its claim is the compound curated-plus-native citation
   — clean under the curated deck's coverage, which models no `EF.*` rule

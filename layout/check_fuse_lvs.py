@@ -1,26 +1,26 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#   "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools.git@25da22a118053b44429be544e0ff0573250f8170",
+#   "klayout-tools==0.10.9",
 #   "klayout==0.30.14",
 # ]
 # ///
-"""Replay the fuse-aware candidate on the unchanged routed arrays and their netlists.
+"""Run and replay the fuse-aware LVS on the unchanged routed arrays and their netlists.
 
     uv run --script layout/check_fuse_lvs.py
       Both committed streams, in signoff order, then the array as placed in
       the die. The 32 x 8 array (layout/efuse_otp_array.gds against
       design/efuse_otp_array.spice): the intact compare must match, the
       bridge and boundary-swap controls must mismatch, and the fresh compare
-      must equal the committed layout/lvs-array-fuse-candidate.report.json;
-      its controls run on a scratch stream and are not written. Then the
+      must equal the committed layout/lvs-array.report.json; its controls
+      run on a scratch stream and are not written. Then the
       2 x 2 demo variant (layout/variant-2x2/efuse_otp_array.gds against
       design/variant-2x2/efuse_otp_array.spice, four fuses from its header),
       whose controls are committed beside its intact report and replayed
-      against them: the swap as lvs-array-fuse-candidate.swap.report.json (on
+      against them: the swap as lvs-array.swap.report.json (on
       the intact stream) and the bridge as one-fuse-bridge.gds -- the
       fault-injected stream, which the check re-derives from the intact one --
-      with lvs-array-fuse-candidate.bridge.report.json. Then the same variant
+      with lvs-array.bridge.report.json. Then the same variant
       as placed in the die (cell efuse_otp_array of layout/die_top.gds, the
       same netlist): the intact compare must equal the committed
       layout/lvs-die-top-array.report.json, and its two controls run on
@@ -34,9 +34,13 @@
     uv run --script layout/check_fuse_lvs.py --placed [--write]
       The placed array in the die alone (layout/die-top.sh --verify/--check).
 
-Every report is candidate evidence: the producer is the klayout-tools commit
-pinned below, not the released signoff/klt-pin.txt. Exit 0 = every verdict
-and replay held; any failure raises.
+Producer: the released klayout-tools pinned below, not the signoff pin. The
+signoff pin's curated deck has no fuse device: under it the layout fuse reads
+as a short between its terminals and the reference call as an unresolved
+placeholder (layout/lvs-array-probe.report.json). The 32 x 8 intact report is
+cited for T1 item 4 (analog) and as the LVS member of item 11 (analog). Why the
+signoff pin itself is not bumped to this release: signoff/README.md, "Pin".
+Exit 0 = every verdict and replay held; any failure raises.
 """
 import argparse
 import filecmp
@@ -53,7 +57,7 @@ from klayout_tools.evidence_canonicalize import canonicalize
 ROOT = Path(__file__).resolve().parents[1]
 STREAM = Path("layout/efuse_otp_array.gds")
 NETLIST = Path("design/efuse_otp_array.spice")
-REPORT = Path("layout/lvs-array-fuse-candidate.report.json")
+REPORT = Path("layout/lvs-array.report.json")
 CONTROLS = ("swap", "bridge")  # a variant's control reports: <stem>.<control>.report.json
 BRIDGE = "one-fuse-bridge.gds"  # the committed fault-injected stream of the variant's bridge control
 VARIANT = Path("layout/variant-2x2")  # the 2 x 2 demo variant (design/variant-2x2/run.sh)
@@ -209,7 +213,7 @@ def replay(stream, netlist, report, bridge=None, write=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--write", action="store_true", help="refresh the candidate report(s)")
+    parser.add_argument("--write", action="store_true", help="refresh the report(s)")
     parser.add_argument("--dir", help="replay only the variant in this directory (it holds "
                         "efuse_otp_array.gds, its reports and one-fuse-bridge.gds)")
     parser.add_argument("--netlist", help="with --dir: the variant's reference netlist")

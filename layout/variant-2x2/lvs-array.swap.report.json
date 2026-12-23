@@ -1,0 +1,2438 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/variant-2x2/efuse_otp_array.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "design/variant-2x2/efuse_otp_array.spice",
+    "scope": "repo"
+  },
+  "top": "efuse_otp_array",
+  "reference_top": ".TOP",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "gf180mcu",
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": [
+      "nfet",
+      "pfet"
+    ],
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": [
+      ".TOP"
+    ],
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": {
+      "ppolyf_u": [
+        "R"
+      ]
+    },
+    "power_connectivity": null,
+    "anchor_top_level_pins": true,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "same_nets_applied": [
+    [
+      "in,row_sel,row_sel[0]",
+      "ROW_SEL[0]"
+    ],
+    [
+      "in,row_sel,row_sel[1]",
+      "ROW_SEL[1]"
+    ],
+    [
+      "col_sel,col_sel[0]",
+      "COL_SEL[0]"
+    ],
+    [
+      "col_sel,col_sel[1]",
+      "COL_SEL[1]"
+    ],
+    [
+      "clk",
+      "CLK"
+    ],
+    [
+      "sense_en",
+      "PROG_STROBE"
+    ],
+    [
+      "prog_strobe",
+      "SENSE_EN"
+    ],
+    [
+      "sense_out",
+      "SENSE_OUT"
+    ],
+    [
+      "vdd33",
+      "VDD33"
+    ],
+    [
+      "vprog",
+      "VPROG"
+    ],
+    [
+      "vss",
+      "VSS"
+    ]
+  ],
+  "status": "mismatch",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 78,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "efuse",
+      "device_kind": "resistor",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [],
+      "not_compared": [
+        {
+          "parameter": "R",
+          "reason": "placeholder_value"
+        },
+        {
+          "parameter": "L",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "W",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 41,
+      "reference_devices": 41,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 37,
+      "reference_devices": 37,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "ppolyf_u",
+      "device_kind": "resistor",
+      "layout_devices": 2,
+      "reference_devices": 2,
+      "compared": [
+        "R"
+      ],
+      "not_compared": [
+        {
+          "parameter": "L",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "W",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 32,
+  "error_count": 27,
+  "category_counts": {
+    "device.geometry_not_compared": 2,
+    "device.placeholder_value": 1,
+    "device.unmatched": 17,
+    "hints.rejected": 2,
+    "net.merged": 4,
+    "net.split": 4,
+    "topology": 1,
+    "topology.flattened": 1
+  },
+  "category_error_counts": {
+    "device.unmatched": 17,
+    "hints.rejected": 2,
+    "net.merged": 4,
+    "net.split": 4
+  },
+  "counts": {
+    "nets": {
+      "layout": 53,
+      "reference": 53,
+      "matched": 47
+    },
+    "devices": {
+      "layout": 84,
+      "reference": 84,
+      "matched": 67
+    },
+    "pins": {
+      "layout": 53,
+      "reference": 0,
+      "matched": 53
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "bl,bl[0]",
+      "bl,bl[1]",
+      "clk",
+      "clkn",
+      "cn,outn",
+      "col_sel,col_sel[0]",
+      "col_sel,col_sel[1]",
+      "cp,outp",
+      "in,npg",
+      "in,row_sel,row_sel[0]",
+      "in,row_sel,row_sel[1]",
+      "inb",
+      "inn,sbl",
+      "inp,sref",
+      "mb",
+      "mc",
+      "mp",
+      "mq",
+      "mr",
+      "n"
+    ],
+    "layout_only_pins_count": 38,
+    "layout_only_pins_truncated": true,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 22,
+      "datatype": 4,
+      "shapes": 333
+    },
+    {
+      "layer": 30,
+      "datatype": 4,
+      "shapes": 333
+    },
+    {
+      "layer": 34,
+      "datatype": 4,
+      "shapes": 629
+    },
+    {
+      "layer": 36,
+      "datatype": 4,
+      "shapes": 767
+    },
+    {
+      "layer": 42,
+      "datatype": 4,
+      "shapes": 526
+    },
+    {
+      "layer": 46,
+      "datatype": 4,
+      "shapes": 529
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 652
+    }
+  ],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "bjt",
+    "cap_mim_2f0_m4m5_noshield",
+    "cap_nmos_03v3",
+    "cap_nmos_03v3_dn",
+    "cap_pmos_03v3",
+    "cap_pmos_03v3_dn",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_dn",
+    "cap_pmos_06v0",
+    "cap_pmos_06v0_dn",
+    "cap_nmos_03v3_b",
+    "cap_pmos_03v3_b",
+    "cap_nmos_06v0_b",
+    "cap_pmos_06v0_b",
+    "resistor",
+    "diode_nd2ps_06v0",
+    "diode_pd2nw_06v0",
+    "diode_nd2ps_03v3",
+    "diode_pd2nw_03v3",
+    "sc_diode"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "cfabe285be87e47dbdb807a680875db64bf3b16b1a899412e1239555ee1eac1c",
+    "reference_sha256": "0e8ce7a253e73dd7fd6afe5c1cd83764272a4461f6d99807cf5186e84d0ba8ee",
+    "reference_netlist_closure": [
+      {
+        "path": "design/variant-2x2/efuse_otp_array.spice",
+        "scope": "repo",
+        "sha256": "0e8ce7a253e73dd7fd6afe5c1cd83764272a4461f6d99807cf5186e84d0ba8ee"
+      }
+    ],
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "1k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": false
+      },
+      "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
+    },
+    "input": {
+      "content_hash": "sha256:cfabe285be87e47dbdb807a680875db64bf3b16b1a899412e1239555ee1eac1c",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'efuse' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. No parameter of this class was compared at all: the remaining parameter(s) were separately excluded from this run (see the device.placeholder_value/device.parameter_excluded entries), so the two sides were paired on topology alone. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "efuse"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "resistor",
+        "compared_parameters": [],
+        "not_compared_parameters": [
+          "A",
+          "L",
+          "P",
+          "W"
+        ],
+        "layout_devices": 4,
+        "reference_devices": 4
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'ppolyf_u' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['R']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "ppolyf_u"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "resistor",
+        "compared_parameters": [
+          "R"
+        ],
+        "not_compared_parameters": [
+          "A",
+          "L",
+          "P",
+          "W"
+        ],
+        "layout_devices": 2,
+        "reference_devices": 2
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.placeholder_value",
+      "severity": "warning",
+      "description": "reference device class 'EFUSE' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 4 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 4 instance(s), R 199.9998) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "EFUSE"
+      },
+      "property": null,
+      "details": {
+        "parameter": "R",
+        "device_kind": "resistor",
+        "reference_devices": 4,
+        "layout_devices": 4,
+        "layout_values": [
+          199.9998
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$16",
+        "reference": "CD[1]_NPA",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$17",
+        "reference": "CD[1]_NRB",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$18",
+        "reference": "CD[1]_NRA",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$19",
+        "reference": "CD[1]_NPB",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$20",
+        "reference": "CD[0]_NPA",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$21",
+        "reference": "CD[0]_NPB",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$22",
+        "reference": "CD[0]_NRA",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$23",
+        "reference": "CD[0]_NRB",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$26",
+        "reference": "SA_BP",
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$28",
+        "reference": "SA_PCB",
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$40",
+        "reference": "CD[1]_PRB",
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$42",
+        "reference": "CD[0]_PPB",
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$45",
+        "reference": "CD[0]_PRB",
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$47",
+        "reference": "CD[1]_PPB",
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$53",
+        "reference": "SA_SW",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$7",
+        "reference": "SA_BS",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.unmatched",
+      "severity": "error",
+      "description": "device has no counterpart on the other side",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": "\\$9",
+        "reference": "SA_NCB",
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "hints.rejected",
+      "severity": "error",
+      "description": "hints.same_nets declared this pairing, but the comparer associated the two nets and found them not identical topologically -- the underlying structural difference is reported separately in this same mismatches[]; a hints.same_nets entry cannot resolve it (see docs/cli/lvs.md, \"hints.rejected\")",
+      "side": "both",
+      "net": {
+        "layout": "prog_strobe",
+        "layout_id": 30,
+        "layout_structural_id": null,
+        "reference": "SENSE_EN",
+        "reference_id": 9,
+        "reference_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference_circuit": null,
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "hints.rejected",
+      "severity": "error",
+      "description": "hints.same_nets declared this pairing, but the comparer associated the two nets and found them not identical topologically -- the underlying structural difference is reported separately in this same mismatches[]; a hints.same_nets entry cannot resolve it (see docs/cli/lvs.md, \"hints.rejected\")",
+      "side": "both",
+      "net": {
+        "layout": "sense_en",
+        "layout_id": 4,
+        "layout_structural_id": null,
+        "reference": "PROG_STROBE",
+        "reference_id": 8,
+        "reference_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference_circuit": null,
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.merged",
+      "severity": "error",
+      "description": "multiple reference nets were collapsed into one layout net",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "CD[0]_MP",
+        "reference_id": 29,
+        "reference_structural_id": "CD[0].NPA.s,CD[0].NPB.d",
+        "reference_circuit": "_TOP",
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.merged",
+      "severity": "error",
+      "description": "multiple reference nets were collapsed into one layout net",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "CD[0]_MR",
+        "reference_id": 32,
+        "reference_structural_id": "CD[0].NRA.s,CD[0].NRB.d",
+        "reference_circuit": "_TOP",
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.merged",
+      "severity": "error",
+      "description": "multiple reference nets were collapsed into one layout net",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "CD[1]_MP",
+        "reference_id": 21,
+        "reference_structural_id": "CD[1].NPA.s,CD[1].NPB.d",
+        "reference_circuit": "_TOP",
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.merged",
+      "severity": "error",
+      "description": "multiple reference nets were collapsed into one layout net",
+      "side": "reference",
+      "net": {
+        "layout": null,
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "CD[1]_MR",
+        "reference_id": 24,
+        "reference_structural_id": "CD[1].NRA.s,CD[1].NRB.d",
+        "reference_circuit": "_TOP",
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.split",
+      "severity": "error",
+      "description": "a reference net's role is divided across multiple layout nets",
+      "side": "layout",
+      "net": {
+        "layout": "mp",
+        "layout_id": 23,
+        "layout_structural_id": "$16.s,$17.d",
+        "layout_circuit": "efuse_otp_array",
+        "layout_anchor": {
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 35.77,
+            "bottom": -26.28,
+            "right": 35.99,
+            "top": -26.06
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "mp",
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 35.77,
+            "bottom": -26.28,
+            "right": 35.99,
+            "top": -26.06
+          }
+        },
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.split",
+      "severity": "error",
+      "description": "a reference net's role is divided across multiple layout nets",
+      "side": "layout",
+      "net": {
+        "layout": "mp",
+        "layout_id": 23,
+        "layout_structural_id": "$20.s,$21.d",
+        "layout_circuit": "efuse_otp_array",
+        "layout_anchor": {
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 171.48,
+            "bottom": -26.28,
+            "right": 171.7,
+            "top": -26.06
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "mp",
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 171.48,
+            "bottom": -26.28,
+            "right": 171.7,
+            "top": -26.06
+          }
+        },
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.split",
+      "severity": "error",
+      "description": "a reference net's role is divided across multiple layout nets",
+      "side": "layout",
+      "net": {
+        "layout": "mr",
+        "layout_id": 26,
+        "layout_structural_id": "$18.s,$19.d",
+        "layout_circuit": "efuse_otp_array",
+        "layout_anchor": {
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 107.88,
+            "bottom": -26.28,
+            "right": 108.1,
+            "top": -26.06
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "mr",
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 107.88,
+            "bottom": -26.28,
+            "right": 108.1,
+            "top": -26.06
+          }
+        },
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "net.split",
+      "severity": "error",
+      "description": "a reference net's role is divided across multiple layout nets",
+      "side": "layout",
+      "net": {
+        "layout": "mr",
+        "layout_id": 26,
+        "layout_structural_id": "$22.s,$23.d",
+        "layout_circuit": "efuse_otp_array",
+        "layout_anchor": {
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 243.59,
+            "bottom": -26.28,
+            "right": 243.81,
+            "top": -26.06
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "mr",
+          "cell": "efuse_otp_array",
+          "layer": 33,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 243.59,
+            "bottom": -26.28,
+            "right": 243.81,
+            "top": -26.06
+          }
+        },
+        {
+          "net": "sense_en",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 16.86,
+            "bottom": -61.21,
+            "right": 17.28,
+            "top": -57.79
+          }
+        },
+        {
+          "net": "prog_strobe",
+          "cell": "efuse_otp_array",
+          "layer": 30,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 30.35,
+            "bottom": -27.42,
+            "right": 30.77,
+            "top": -24.0
+          }
+        }
+      ]
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'bjt'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "bjt"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology.flattened",
+      "severity": "warning",
+      "description": "options.flatten_reference flattened the reference netlist before comparing: 7 circuit(s) were collapsed into 0 top-level circuit(s), substituting every subcircuit-call instance in place -- this compare verified topology only after removing the original hierarchy boundaries on this side (kept un-flattened: .TOP) (see docs/cli/lvs.md, \"topology.flattened\")",
+      "side": "reference",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "n",
+      "layout_id": 33,
+      "layout_structural_id": "$164.b,$74.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 142.515,
+          "bottom": 2.725,
+          "right": 142.735,
+          "top": 2.945
+        }
+      },
+      "reference": "ARR[0]_B[0]_N",
+      "reference_id": 39,
+      "reference_structural_id": "ARR[0].B[0].XF.b,ARR[0].B[0].XSEL.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "n",
+      "layout_id": 33,
+      "layout_structural_id": "$165.b,$68.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.805,
+          "bottom": 2.725,
+          "right": 7.025,
+          "top": 2.945
+        }
+      },
+      "reference": "ARR[0]_B[1]_N",
+      "reference_id": 38,
+      "reference_structural_id": "ARR[0].B[1].XF.b,ARR[0].B[1].XSEL.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "n",
+      "layout_id": 33,
+      "layout_structural_id": "$167.b,$88.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 142.515,
+          "bottom": 24.645,
+          "right": 142.735,
+          "top": 24.865
+        }
+      },
+      "reference": "ARR[1]_B[0]_N",
+      "reference_id": 37,
+      "reference_structural_id": "ARR[1].B[0].XF.b,ARR[1].B[0].XSEL.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "n",
+      "layout_id": 33,
+      "layout_structural_id": "$166.b,$82.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.805,
+          "bottom": 24.645,
+          "right": 7.025,
+          "top": 24.865
+        }
+      },
+      "reference": "ARR[1]_B[1]_N",
+      "reference_id": 36,
+      "reference_structural_id": "ARR[1].B[1].XF.b,ARR[1].B[1].XSEL.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "bl|bl[0]",
+      "layout_id": 28,
+      "layout_structural_id": "$124.d,$164.a,$167.a,$65.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 140.255,
+          "bottom": 3.195,
+          "right": 140.475,
+          "top": 3.415
+        }
+      },
+      "reference": "BL[0]",
+      "reference_id": 13,
+      "reference_structural_id": "ARR[0].B[0].XF.a,ARR[1].B[0].XF.a,CD[0].DRV_M0.d,CD[0].RS.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "bl|bl[1]",
+      "layout_id": 24,
+      "layout_structural_id": "$165.a,$166.a,$62.d,$94.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 4.545,
+          "bottom": 3.195,
+          "right": 4.765,
+          "top": 3.415
+        }
+      },
+      "reference": "BL[1]",
+      "reference_id": 10,
+      "reference_structural_id": "ARR[0].B[1].XF.a,ARR[1].B[1].XF.a,CD[1].DRV_M0.d,CD[1].RS.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "inb",
+      "layout_id": 19,
+      "layout_structural_id": "$14.d,$50.d,$64.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 152.25,
+          "bottom": -27.42,
+          "right": 152.95,
+          "top": -22.0
+        }
+      },
+      "reference": "CD[0]_LS_INB",
+      "reference_id": 34,
+      "reference_structural_id": "CD[0].LS.N2.g,CD[0].LS.NI.d,CD[0].LS.PI.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "x1",
+      "layout_id": 21,
+      "layout_structural_id": "$160.d,$161.g,$63.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 152.34,
+          "bottom": -15.42,
+          "right": 152.89,
+          "top": -13.0
+        }
+      },
+      "reference": "CD[0]_LS_X1",
+      "reference_id": 35,
+      "reference_structural_id": "CD[0].LS.N1.d,CD[0].LS.P1.d,CD[0].LS.P2.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "in|npg",
+      "layout_id": 20,
+      "layout_structural_id": "$14.g,$20.d,$44.d,$45.d,$50.g,$63.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 139.28,
+          "bottom": -27.42,
+          "right": 139.7,
+          "top": -25.0
+        }
+      },
+      "reference": "CD[0]_NPG",
+      "reference_id": 28,
+      "reference_structural_id": "CD[0].LS.N1.g,CD[0].LS.NI.g,CD[0].LS.PI.g,CD[0].NPA.d,CD[0].PPA.d,CD[0].PPB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "nrd",
+      "layout_id": 25,
+      "layout_structural_id": "$15.g,$22.d,$46.d,$47.d,$48.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 255.42,
+          "bottom": -27.42,
+          "right": 255.84,
+          "top": -24.0
+        }
+      },
+      "reference": "CD[0]_NRD",
+      "reference_id": 31,
+      "reference_structural_id": "CD[0].NR.g,CD[0].NRA.d,CD[0].PR.g,CD[0].PRA.d,CD[0].PRB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "out|pg",
+      "layout_id": 22,
+      "layout_structural_id": "$124.g,$160.g,$161.d,$64.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 145.68,
+          "bottom": -15.42,
+          "right": 146.23,
+          "top": -13.0
+        }
+      },
+      "reference": "CD[0]_PG",
+      "reference_id": 30,
+      "reference_structural_id": "CD[0].DRV_M0.g,CD[0].LS.N2.d,CD[0].LS.P1.g,CD[0].LS.P2.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "rd",
+      "layout_id": 27,
+      "layout_structural_id": "$15.d,$48.d,$65.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 266.99,
+          "bottom": -27.42,
+          "right": 267.69,
+          "top": -22.0
+        }
+      },
+      "reference": "CD[0]_RD",
+      "reference_id": 33,
+      "reference_structural_id": "CD[0].NR.d,CD[0].PR.d,CD[0].RS.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "inb",
+      "layout_id": 19,
+      "layout_structural_id": "$12.d,$49.d,$61.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 16.54,
+          "bottom": -27.42,
+          "right": 17.24,
+          "top": -22.0
+        }
+      },
+      "reference": "CD[1]_LS_INB",
+      "reference_id": 26,
+      "reference_structural_id": "CD[1].LS.N2.g,CD[1].LS.NI.d,CD[1].LS.PI.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "x1",
+      "layout_id": 21,
+      "layout_structural_id": "$158.d,$159.g,$60.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 16.63,
+          "bottom": -15.42,
+          "right": 17.18,
+          "top": -13.0
+        }
+      },
+      "reference": "CD[1]_LS_X1",
+      "reference_id": 27,
+      "reference_structural_id": "CD[1].LS.N1.d,CD[1].LS.P1.d,CD[1].LS.P2.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "in|npg",
+      "layout_id": 20,
+      "layout_structural_id": "$12.g,$16.d,$39.d,$40.d,$49.g,$60.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.57,
+          "bottom": -27.42,
+          "right": 3.99,
+          "top": -25.0
+        }
+      },
+      "reference": "CD[1]_NPG",
+      "reference_id": 20,
+      "reference_structural_id": "CD[1].LS.N1.g,CD[1].LS.NI.g,CD[1].LS.PI.g,CD[1].NPA.d,CD[1].PPA.d,CD[1].PPB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "nrd",
+      "layout_id": 25,
+      "layout_structural_id": "$13.g,$18.d,$41.d,$42.d,$43.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 119.71,
+          "bottom": -27.42,
+          "right": 120.13,
+          "top": -24.0
+        }
+      },
+      "reference": "CD[1]_NRD",
+      "reference_id": 23,
+      "reference_structural_id": "CD[1].NR.g,CD[1].NRA.d,CD[1].PR.g,CD[1].PRA.d,CD[1].PRB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "out|pg",
+      "layout_id": 22,
+      "layout_structural_id": "$158.g,$159.d,$61.d,$94.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 9.97,
+          "bottom": -15.42,
+          "right": 10.52,
+          "top": -13.0
+        }
+      },
+      "reference": "CD[1]_PG",
+      "reference_id": 22,
+      "reference_structural_id": "CD[1].DRV_M0.g,CD[1].LS.N2.d,CD[1].LS.P1.g,CD[1].LS.P2.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "rd",
+      "layout_id": 27,
+      "layout_structural_id": "$13.d,$43.d,$62.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 131.28,
+          "bottom": -27.42,
+          "right": 131.98,
+          "top": -22.0
+        }
+      },
+      "reference": "CD[1]_RD",
+      "reference_id": 25,
+      "reference_structural_id": "CD[1].NR.d,CD[1].PR.d,CD[1].RS.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "clk",
+      "layout_id": 6,
+      "layout_structural_id": "$27.g,$8.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 64.49,
+          "bottom": -61.21,
+          "right": 64.91,
+          "top": -57.79
+        }
+      },
+      "reference": "CLK",
+      "reference_id": 14,
+      "reference_structural_id": "SA.NCA.g,SA.PCA.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "col_sel|col_sel[0]",
+      "layout_id": 31,
+      "layout_structural_id": "$20.g,$22.g,$44.g,$46.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 160.31,
+          "bottom": -27.42,
+          "right": 160.73,
+          "top": -24.0
+        }
+      },
+      "reference": "COL_SEL[0]",
+      "reference_id": 12,
+      "reference_structural_id": "CD[0].NPA.g,CD[0].NRA.g,CD[0].PPA.g,CD[0].PRA.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "col_sel|col_sel[1]",
+      "layout_id": 29,
+      "layout_structural_id": "$16.g,$18.g,$39.g,$41.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 24.6,
+          "bottom": -27.42,
+          "right": 25.02,
+          "top": -24.0
+        }
+      },
+      "reference": "COL_SEL[1]",
+      "reference_id": 7,
+      "reference_structural_id": "CD[1].NPA.g,CD[1].NRA.g,CD[1].PPA.g,CD[1].PRA.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "inb",
+      "layout_id": 19,
+      "layout_structural_id": "$24.d,$51.d,$67.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -4.46,
+          "bottom": 2.69,
+          "right": -3.76,
+          "top": 8.11
+        }
+      },
+      "reference": "RD[0]_LS_INB",
+      "reference_id": 18,
+      "reference_structural_id": "RD[0].LS.N2.g,RD[0].LS.NI.d,RD[0].LS.PI.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "x1",
+      "layout_id": 21,
+      "layout_structural_id": "$155.d,$156.g,$66.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -4.37,
+          "bottom": 14.69,
+          "right": -3.82,
+          "top": 17.11
+        }
+      },
+      "reference": "RD[0]_LS_X1",
+      "reference_id": 19,
+      "reference_structural_id": "RD[0].LS.N1.d,RD[0].LS.P1.d,RD[0].LS.P2.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "inb",
+      "layout_id": 19,
+      "layout_structural_id": "$25.d,$52.d,$81.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -4.46,
+          "bottom": 24.61,
+          "right": -3.76,
+          "top": 30.03
+        }
+      },
+      "reference": "RD[1]_LS_INB",
+      "reference_id": 16,
+      "reference_structural_id": "RD[1].LS.N2.g,RD[1].LS.NI.d,RD[1].LS.PI.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "x1",
+      "layout_id": 21,
+      "layout_structural_id": "$154.d,$157.g,$80.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -4.37,
+          "bottom": 36.61,
+          "right": -3.82,
+          "top": 39.03
+        }
+      },
+      "reference": "RD[1]_LS_X1",
+      "reference_id": 17,
+      "reference_structural_id": "RD[1].LS.N1.d,RD[1].LS.P1.d,RD[1].LS.P2.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "in|row_sel|row_sel[0]",
+      "layout_id": 34,
+      "layout_structural_id": "$24.g,$51.g,$66.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -17.43,
+          "bottom": 2.69,
+          "right": -17.01,
+          "top": 5.11
+        }
+      },
+      "reference": "ROW_SEL[0]",
+      "reference_id": 5,
+      "reference_structural_id": "RD[0].LS.N1.g,RD[0].LS.NI.g,RD[0].LS.PI.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "in|row_sel|row_sel[1]",
+      "layout_id": 36,
+      "layout_structural_id": "$25.g,$52.g,$80.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -17.43,
+          "bottom": 24.61,
+          "right": -17.01,
+          "top": 27.03
+        }
+      },
+      "reference": "ROW_SEL[1]",
+      "reference_id": 0,
+      "reference_structural_id": "RD[1].LS.N1.g,RD[1].LS.NI.g,RD[1].LS.PI.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "clkn",
+      "layout_id": 16,
+      "layout_structural_id": "$1.g,$2.g,$27.d,$28.d,$36.g,$8.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 87.49,
+          "bottom": -61.21,
+          "right": 87.91,
+          "top": -51.79
+        }
+      },
+      "reference": "SA_CLKN",
+      "reference_id": 45,
+      "reference_structural_id": "SA.CMP.R1.g,SA.CMP.R2.g,SA.CMP.T.g,SA.NCA.d,SA.PCA.d,SA.PCB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "tail",
+      "layout_id": 8,
+      "layout_structural_id": "$36.d,$37.s,$38.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 88.02,
+          "bottom": -57.07,
+          "right": 88.24,
+          "top": -56.85
+        }
+      },
+      "reference": "SA_CMP_TAIL",
+      "reference_id": 52,
+      "reference_structural_id": "SA.CMP.1.s,SA.CMP.2.s,SA.CMP.T.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "cn|outn",
+      "layout_id": 10,
+      "layout_structural_id": "$10.g,$11.d,$2.d,$3.g,$32.g,$38.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 108.66,
+          "bottom": -61.21,
+          "right": 109.08,
+          "top": -51.79
+        }
+      },
+      "reference": "SA_CN",
+      "reference_id": 48,
+      "reference_structural_id": "SA.CMP.2.d,SA.CMP.R2.d,SA.CMP.X1.g,SA.CMP.X2.d,SA.NQA.g,SA.PQA.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "cp|outp",
+      "layout_id": 9,
+      "layout_structural_id": "$1.d,$10.d,$11.g,$34.g,$37.d,$5.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 114.41,
+          "bottom": -61.21,
+          "right": 114.83,
+          "top": -51.79
+        }
+      },
+      "reference": "SA_CP",
+      "reference_id": 47,
+      "reference_structural_id": "SA.CMP.1.d,SA.CMP.R1.d,SA.CMP.X1.d,SA.CMP.X2.g,SA.NBA.g,SA.PBA.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "mb",
+      "layout_id": 13,
+      "layout_structural_id": "$34.d,$35.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 155.19,
+          "bottom": -59.07,
+          "right": 155.41,
+          "top": -58.85
+        }
+      },
+      "reference": "SA_MB",
+      "reference_id": 51,
+      "reference_structural_id": "SA.PBA.d,SA.PBB.s",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "mc",
+      "layout_id": 7,
+      "layout_structural_id": "$8.s,$9.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 75.66,
+          "bottom": -60.07,
+          "right": 75.88,
+          "top": -59.85
+        }
+      },
+      "reference": "SA_MC",
+      "reference_id": 46,
+      "reference_structural_id": "SA.NCA.s,SA.NCB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "mq",
+      "layout_id": 11,
+      "layout_structural_id": "$32.d,$33.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 132.19,
+          "bottom": -59.07,
+          "right": 132.41,
+          "top": -58.85
+        }
+      },
+      "reference": "SA_MQ",
+      "reference_id": 49,
+      "reference_structural_id": "SA.PQA.d,SA.PQB.s",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "nb",
+      "layout_id": 2,
+      "layout_structural_id": "$162.a,$7.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.77,
+          "bottom": -61.97,
+          "right": 7.29,
+          "top": -60.97
+        }
+      },
+      "reference": "SA_NB",
+      "reference_id": 41,
+      "reference_structural_id": "SA.B.a,SA.BS.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "qb",
+      "layout_id": 18,
+      "layout_structural_id": "$33.g,$35.d,$4.g,$5.d,$6.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 137.41,
+          "bottom": -61.21,
+          "right": 137.83,
+          "top": -55.79
+        }
+      },
+      "reference": "SA_QB",
+      "reference_id": 50,
+      "reference_structural_id": "SA.NBA.d,SA.NBB.d,SA.NQB.g,SA.PBB.d,SA.PQB.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "rn1",
+      "layout_id": 3,
+      "layout_structural_id": "$163.a,$53.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 39.94,
+          "bottom": -61.97,
+          "right": 40.46,
+          "top": -60.92
+        }
+      },
+      "reference": "SA_RN1",
+      "reference_id": 43,
+      "reference_structural_id": "SA.REF.a,SA.SW.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "rn2",
+      "layout_id": 15,
+      "layout_structural_id": "$53.s,$54.d",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 45.42,
+          "bottom": -59.07,
+          "right": 45.64,
+          "top": -58.85
+        }
+      },
+      "reference": "SA_RN2",
+      "reference_id": 44,
+      "reference_structural_id": "SA.SEL.d,SA.SW.s",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "inp|sref",
+      "layout_id": 5,
+      "layout_structural_id": "$163.b,$31.d,$37.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 41.26,
+          "bottom": -61.97,
+          "right": 41.78,
+          "top": -60.92
+        }
+      },
+      "reference": "SA_SREF",
+      "reference_id": 42,
+      "reference_structural_id": "SA.CMP.1.g,SA.REF.b,SA.RF.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "vbp",
+      "layout_id": 14,
+      "layout_structural_id": "$162.b,$26.d,$29.d,$29.g,$30.g,$31.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.73,
+          "bottom": -61.21,
+          "right": 2.73,
+          "top": -55.79
+        }
+      },
+      "reference": "SA_VBP",
+      "reference_id": 40,
+      "reference_structural_id": "SA.B.b,SA.B.d,SA.B.g,SA.BP.d,SA.F.g,SA.RF.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "inn|sbl",
+      "layout_id": 17,
+      "layout_structural_id": "$30.d,$38.g,$62.s,$65.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 101.02,
+          "bottom": -61.21,
+          "right": 103.26,
+          "top": -51.79
+        }
+      },
+      "reference": "SBL",
+      "reference_id": 11,
+      "reference_structural_id": "CD[0].RS.s,CD[1].RS.s,SA.CMP.2.g,SA.F.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "sense_out",
+      "layout_id": 12,
+      "layout_structural_id": "$3.d,$33.d,$35.g,$4.d,$6.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 160.41,
+          "bottom": -61.21,
+          "right": 160.83,
+          "top": -55.79
+        }
+      },
+      "reference": "SENSE_OUT",
+      "reference_id": 15,
+      "reference_structural_id": "SA.NBB.g,SA.NQA.d,SA.NQB.d,SA.PBB.g,SA.PQB.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "vdd33",
+      "layout_id": 1,
+      "layout_structural_id": "$26.b,$26.s,$27.b,$27.s,$28.b,$28.s,$29.b,$29.s,$30.b,$30.s,$31.b,$31.s,$32.b,$32.s,$33.b,$34.b,$34.s,$35.b,$36.b,$36.s,$37.b,$38.b,$39.b,$39.s,$40.b,$40.s,$41.b,$41.s,$42.b,$42.s,$43.b,$43.s,$44.b,$44.s,$45.b,$45.s,$46.b,$46.s,$47.b,$47.s,$48.b,$48.s,$49.b,$49.s,$50.b,$50.s,$51.b,$51.s,$52.b,$52.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -18.83,
+          "bottom": 15.755,
+          "right": -18.61,
+          "top": 15.975
+        }
+      },
+      "reference": "VDD33",
+      "reference_id": 2,
+      "reference_structural_id": "CD[0].LS.PI.b,CD[0].LS.PI.s,CD[0].PPA.b,CD[0].PPA.s,CD[0].PPB.b,CD[0].PPB.s,CD[0].PR.b,CD[0].PR.s,CD[0].PRA.b,CD[0].PRA.s,CD[0].PRB.b,CD[0].PRB.s,CD[1].LS.PI.b,CD[1].LS.PI.s,CD[1].PPA.b,CD[1].PPA.s,CD[1].PPB.b,CD[1].PPB.s,CD[1].PR.b,CD[1].PR.s,CD[1].PRA.b,CD[1].PRA.s,CD[1].PRB.b,CD[1].PRB.s,RD[0].LS.PI.b,RD[0].LS.PI.s,RD[1].LS.PI.b,RD[1].LS.PI.s,SA.B.b,SA.B.s,SA.BP.b,SA.BP.s,SA.CMP.1.b,SA.CMP.2.b,SA.CMP.T.b,SA.CMP.T.s,SA.F.b,SA.F.s,SA.PBA.b,SA.PBA.s,SA.PBB.b,SA.PCA.b,SA.PCA.s,SA.PCB.b,SA.PCB.s,SA.PQA.b,SA.PQA.s,SA.PQB.b,SA.RF.b,SA.RF.s",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "vprog",
+      "layout_id": 0,
+      "layout_structural_id": "$124.b,$124.s,$154.b,$154.s,$155.b,$155.s,$156.b,$156.s,$157.b,$157.s,$158.b,$158.s,$159.b,$159.s,$160.b,$160.s,$161.b,$161.s,$54.g,$94.b,$94.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 51.99,
+          "bottom": -60.39,
+          "right": 55.83,
+          "top": -48.5
+        }
+      },
+      "reference": "VPROG",
+      "reference_id": 3,
+      "reference_structural_id": "CD[0].DRV_M0.b,CD[0].DRV_M0.s,CD[0].LS.P1.b,CD[0].LS.P1.s,CD[0].LS.P2.b,CD[0].LS.P2.s,CD[1].DRV_M0.b,CD[1].DRV_M0.s,CD[1].LS.P1.b,CD[1].LS.P1.s,CD[1].LS.P2.b,CD[1].LS.P2.s,RD[0].LS.P1.b,RD[0].LS.P1.s,RD[0].LS.P2.b,RD[0].LS.P2.s,RD[1].LS.P1.b,RD[1].LS.P1.s,RD[1].LS.P2.b,RD[1].LS.P2.s,SA.SEL.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "vss",
+      "layout_id": 37,
+      "layout_structural_id": "$1.b,$1.s,$10.b,$10.s,$11.b,$11.s,$12.b,$12.s,$13.b,$13.s,$14.b,$14.s,$15.b,$15.s,$16.b,$162.w,$163.w,$17.b,$17.s,$18.b,$19.b,$19.s,$2.b,$2.s,$20.b,$21.b,$21.s,$22.b,$23.b,$23.s,$24.b,$24.s,$25.b,$25.s,$3.b,$3.s,$4.b,$4.s,$5.b,$5.s,$53.b,$54.b,$54.s,$6.b,$6.s,$60.b,$60.s,$61.b,$61.s,$62.b,$63.b,$63.s,$64.b,$64.s,$65.b,$66.b,$66.s,$67.b,$67.s,$68.b,$68.s,$7.b,$7.s,$74.b,$74.s,$8.b,$80.b,$80.s,$81.b,$81.s,$82.b,$82.s,$88.b,$88.s,$9.b,$9.s",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -18.83,
+          "bottom": 3.42,
+          "right": -18.61,
+          "top": 3.64
+        }
+      },
+      "reference": "VSS",
+      "reference_id": 4,
+      "reference_structural_id": "ARR[0].B[0].XSEL.b,ARR[0].B[0].XSEL.s,ARR[0].B[1].XSEL.b,ARR[0].B[1].XSEL.s,ARR[1].B[0].XSEL.b,ARR[1].B[0].XSEL.s,ARR[1].B[1].XSEL.b,ARR[1].B[1].XSEL.s,CD[0].LS.N1.b,CD[0].LS.N1.s,CD[0].LS.N2.b,CD[0].LS.N2.s,CD[0].LS.NI.b,CD[0].LS.NI.s,CD[0].NPA.b,CD[0].NPB.b,CD[0].NPB.s,CD[0].NR.b,CD[0].NR.s,CD[0].NRA.b,CD[0].NRB.b,CD[0].NRB.s,CD[0].RS.b,CD[1].LS.N1.b,CD[1].LS.N1.s,CD[1].LS.N2.b,CD[1].LS.N2.s,CD[1].LS.NI.b,CD[1].LS.NI.s,CD[1].NPA.b,CD[1].NPB.b,CD[1].NPB.s,CD[1].NR.b,CD[1].NR.s,CD[1].NRA.b,CD[1].NRB.b,CD[1].NRB.s,CD[1].RS.b,RD[0].LS.N1.b,RD[0].LS.N1.s,RD[0].LS.N2.b,RD[0].LS.N2.s,RD[0].LS.NI.b,RD[0].LS.NI.s,RD[1].LS.N1.b,RD[1].LS.N1.s,RD[1].LS.N2.b,RD[1].LS.N2.s,RD[1].LS.NI.b,RD[1].LS.NI.s,SA.B.w,SA.BS.b,SA.BS.s,SA.CMP.R1.b,SA.CMP.R1.s,SA.CMP.R2.b,SA.CMP.R2.s,SA.CMP.X1.b,SA.CMP.X1.s,SA.CMP.X2.b,SA.CMP.X2.s,SA.NBA.b,SA.NBA.s,SA.NBB.b,SA.NBB.s,SA.NCA.b,SA.NCB.b,SA.NCB.s,SA.NQA.b,SA.NQA.s,SA.NQB.b,SA.NQB.s,SA.REF.w,SA.SEL.b,SA.SEL.s,SA.SW.b",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "out|wl|wl[0]",
+      "layout_id": 32,
+      "layout_structural_id": "$155.g,$156.d,$67.d,$68.g,$74.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -11.03,
+          "bottom": 14.69,
+          "right": -10.48,
+          "top": 17.11
+        }
+      },
+      "reference": "WL[0]",
+      "reference_id": 6,
+      "reference_structural_id": "ARR[0].B[0].XSEL.g,ARR[0].B[1].XSEL.g,RD[0].LS.N2.d,RD[0].LS.P1.g,RD[0].LS.P2.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "out|wl|wl[1]",
+      "layout_id": 35,
+      "layout_structural_id": "$154.g,$157.d,$81.d,$82.g,$88.g",
+      "layout_circuit": "efuse_otp_array",
+      "layout_anchor": {
+        "cell": "efuse_otp_array",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -11.03,
+          "bottom": 36.61,
+          "right": -10.48,
+          "top": 39.03
+        }
+      },
+      "reference": "WL[1]",
+      "reference_id": 1,
+      "reference_structural_id": "ARR[1].B[0].XSEL.g,ARR[1].B[1].XSEL.g,RD[1].LS.N2.d,RD[1].LS.P1.g,RD[1].LS.P2.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
+      "pin": true
+    }
+  ]
+}
