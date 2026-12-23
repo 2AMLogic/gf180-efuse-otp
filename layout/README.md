@@ -845,6 +845,11 @@ On macOS and Linux the 485 correspondence rows have identical names,
 reference IDs and pin flags. Twelve rows use different process-local layout
 net numbers. The replay renumbers those IDs bijectively, preserving which
 rows share an ID, then compares the producer's canonical verdict fields.
+`layout_structural_id` and some mismatch rows also name layout devices by
+KLayout's `$N` handles, which are allocated per run. For the comparison only,
+the replay renames each handle from the drawn net anchors and terminals the
+report lists that device on, so a renumbering replays clean and a rewired
+terminal still differs (`layout/test_check_fuse_lvs.py`).
 
 | Input | Result |
 |---|---|

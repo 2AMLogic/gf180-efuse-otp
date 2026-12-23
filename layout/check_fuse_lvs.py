@@ -52,7 +52,6 @@ import sys
 from tempfile import TemporaryDirectory
 
 import klayout.db as kdb
-from klayout_tools.evidence_canonicalize import canonicalize
 
 ROOT = Path(__file__).resolve().parents[1]
 STREAM = Path("layout/efuse_otp_array.gds")
@@ -137,8 +136,48 @@ def short_one_fuse(path, stream):
     layout.write(str(path), options)
 
 
+def name_devices_by_wiring(report):
+    """Replace the layout's `$N` device handles, which KLayout allocates per
+    run, with names taken from each device's wiring: the (drawn net anchor,
+    terminal) pairs the report lists it on. Rewiring a terminal, or moving a
+    net, still changes the report."""
+    wiring, nets, devices = {}, [], []
+
+    def walk(node):
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            if node.get("layout_structural_id"):
+                nets.append(node)
+                if node["layout_anchor"]:
+                    anchor = json.dumps(node["layout_anchor"], sort_keys=True)
+                    for attachment in node["layout_structural_id"].split(","):
+                        handle, terminal = attachment.rsplit(".", 1)
+                        wiring.setdefault(handle, set()).add((anchor, terminal))
+            if isinstance(node.get("layout"), str) and node["layout"].startswith("$"):
+                devices.append(node)
+            for child in node.values():
+                walk(child)
+
+    walk(report)
+    order = {key: n for n, key in enumerate(sorted({tuple(sorted(w)) for w in wiring.values()}))}
+    names = {handle: f"$wired{order[tuple(sorted(w))]}" for handle, w in wiring.items()
+             if handle.startswith("$")}
+    for net in nets:
+        attachments = (a.rsplit(".", 1) for a in net["layout_structural_id"].split(","))
+        net["layout_structural_id"] = ",".join(sorted(f"{names.get(h, h)}.{t}" for h, t in attachments))
+    for device in devices:
+        device["layout"] = names.get(device["layout"], device["layout"])
+
+
 def replay_fields(report):
+    # Imported here: the layout unit tests run under the signoff pin, which
+    # does not ship this module.
+    from klayout_tools.evidence_canonicalize import canonicalize
+
     fresh = canonicalize(report, "lvs")
+    name_devices_by_wiring(fresh)
     # KLayout numbers extracted nets in a host-dependent order. Preserve
     # every row, including which rows share one ID, under a bijective renaming.
     ids = {}
