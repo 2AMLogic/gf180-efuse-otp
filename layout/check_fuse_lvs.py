@@ -140,7 +140,9 @@ def name_devices_by_wiring(report):
     """Replace the layout's `$N` device handles, which KLayout allocates per
     run, with names taken from each device's wiring: the (drawn net anchor,
     terminal) pairs the report lists it on. Rewiring a terminal, or moving a
-    net, still changes the report."""
+    net, still changes the report. A mismatch's `device.layout` carries the
+    handle escaped (`\\$N`); a device listed on no anchored net (the fuse the
+    bridge control shorts out) has no wiring to go by and is `$unwired`."""
     wiring, nets, devices = {}, [], []
 
     def walk(node):
@@ -155,8 +157,9 @@ def name_devices_by_wiring(report):
                     for attachment in node["layout_structural_id"].split(","):
                         handle, terminal = attachment.rsplit(".", 1)
                         wiring.setdefault(handle, set()).add((anchor, terminal))
-            if isinstance(node.get("layout"), str) and node["layout"].startswith("$"):
-                devices.append(node)
+            device = node.get("device")
+            if isinstance(device, dict) and (device.get("layout") or "").lstrip("\\").startswith("$"):
+                devices.append(device)
             for child in node.values():
                 walk(child)
 
@@ -168,7 +171,30 @@ def name_devices_by_wiring(report):
         attachments = (a.rsplit(".", 1) for a in net["layout_structural_id"].split(","))
         net["layout_structural_id"] = ",".join(sorted(f"{names.get(h, h)}.{t}" for h, t in attachments))
     for device in devices:
-        device["layout"] = names.get(device["layout"], device["layout"])
+        device["layout"] = names.get(device["layout"].lstrip("\\"), "$unwired")
+
+
+def normalize_run_order(report):
+    """Remove what differs between two runs of one compare: the device
+    handles, the numbers KLayout gives extracted nets, and the order of the
+    entries, which follows both. Every entry is preserved, including which
+    net entries share one ID, under a bijective renaming."""
+    name_devices_by_wiring(report)
+
+    def without_id(entry):
+        net = entry.get("net", entry)
+        if isinstance(net, dict):
+            net = {k: v for k, v in net.items() if k != "layout_id"}
+        return json.dumps({**entry, "net": net} if "net" in entry else net, sort_keys=True)
+
+    ids = {}
+    for key in ("net_correspondence", "mismatches"):
+        report[key].sort(key=without_id)
+        for entry in report[key]:
+            net = entry.get("net", entry)
+            if isinstance(net, dict) and net.get("layout_id") is not None:
+                net["layout_id"] = ids.setdefault(net["layout_id"], len(ids))
+    return report
 
 
 def replay_fields(report):
@@ -176,14 +202,7 @@ def replay_fields(report):
     # does not ship this module.
     from klayout_tools.evidence_canonicalize import canonicalize
 
-    fresh = canonicalize(report, "lvs")
-    name_devices_by_wiring(fresh)
-    # KLayout numbers extracted nets in a host-dependent order. Preserve
-    # every row, including which rows share one ID, under a bijective renaming.
-    ids = {}
-    for net in fresh["net_correspondence"]:
-        net["layout_id"] = ids.setdefault(net["layout_id"], len(ids))
-    return fresh
+    return normalize_run_order(canonicalize(report, "lvs"))
 
 
 def replay(stream, netlist, report, bridge=None, write=False):
