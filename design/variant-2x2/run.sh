@@ -19,8 +19,8 @@
 # layout/check_fuse_lvs.py --dir), so every gate is the one the 32 x 8 flow
 # asserts; the 32 x 8 flow's own files are never written. Needs the pinned
 # PDK tree (sim/pdk.json; PDK_ROOT, default ~/.ciel) and, for the native DRC,
-# KLayout. The LVS stage is candidate evidence: layout/check_fuse_lvs.py pins
-# its own klayout-tools commit, not the signoff pin.
+# KLayout. The LVS stage comes from layout/check_fuse_lvs.py's own released
+# klayout-tools pin, not the signoff pin.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=../../signoff/klt.sh

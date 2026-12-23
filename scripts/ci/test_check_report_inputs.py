@@ -169,9 +169,9 @@ class Test(unittest.TestCase):
         # The 24 the old non-recursive glob reached, plus
         # layout/variant-2x2/pnr-report.json (#474) and
         # layout/erc-array-ties.report.json, plus
-        # layout/lvs-array-fuse-candidate.report.json, plus the 2 x 2 array
+        # layout/lvs-array.report.json, plus the 2 x 2 array
         # variant's five under layout/variant-2x2/ (#466): drc-array{,.native}
-        # and the fuse-aware candidate's intact, swap and bridge reports, plus
+        # and the fuse-aware checker's intact, swap and bridge reports, plus
         # the 2 x 2 die-top's five under layout/ (#468):
         # drc-die-top.{native,antenna,density} and lvs-die-top{,-ctrl}, plus
         # three more die-top reports (#524), each naming layout/die_top.gds:

@@ -1,26 +1,26 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#   "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools.git@25da22a118053b44429be544e0ff0573250f8170",
+#   "klayout-tools==0.10.9",
 #   "klayout==0.30.14",
 # ]
 # ///
-"""Replay the fuse-aware candidate on the unchanged routed arrays and their netlists.
+"""Run and replay the fuse-aware LVS on the unchanged routed arrays and their netlists.
 
     uv run --script layout/check_fuse_lvs.py
       Both committed streams, in signoff order, then the array as placed in
       the die. The 32 x 8 array (layout/efuse_otp_array.gds against
       design/efuse_otp_array.spice): the intact compare must match, the
       bridge and boundary-swap controls must mismatch, and the fresh compare
-      must equal the committed layout/lvs-array-fuse-candidate.report.json;
-      its controls run on a scratch stream and are not written. Then the
+      must equal the committed layout/lvs-array.report.json; its controls
+      run on a scratch stream and are not written. Then the
       2 x 2 demo variant (layout/variant-2x2/efuse_otp_array.gds against
       design/variant-2x2/efuse_otp_array.spice, four fuses from its header),
       whose controls are committed beside its intact report and replayed
-      against them: the swap as lvs-array-fuse-candidate.swap.report.json (on
+      against them: the swap as lvs-array.swap.report.json (on
       the intact stream) and the bridge as one-fuse-bridge.gds -- the
       fault-injected stream, which the check re-derives from the intact one --
-      with lvs-array-fuse-candidate.bridge.report.json. Then the same variant
+      with lvs-array.bridge.report.json. Then the same variant
       as placed in the die (cell efuse_otp_array of layout/die_top.gds, the
       same netlist): the intact compare must equal the committed
       layout/lvs-die-top-array.report.json, and its two controls run on
@@ -34,9 +34,13 @@
     uv run --script layout/check_fuse_lvs.py --placed [--write]
       The placed array in the die alone (layout/die-top.sh --verify/--check).
 
-Every report is candidate evidence: the producer is the klayout-tools commit
-pinned below, not the released signoff/klt-pin.txt. Exit 0 = every verdict
-and replay held; any failure raises.
+Producer: the released klayout-tools pinned below, not the signoff pin. The
+signoff pin's curated deck has no fuse device: under it the layout fuse reads
+as a short between its terminals and the reference call as an unresolved
+placeholder (layout/lvs-array-probe.report.json). The 32 x 8 intact report is
+cited for T1 item 4 (analog) and as the LVS member of item 11 (analog). Why the
+signoff pin itself is not bumped to this release: signoff/README.md, "Pin".
+Exit 0 = every verdict and replay held; any failure raises.
 """
 import argparse
 import filecmp
@@ -48,12 +52,11 @@ import sys
 from tempfile import TemporaryDirectory
 
 import klayout.db as kdb
-from klayout_tools.evidence_canonicalize import canonicalize
 
 ROOT = Path(__file__).resolve().parents[1]
 STREAM = Path("layout/efuse_otp_array.gds")
 NETLIST = Path("design/efuse_otp_array.spice")
-REPORT = Path("layout/lvs-array-fuse-candidate.report.json")
+REPORT = Path("layout/lvs-array.report.json")
 CONTROLS = ("swap", "bridge")  # a variant's control reports: <stem>.<control>.report.json
 BRIDGE = "one-fuse-bridge.gds"  # the committed fault-injected stream of the variant's bridge control
 VARIANT = Path("layout/variant-2x2")  # the 2 x 2 demo variant (design/variant-2x2/run.sh)
@@ -133,14 +136,73 @@ def short_one_fuse(path, stream):
     layout.write(str(path), options)
 
 
-def replay_fields(report):
-    fresh = canonicalize(report, "lvs")
-    # KLayout numbers extracted nets in a host-dependent order. Preserve
-    # every row, including which rows share one ID, under a bijective renaming.
+def name_devices_by_wiring(report):
+    """Replace the layout's `$N` device handles, which KLayout allocates per
+    run, with names taken from each device's wiring: the (drawn net anchor,
+    terminal) pairs the report lists it on. Rewiring a terminal, or moving a
+    net, still changes the report. A mismatch's `device.layout` carries the
+    handle escaped (`\\$N`); a device listed on no anchored net (the fuse the
+    bridge control shorts out) has no wiring to go by and is `$unwired`."""
+    wiring, nets, devices = {}, [], []
+
+    def walk(node):
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            if node.get("layout_structural_id"):
+                nets.append(node)
+                if node["layout_anchor"]:
+                    anchor = json.dumps(node["layout_anchor"], sort_keys=True)
+                    for attachment in node["layout_structural_id"].split(","):
+                        handle, terminal = attachment.rsplit(".", 1)
+                        wiring.setdefault(handle, set()).add((anchor, terminal))
+            device = node.get("device")
+            if isinstance(device, dict) and (device.get("layout") or "").lstrip("\\").startswith("$"):
+                devices.append(device)
+            for child in node.values():
+                walk(child)
+
+    walk(report)
+    order = {key: n for n, key in enumerate(sorted({tuple(sorted(w)) for w in wiring.values()}))}
+    names = {handle: f"$wired{order[tuple(sorted(w))]}" for handle, w in wiring.items()
+             if handle.startswith("$")}
+    for net in nets:
+        attachments = (a.rsplit(".", 1) for a in net["layout_structural_id"].split(","))
+        net["layout_structural_id"] = ",".join(sorted(f"{names.get(h, h)}.{t}" for h, t in attachments))
+    for device in devices:
+        device["layout"] = names.get(device["layout"].lstrip("\\"), "$unwired")
+
+
+def normalize_run_order(report):
+    """Remove what differs between two runs of one compare: the device
+    handles, the numbers KLayout gives extracted nets, and the order of the
+    entries, which follows both. Every entry is preserved, including which
+    net entries share one ID, under a bijective renaming."""
+    name_devices_by_wiring(report)
+
+    def without_id(entry):
+        net = entry.get("net", entry)
+        if isinstance(net, dict):
+            net = {k: v for k, v in net.items() if k != "layout_id"}
+        return json.dumps({**entry, "net": net} if "net" in entry else net, sort_keys=True)
+
     ids = {}
-    for net in fresh["net_correspondence"]:
-        net["layout_id"] = ids.setdefault(net["layout_id"], len(ids))
-    return fresh
+    for key in ("net_correspondence", "mismatches"):
+        report[key].sort(key=without_id)
+        for entry in report[key]:
+            net = entry.get("net", entry)
+            if isinstance(net, dict) and net.get("layout_id") is not None:
+                net["layout_id"] = ids.setdefault(net["layout_id"], len(ids))
+    return report
+
+
+def replay_fields(report):
+    # Imported here: the layout unit tests run under the signoff pin, which
+    # does not ship this module.
+    from klayout_tools.evidence_canonicalize import canonicalize
+
+    return normalize_run_order(canonicalize(report, "lvs"))
 
 
 def replay(stream, netlist, report, bridge=None, write=False):
@@ -209,7 +271,7 @@ def replay(stream, netlist, report, bridge=None, write=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--write", action="store_true", help="refresh the candidate report(s)")
+    parser.add_argument("--write", action="store_true", help="refresh the report(s)")
     parser.add_argument("--dir", help="replay only the variant in this directory (it holds "
                         "efuse_otp_array.gds, its reports and one-fuse-bridge.gds)")
     parser.add_argument("--netlist", help="with --dir: the variant's reference netlist")
