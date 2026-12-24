@@ -18,7 +18,9 @@ Every run goes through `klt functional-verification` from the pinned klt
 (signoff/klt-pin.txt), with the pinned cocotb supplied to klt's throwaway
 environment from requirements.txt -- one execution path, so the reports CI
 gates on and the reports committed under sim/controller-fv/ come from the same
-code. Reports and run artifacts default to verification/build/ (gitignored).
+code. The 8 x 8 variant bench (verification/variant-8x8/verify_8x8.py) runs
+through run_cfg too, with its own testbench module and search path. Reports
+and run artifacts default to verification/build/ (gitignored).
 """
 import argparse
 import json
@@ -72,13 +74,15 @@ MUTANTS = [
 ]
 
 
-def klt_request(c, rtl=RTL):
-    """The `klt functional-verification` request for one CONFIGS row."""
+def klt_request(c, rtl=RTL, module="test_efuse_otp_ctrl", search_path=HERE):
+    """The `klt functional-verification` request for one CONFIGS row, on the
+    testbench `module` found under `search_path` (default: the 12-check bench
+    beside this file)."""
     return {
         "engine": "icarus",
         "sources": [str(rtl)],
         "hdl_toplevel": TOP,
-        "testbench": {"module": "test_efuse_otp_ctrl", "search_path": str(HERE)},
+        "testbench": {"module": module, "search_path": str(search_path)},
         "parameters": dict(ROWS=c["rows"], COLS=c["cols"], AW=c["aw"],
                            CLK_HZ=c["clk"], PULSE_US=c["pulse_us"],
                            SETTLE_CYCLES=c["settle"]),
@@ -87,7 +91,7 @@ def klt_request(c, rtl=RTL):
     }
 
 
-def run_cfg(c, rtl, tag, outdir, reqdir):
+def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_path=HERE):
     """Run one parameter set through the pinned `klt functional-verification`.
 
     Writes the request to reqdir/fv-<tag>.json and the klt report verbatim to
@@ -95,12 +99,13 @@ def run_cfg(c, rtl, tag, outdir, reqdir):
     (passed, failed) test names read from that report. The expected pulse and
     settle counts reach the bench through the environment, as the testbench
     documents. Raises RuntimeError if klt produced no report: a check that
-    cannot run must fail, never look like one that passed.
+    cannot run must fail, never look like one that passed. `module` and
+    `search_path` name another testbench (the 8 x 8 variant passes its own).
     """
     reqdir.mkdir(parents=True, exist_ok=True)
     outdir.mkdir(parents=True, exist_ok=True)
     req = reqdir / f"fv-{tag}.json"
-    req.write_text(json.dumps(klt_request(c, rtl), indent=2) + "\n")
+    req.write_text(json.dumps(klt_request(c, rtl, module, search_path), indent=2) + "\n")
     artifacts = outdir / tag
     shutil.rmtree(artifacts, ignore_errors=True)
     env = dict(os.environ,

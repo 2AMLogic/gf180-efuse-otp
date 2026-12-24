@@ -5,25 +5,29 @@ for `rtl/efuse_otp_ctrl.v` configured for the 64-bit (`ROWS=8, COLS=8, AW=6`) va
 
   python3 -I verification/variant-8x8/verify_8x8.py           # execute min/nom/max + 5 mutants and write reports
   python3 -I verification/variant-8x8/verify_8x8.py --check   # verify committed JSON reports pass 100%
+
+Every run is verification/runner.py's run_cfg, the one klt path the controller
+reports share, on this directory's own testbench module.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-from pathlib import Path
-import shutil
-import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 VERIF_DIR = HERE.parent
 ROOT = VERIF_DIR.parent
 RTL = ROOT / "rtl" / "efuse_otp_ctrl.v"
-PIN = ROOT / "signoff" / "klt-pin.txt"
-REQUIREMENTS = VERIF_DIR / "requirements.txt"
+
+sys.path.insert(0, str(VERIF_DIR))
+
+import runner  # noqa: E402
+
+MODULE = "test_efuse_otp_ctrl_8x8"
 
 CONFIGS = [
     {"name": "8x8_min", "rows": 8, "cols": 8, "aw": 6, "clk": 10_000_000, "pulse_us": 1, "expect_n": 10, "settle": 4},
@@ -32,9 +36,7 @@ CONFIGS = [
 ]
 
 MUTANTS = [
-    ("arming_bypassed", "armed     <= released;", "armed     <= 1'b1;", "test_arming_boundary"),
-    ("pulse_off_by_one", "cnt    <= PULSE_N - 1;", "cnt    <= PULSE_N;", "test_pulse_width_and_selects"),
-    ("outputs_not_reset_gated", "assign prog_strobe = prog_q  & ~rst;", "assign prog_strobe = prog_q;", "test_reset_mid_pulse"),
+    *runner.MUTANTS,
     ("row_decode_corrupted", "row_n[k] = ((addr / COLS) == k);", "row_n[k] = ((addr % COLS) == k);", "test_exhaustive_all_64_addresses"),
     ("col_decode_corrupted", "col_n[k] = ((addr % COLS) == k);", "col_n[k] = ((addr / COLS) == k);", "test_exhaustive_all_64_addresses"),
 ]
@@ -45,56 +47,11 @@ def _sanitize(text: str) -> str:
 
 
 def run_one(cfg: dict, rtl_path: Path, work_dir: Path) -> tuple[dict, str]:
-    req = {
-        "engine": "icarus",
-        "sources": [str(rtl_path)],
-        "hdl_toplevel": "efuse_otp_ctrl",
-        "testbench": {
-            "module": "test_efuse_otp_ctrl_8x8",
-            "search_path": str(HERE),
-        },
-        "parameters": {
-            "ROWS": cfg["rows"],
-            "COLS": cfg["cols"],
-            "AW": cfg["aw"],
-            "CLK_HZ": cfg["clk"],
-            "PULSE_US": cfg["pulse_us"],
-            "SETTLE_CYCLES": cfg["settle"],
-        },
-        "options": {"timescale": ["1ns", "1ps"], "build_args": ["-g2001"], "random_seed": 1},
-    }
-    req_file = work_dir / f"req_{cfg['name']}.json"
-    req_file.write_text(json.dumps(req, indent=2) + "\n")
-    art_dir = work_dir / f"art_{cfg['name']}"
-    shutil.rmtree(art_dir, ignore_errors=True)
-
-    env = dict(
-        os.environ,
-        PYTHONPATH=f"{VERIF_DIR}:{HERE}:{os.environ.get('PYTHONPATH', '')}",
-        EFUSE_ROWS=str(cfg["rows"]),
-        EFUSE_COLS=str(cfg["cols"]),
-        EFUSE_PULSE_N=str(cfg["expect_n"]),
-        EFUSE_SETTLE_N=str(cfg["settle"]),
-    )
-    argv = [
-        "uvx",
-        "--from",
-        PIN.read_text().strip(),
-        "--with-requirements",
-        str(REQUIREMENTS),
-        "klt",
-        "functional-verification",
-        str(req_file),
-        "-o",
-        str(art_dir),
-        "--format",
-        "json",
-    ]
-    proc = subprocess.run(argv, cwd=ROOT, env=env, text=True, capture_output=True)
-    if proc.returncode not in (0, 3):
-        raise RuntimeError(f"klt functional-verification exited {proc.returncode}:\n{proc.stderr[-1500:]}")
-    rep = json.loads(proc.stdout)
-    return rep, _sanitize(proc.stdout)
+    """Run one configuration through runner.run_cfg and return its report and the
+    sanitized report text, read back from the report run_cfg wrote under work_dir."""
+    runner.run_cfg(cfg, rtl_path, cfg["name"], work_dir, work_dir, MODULE, HERE)
+    text = (work_dir / f"{cfg['name']}.report.json").read_text()
+    return json.loads(text), _sanitize(text)
 
 
 def check_committed() -> int:

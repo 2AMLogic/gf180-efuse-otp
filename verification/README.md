@@ -82,3 +82,11 @@ check that programs and reads all four addresses. Like the nine, they carry
 per-run `real_time_s` and log pointers, so a fresh run is compared by
 result, not by bytes. They are not cited under `signoff/`: decision 0009 records
 the 2 x 2 as a shuttle demonstrator variant and does not change the spec row.
+
+The 8 x 8 reports (`verification/variant-8x8/`: `8x8_min`, `8x8_nom`,
+`8x8_max` and `mutation.report.json`) are written by
+`rtl/variant-8x8/run.sh` through `verification/variant-8x8/verify_8x8.py`,
+which calls `runner.run_cfg` with its own testbench module (13 checks) and
+keeps its three `8x8_*` rows out of `CONFIGS`, so a plain `run.sh` does not
+run them. Its five mutants are the three in `runner.MUTANTS` plus two decode
+mutants of its own.
