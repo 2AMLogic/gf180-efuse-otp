@@ -8,6 +8,16 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #571**: refactor(verification): run the 8 x 8 bench through runner.py
+- **Issue #33** (closed): T1 item 11 (power delivery): klt erc supply spec for the 3.3 V, 5 V program and ground nets
+- **Issue #570** (closed): Run the 8x8 controller bench through verification/runner.py instead of a copy of it
+
+### 2026-12-23
+
+- **PR #567**: feat(signoff): cite fuse-aware analog LVS from released klt 0.10.9
+
 ### 2026-12-21
 
 - **Issue #524** (closed): Verify die_top power-aware LVS and the four-fuse array as placed
@@ -528,13 +538,3 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 - **Issue #25** (closed): T1 item 1 (design sources, analog): schematics and derived netlist for the fuse array, program drivers and sense path
 - **Issue #26** (closed): T1 item 1 (design sources, digital): klt synthesize efuse_otp_ctrl to a committed gf180mcu gate-level netlist
 
-### 2026-10-23
-
-- **Issue #14** (closed): rtl: synchronous OTP controller with arm-after-reset protection and cocotb bench (T1 items 1, 9, digital partition)
-- **PR #22**: fix(sim): drop unused --backend option from program-select run.sh
-- **PR #19**: docs(sim): record searched sources for nfet_06v0 voltage limit
-- **Issue #20** (closed): Remove dead --backend flag from sim/program-select/run.sh (parsed, never used, contradicts batch-only header)
-- **Issue #18** (closed): Cite the PDK numeric voltage limit for nfet_06v0 (follow-on from PR #17)
-- **PR #17**: feat(sim): program-select width sweep bench, 60 um passes all PVT points
-- **PR #16**: feat(rtl): add eFuse OTP controller with arm-after-reset and cocotb bench
-- **Issue #15** (closed): sim: size the nfet_06v0 program-select device for >= 10 mA across the decision-0005 corner set (T1 items 1, 5 groundwork, analog partition)
