@@ -20,7 +20,7 @@
   "options": {
     "combine_devices": true,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": [
       "efuse_bitcell"
@@ -41,11 +41,12 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
-  "status": "mismatch",
+  "status": "match",
   "power_connectivity": {
     "status": "unchecked",
     "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
@@ -55,6 +56,8 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -63,38 +66,149 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 1,
     "findings": [],
     "finding_count": 0
   },
-  "device_parameter_coverage": [],
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 3
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "efuse",
+      "device_kind": "resistor",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [],
+      "not_compared": [
+        {
+          "parameter": "R",
+          "reason": "placeholder_value"
+        },
+        {
+          "parameter": "L",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "W",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
   "mismatch_count": 5,
-  "error_count": 1,
+  "error_count": 0,
   "category_counts": {
-    "reference.unresolved_subckt_call": 1,
+    "device.geometry_not_compared": 1,
+    "device.placeholder_value": 1,
     "topology": 2,
-    "topology.flattened": 1,
     "topology.top_level_pins_anchored": 1
   },
-  "category_error_counts": {
-    "reference.unresolved_subckt_call": 1
-  },
+  "category_error_counts": {},
   "counts": {
     "nets": {
-      "layout": 3,
+      "layout": 4,
       "reference": 4,
       "matched": 4
     },
     "devices": {
-      "layout": 1,
-      "reference": 1,
-      "matched": 1
+      "layout": 2,
+      "reference": 2,
+      "matched": 2
     },
     "pins": {
-      "layout": 3,
+      "layout": 4,
       "reference": 3,
       "matched": 4
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "n"
+    ],
+    "layout_only_pins_count": 1,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 22,
+      "datatype": 4,
+      "shapes": 10044
+    },
+    {
+      "layer": 30,
+      "datatype": 4,
+      "shapes": 10044
+    },
+    {
+      "layer": 34,
+      "datatype": 4,
+      "shapes": 14907
+    },
+    {
+      "layer": 36,
+      "datatype": 4,
+      "shapes": 17878
+    },
+    {
+      "layer": 42,
+      "datatype": 4,
+      "shapes": 16172
+    },
+    {
+      "layer": 46,
+      "datatype": 4,
+      "shapes": 15288
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 14058
+    }
+  ],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -114,7 +228,10 @@
     "cap_pmos_06v0_b",
     "resistor",
     "diode_nd2ps_06v0",
-    "diode_pd2nw_06v0"
+    "diode_pd2nw_06v0",
+    "diode_nd2ps_03v3",
+    "diode_pd2nw_03v3",
+    "sc_diode"
   ],
   "environment": {
     "engine": "klayout",
@@ -122,17 +239,24 @@
     "netgen_binary": null,
     "layout_sha256": "40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841",
     "reference_sha256": "48eb3a59f93d6fecd7b1bc5b5c0d471244785b8cbdd0e5ba3dd0f219bea82d52",
+    "reference_netlist_closure": [
+      {
+        "path": "design/efuse_otp_array.spice",
+        "scope": "repo",
+        "sha256": "48eb3a59f93d6fecd7b1bc5b5c0d471244785b8cbdd0e5ba3dd0f219bea82d52"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
       "released": true,
       "options": {
         "metal_top": "9K",
@@ -150,34 +274,61 @@
       "content_hash": "sha256:40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   },
   "mismatches": [
     {
-      "category": "reference.unresolved_subckt_call",
-      "severity": "error",
-      "description": "reference instance 'XF' in circuit 'EFUSE_BITCELL' calls subcircuit 'EFUSE', which is not defined in the reference netlist, was not converted to a device, and has no same-named layout circuit -- the reader substitutes an empty placeholder, so whatever device(s) it stands for are never compared. Define the subcircuit, map it to a device class (reference.form \"subckt-call\" + reference.device_map), or write it as a plain-element card (see docs/cli/lvs.md, \"reference.unresolved_subckt_call\")",
-      "side": "reference",
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'efuse' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. No parameter of this class was compared at all: the remaining parameter(s) were separately excluded from this run (see the device.placeholder_value/device.parameter_excluded entries), so the two sides were paired on topology alone. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "efuse"
+      },
       "property": null,
       "details": {
-        "callee": "EFUSE",
-        "reader_circuit": "EFUSE(PBLOW=0)",
-        "pin_count": 2
+        "device_kind": "resistor",
+        "compared_parameters": [],
+        "not_compared_parameters": [
+          "A",
+          "L",
+          "P",
+          "W"
+        ],
+        "layout_devices": 1,
+        "reference_devices": 1
       },
-      "circuit": {
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.placeholder_value",
+      "severity": "warning",
+      "description": "reference device class 'EFUSE' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 1 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 1 instance(s), R 199.9998) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "side": "reference",
+      "net": null,
+      "device": {
         "layout": null,
-        "reference": "EFUSE_BITCELL"
+        "reference": null,
+        "class": "EFUSE"
       },
-      "instance": {
-        "layout": null,
-        "reference": "XF"
+      "property": null,
+      "details": {
+        "parameter": "R",
+        "device_kind": "resistor",
+        "reference_devices": 1,
+        "layout_devices": 1,
+        "layout_values": [
+          199.9998
+        ]
       },
-      "subcircuit": {
-        "layout": null,
-        "reference": "EFUSE"
-      }
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
     },
     {
       "category": "topology",
@@ -214,35 +365,23 @@
       "subcircuit": null
     },
     {
-      "category": "topology.flattened",
-      "severity": "warning",
-      "description": "options.flatten_reference flattened the reference netlist before comparing: 9 circuit(s) were collapsed into 2 top-level circuit(s), substituting every subcircuit-call instance in place -- this compare verified topology only after removing the original hierarchy boundaries on this side (kept un-flattened: EFUSE_BITCELL) (see docs/cli/lvs.md, \"topology.flattened\")",
-      "side": "reference",
-      "net": null,
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
       "category": "topology.top_level_pins_anchored",
       "severity": "warning",
-      "description": "2 top-level pin name(s) declared on both sides were anchored by name before comparing (options.anchor_top_level_pins): each one's layout net is asserted to match the reference net of the same-named pin, which the comparer's own topology-only net pairing does not otherwise require. Without it, two boundary nets with identical topology (e.g. two bits of a black-box macro's bus) are interchangeable and a swap between them compares clean -- see docs/cli/lvs.md, \"Top-level pin anchoring\"",
+      "description": "3 top-level pin name(s) declared on both sides were anchored by name before comparing (options.anchor_top_level_pins): each one's layout net is asserted to match the reference net of the same-named pin, which the comparer's own topology-only net pairing does not otherwise require. Without it, two boundary nets with identical topology (e.g. two bits of a black-box macro's bus) are interchangeable and a swap between them compares clean -- see docs/cli/lvs.md, \"Top-level pin anchoring\"",
       "side": "both",
       "net": null,
       "device": null,
       "property": null,
       "details": {
         "pins": [
+          "BL",
           "VSS",
           "WL"
         ],
-        "pin_count": 2,
+        "pin_count": 3,
         "pins_truncated": false,
         "layout_only_pins": [
-          "BL,N"
+          "N"
         ],
         "layout_only_pin_count": 1,
         "layout_only_pins_truncated": false
@@ -254,23 +393,95 @@
   ],
   "net_correspondence": [
     {
-      "layout": null,
+      "layout": "bl",
+      "layout_id": 1,
+      "layout_structural_id": "$7.a",
+      "layout_circuit": "efuse_bitcell",
+      "layout_anchor": {
+        "cell": "efuse_bitcell",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 4.545,
+          "bottom": 1.845,
+          "right": 4.765,
+          "top": 2.065
+        }
+      },
       "reference": "BL",
-      "pin": false
+      "reference_id": 0,
+      "reference_structural_id": "XF.a",
+      "reference_circuit": "EFUSE_BITCELL",
+      "reference_anchor": null,
+      "pin": true
     },
     {
-      "layout": "bl|n",
+      "layout": "n",
+      "layout_id": 2,
+      "layout_structural_id": "$1.d,$7.b",
+      "layout_circuit": "efuse_bitcell",
+      "layout_anchor": {
+        "cell": "efuse_bitcell",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.805,
+          "bottom": 1.375,
+          "right": 7.025,
+          "top": 1.595
+        }
+      },
       "reference": "N",
+      "reference_id": 3,
+      "reference_structural_id": "XF.b,XSEL.d",
+      "reference_circuit": "EFUSE_BITCELL",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "vss",
+      "layout_id": 3,
+      "layout_structural_id": "$1.b,$1.s",
+      "layout_circuit": "efuse_bitcell",
+      "layout_anchor": {
+        "cell": "efuse_bitcell",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 13.545,
+          "bottom": 5.055,
+          "right": 13.765,
+          "top": 5.275
+        }
+      },
       "reference": "VSS",
+      "reference_id": 2,
+      "reference_structural_id": "XSEL.b,XSEL.s",
+      "reference_circuit": "EFUSE_BITCELL",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "wl",
+      "layout_id": 0,
+      "layout_structural_id": "$1.g",
+      "layout_circuit": "efuse_bitcell",
+      "layout_anchor": {
+        "cell": "efuse_bitcell",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 15.015,
+          "bottom": 1.23,
+          "right": 18.275,
+          "top": 13.12
+        }
+      },
       "reference": "WL",
+      "reference_id": 1,
+      "reference_structural_id": "XSEL.g",
+      "reference_circuit": "EFUSE_BITCELL",
+      "reference_anchor": null,
       "pin": true
     }
   ]

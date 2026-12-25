@@ -65,6 +65,11 @@ esac
 
 die_klt_pin="klayout-tools==0.10.0"
 die_klt() { uvx --from "$die_klt_pin" klt "$@"; }
+# Step 9's refusal is a record of klt 0.9.2. klt 0.10.10, the signoff pin since
+# #577, accepts options.power_connectivity on the runset engine (layout/
+# die-top.md section 5, "Power audit: open").
+refusal_klt_pin="klayout-tools==0.9.2"
+refusal_klt() { uvx --from "$refusal_klt_pin" klt "$@"; }
 
 io_gds="$PDK_VARIANT_DIR/libs.ref/gf180mcu_fd_io/gds/gf180mcu_fd_io.gds"
 pdk_pymacros="$PDK_VARIANT_DIR/libs.tech/klayout/tech/pymacros"
@@ -269,7 +274,7 @@ if [ "$mode" = check ]; then
   # Step 9's record, replayed through the gate that recorded it: the power
   # audit's remedy, asked of the pinned klt again, must draw the same refusal
   # -- exit 1, nothing on stdout, the LVS diagnostic -- and the same bytes.
-  runset_request "$power_options" | power_refusal_answer "$tmp" "$tmp/power_refusal" klt || exit 3
+  runset_request "$power_options" | power_refusal_answer "$tmp" "$tmp/power_refusal" refusal_klt || exit 3
   cmp -s "$tmp/power_refusal.err" "$power_refusal" || {
     echo "layout/lvs-die-top-power.refusal.json: the pinned klt no longer answers options.power_connectivity on the runset engine with the recorded refusal" >&2
     exit 3
@@ -292,7 +297,12 @@ if [ "$mode" = check ]; then
   named_die='(.provenance.input.content_hash | ltrimstr("sha256:")) == $sha'
   # shellcheck disable=SC2016
   same_die='and .environment.layout_sha256 == $sha'
-  clean='and .status == "clean" and .violation_count == 0'
+  # klt 0.10.10 grades a run of selected native decks clean_partial: each deck
+  # left out on purpose is a skipped entry with reason not_selected. Any other
+  # skip reason fails.
+  clean='and (.status == "clean" or (.status == "clean_partial"
+           and ([.coverage.skipped[].reason] | unique) == ["not_selected"]))
+         and .violation_count == 0'
   expect "${die_drcs[0]}" "$named_die $clean"
   expect "${die_drcs[1]}" "$named_die $clean"
   expect "${die_drcs[2]}" "$named_die and .status == \"coverage_unknown\" and .violation_count == 0"
@@ -373,7 +383,7 @@ ln -s "$PDK_ROOT" "$tmp/pdk"
           --deck-var "variant=$variant"
           --deck-var "decks=all,-density,-antenna,-cup"
           --deck-var run_mode=deep --deck-var workers=2 --deck-var threads=1
-          --timeout-s 600 --min-klayout-version 0.30.9)
+          --timeout-s 2400 --min-klayout-version 0.30.9)
   klt drc "${native[@]}" --list-rule-categories > categories
   printf '%s\n' EF.{01..03} EF.04{a..d} EF.{05..15} EF.16{a,b} EF.{17..21} EF.22{a,b} >> categories
   LC_ALL=C sort -u categories > expected
@@ -543,17 +553,17 @@ jq -r '"layout/lvs-die-top-array.report.json: klt \(.provenance.klt_version) sta
 jq -r '"layout/lvs-die-top-probe.report.json: klt \(.provenance.klt_version) status=\(.status) efuse=\(.device_census.layout.efuse) power=\(.power_connectivity.status) findings=\(.power_connectivity.findings | map(.pin + ":" + ([.nets[] | (.net + " x" + (.instance_count|tostring))] | join(" "))) | join("; "))"' \
   "$probe_lvs"
 
-# 9. The audit's own remedy, asked for and refused. The probe's finding says to
+# 9. The audit's own remedy, asked for and refused by klt 0.9.2. The probe's finding says to
 #    declare options.power_connectivity.expected_nets; the runset engine is the
-#    only one whose audit runs on this reference, and the pinned klt refuses
+#    only one whose audit runs on this reference, and klt 0.9.2 refuses
 #    the option before anything runs: exit 1, nothing on stdout. The gate
 #    (layout/lib/power_refusal.sh) takes that answer and no other -- the
 #    LVS diagnostic on stderr included -- and only then is the tool's stderr
 #    kept verbatim (layout/die-top.md section 5, "Power audit: open"). The
 #    same gate replays it in --check.
-runset_request "$power_options" | power_refusal_answer "$tmp" "$tmp/power_refusal" klt
+runset_request "$power_options" | power_refusal_answer "$tmp" "$tmp/power_refusal" refusal_klt
 cp "$tmp/power_refusal.err" "$power_refusal"
-jq -r --arg pin "$(cat "$root/signoff/klt-pin.txt")" \
+jq -r --arg pin "$refusal_klt_pin" \
   '"layout/lvs-die-top-power.refusal.json: \($pin): \(.error.message)"' "$power_refusal"
 
 # 10. The cup deck step 1 leaves out of the verdict: the wafer.space precheck's

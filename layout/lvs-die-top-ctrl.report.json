@@ -74,56 +74,56 @@
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__endcap",
-      "instance_count": 50,
+      "instance_count": 48,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__fill_1",
-      "instance_count": 82,
+      "instance_count": 52,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__fill_16",
-      "instance_count": 69,
+      "instance_count": 53,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__fill_2",
-      "instance_count": 84,
+      "instance_count": 68,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__fill_32",
-      "instance_count": 15,
+      "instance_count": 25,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__fill_4",
-      "instance_count": 89,
+      "instance_count": 75,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__fill_8",
-      "instance_count": 74,
+      "instance_count": 52,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
     },
     {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__filltie",
-      "instance_count": 81,
+      "instance_count": 78,
       "pin_count": 2,
       "resolution_source": "in_cell_labels",
       "lef_path": null
@@ -248,20 +248,6 @@
       "lef_path": null
     },
     {
-      "cell": "gf180mcu_fd_sc_mcu7t5v0__tieh",
-      "instance_count": 2,
-      "pin_count": 3,
-      "resolution_source": "in_cell_labels",
-      "lef_path": null
-    },
-    {
-      "cell": "gf180mcu_fd_sc_mcu7t5v0__tiel",
-      "instance_count": 31,
-      "pin_count": 3,
-      "resolution_source": "in_cell_labels",
-      "lef_path": null
-    },
-    {
       "cell": "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
       "instance_count": 1,
       "pin_count": 5,
@@ -293,7 +279,7 @@
   "options": {
     "combine_devices": false,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -319,7 +305,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -360,16 +347,14 @@
         "GF180MCU_FD_SC_MCU7T5V0__OR2_1",
         "GF180MCU_FD_SC_MCU7T5V0__OR3_1",
         "GF180MCU_FD_SC_MCU7T5V0__OR4_4",
-        "GF180MCU_FD_SC_MCU7T5V0__TIEH",
-        "GF180MCU_FD_SC_MCU7T5V0__TIEL",
         "GF180MCU_FD_SC_MCU7T5V0__XNOR2_4",
         "GF180MCU_FD_SC_MCU7T5V0__XOR2_1"
       ],
-      "master_count": 30,
+      "master_count": 28,
       "corroborated": true,
       "reason": null
     },
-    "instance_count": 679,
+    "instance_count": 553,
     "expected_nets": {
       "VDD": "VDD",
       "VNW": "VDD",
@@ -381,31 +366,39 @@
       "VPW"
     ],
     "excluded_pins": [],
+    "well_pin_method": null,
     "findings": [],
-    "finding_count": 0
+    "finding_count": 0,
+    "substrate_pin_method": null
   },
   "body_verification": {
-    "status": "verified",
-    "reason": null,
+    "status": "unchecked",
+    "reason": "no MOS device was eligible for the body check: the layout's top circuit extracted no 'nfet' or 'pfet' device, under either the deck's generic class names or their compare_mos_flavour-suffixed variants (e.g. 'nfet__<flavour>'), so there was no body terminal to inspect and this run verified nothing about the device bodies",
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 0,
     "findings": [],
     "finding_count": 0
   },
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 15
+  },
   "device_parameter_coverage": [],
-  "mismatch_count": 38,
+  "mismatches_omitted": false,
+  "mismatch_count": 5,
   "error_count": 0,
   "category_counts": {
-    "topology": 36,
+    "topology": 3,
     "topology.power_only_pruned": 1,
     "topology.top_level_pins_anchored": 1
   },
   "category_error_counts": {},
   "counts": {
     "nets": {
-      "layout": 144,
-      "reference": 141,
-      "matched": 310
+      "layout": 111,
+      "reference": 108,
+      "matched": 271
     },
     "devices": {
       "layout": 0,
@@ -415,9 +408,119 @@
     "pins": {
       "layout": 17,
       "reference": 15,
-      "matched": 184
+      "matched": 178
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "VDD",
+      "VSS"
+    ],
+    "layout_only_pins_count": 2,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 0,
+      "datatype": 0,
+      "shapes": 70
+    },
+    {
+      "layer": 21,
+      "datatype": 10,
+      "shapes": 34
+    },
+    {
+      "layer": 22,
+      "datatype": 4,
+      "shapes": 25821
+    },
+    {
+      "layer": 23,
+      "datatype": 5,
+      "shapes": 37
+    },
+    {
+      "layer": 30,
+      "datatype": 4,
+      "shapes": 25821
+    },
+    {
+      "layer": 34,
+      "datatype": 4,
+      "shapes": 34435
+    },
+    {
+      "layer": 36,
+      "datatype": 4,
+      "shapes": 35181
+    },
+    {
+      "layer": 37,
+      "datatype": 0,
+      "shapes": 4
+    },
+    {
+      "layer": 42,
+      "datatype": 4,
+      "shapes": 612
+    },
+    {
+      "layer": 46,
+      "datatype": 4,
+      "shapes": 572
+    },
+    {
+      "layer": 58,
+      "datatype": 0,
+      "shapes": 127
+    },
+    {
+      "layer": 63,
+      "datatype": 63,
+      "shapes": 196
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 677
+    },
+    {
+      "layer": 111,
+      "datatype": 5,
+      "shapes": 2
+    },
+    {
+      "layer": 119,
+      "datatype": 5,
+      "shapes": 4
+    },
+    {
+      "layer": 137,
+      "datatype": 5,
+      "shapes": 12
+    },
+    {
+      "layer": 152,
+      "datatype": 5,
+      "shapes": 3
+    },
+    {
+      "layer": 167,
+      "datatype": 5,
+      "shapes": 3
+    },
+    {
+      "layer": 204,
+      "datatype": 10,
+      "shapes": 34
+    }
+  ],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -437,29 +540,39 @@
     "cap_pmos_06v0_b",
     "resistor",
     "diode_nd2ps_06v0",
-    "diode_pd2nw_06v0"
+    "diode_pd2nw_06v0",
+    "diode_nd2ps_03v3",
+    "diode_pd2nw_03v3",
+    "sc_diode"
   ],
   "environment": {
     "engine": "klayout",
     "engine_version": "0.30.14",
     "netgen_binary": null,
-    "layout_sha256": "a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
-    "reference_sha256": "ee9c3ac5b7660b35c9c037c479b77302e8fd14ec6547c6b5c917b460b722e225",
+    "layout_sha256": "41975cb2c4ab143638f69d81b92896177e77723a3af59d7adafa84a44f7859c4",
+    "reference_sha256": "08efd02e4dc067cd332984ddddb045651e24ec8fbd1070907f681a442c41754e",
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "gf180mcuD",
       "source": "--pdk-root flag",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:56Z"
+      },
+      "store_layout": "manager_family"
     },
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
       "released": true,
       "options": {
         "metal_top": "9K",
@@ -474,547 +587,20 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
+      "content_hash": "sha256:41975cb2c4ab143638f69d81b92896177e77723a3af59d7adafa84a44f7859c4",
       "role": "layout"
     },
-    "klayout_version_mismatch": true,
+    "klayout_version_mismatch": false,
     "pin_order_sources": [
       {
         "library": "gf180mcu_fd_sc_mcu7t5v0",
         "path": "$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
-        "cells": 229
+        "cells": 229,
+        "sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664"
       }
     ]
   },
   "mismatches": [
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$10",
-        "reference": "_102_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$113",
-        "reference": "_086_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$114",
-        "reference": "_087_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$117",
-        "reference": "_088_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$12",
-        "reference": "_101_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$13",
-        "reference": "_100_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$16",
-        "reference": "_099_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$17",
-        "reference": "_098_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$18",
-        "reference": "_097_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$19",
-        "reference": "_096_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$20",
-        "reference": "_095_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$21",
-        "reference": "_094_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$22",
-        "reference": "_093_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$23",
-        "reference": "_092_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$24",
-        "reference": "_091_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$26",
-        "reference": "_071_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$4",
-        "reference": "_090_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$55",
-        "reference": "_089_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$56",
-        "reference": "_081_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$57",
-        "reference": "_074_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$58",
-        "reference": "_075_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$59",
-        "reference": "_076_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$60",
-        "reference": "_077_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$61",
-        "reference": "_078_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$65",
-        "reference": "_079_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$66",
-        "reference": "_080_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$67",
-        "reference": "_073_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$68",
-        "reference": "_082_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$7",
-        "reference": "_072_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$9",
-        "reference": "_103_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$92",
-        "reference": "_083_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$93",
-        "reference": "_084_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$96",
-        "reference": "_085_"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
     {
       "category": "topology",
       "severity": "warning",
@@ -1122,1861 +708,4895 @@
   "net_correspondence": [
     {
       "layout": "VDD",
+      "layout_id": 2,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 8,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 14,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 22,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 29,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 33,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 37,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 41,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 47,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 50,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 54,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 59,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 65,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 70,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 75,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_2",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 81,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 88,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 95,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 101,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 107,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 115,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 122,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 130,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 135,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 141,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 148,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 153,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 158,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VDD",
+      "layout_id": 162,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 10.51,
+          "bottom": 13.75,
+          "right": 10.73,
+          "top": 13.97
+        }
+      },
       "reference": null,
-      "pin": true,
-      "heuristic": true
-    },
-    {
-      "layout": "VDD",
-      "reference": null,
-      "pin": true,
-      "heuristic": true
-    },
-    {
-      "layout": "VDD",
-      "reference": null,
-      "pin": true,
-      "heuristic": true
-    },
-    {
-      "layout": "VSS",
-      "reference": null,
-      "pin": true,
-      "heuristic": true
-    },
-    {
-      "layout": "VSS",
-      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 3,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 9,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 15,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 23,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 30,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 34,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 38,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 42,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 48,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 51,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 55,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 60,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 66,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 71,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 76,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_2",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 82,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 89,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 96,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 102,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 108,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 116,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 123,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 131,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 136,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 142,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 149,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 154,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 159,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
+      "layout_id": 161,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 10.51,
+          "bottom": 12.16,
+          "right": 10.73,
+          "top": 12.38
+        }
+      },
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "ZN",
+      "layout_id": 56,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+      "layout_anchor": null,
       "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 0,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 0,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AND2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 5,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 3,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 11,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 7,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 17,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 11,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI221_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 25,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 17,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI22_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 57,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 34,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 62,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 37,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 68,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 41,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 73,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_2",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 44,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR2_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 78,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 47,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 84,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 51,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 91,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 56,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI211_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 98,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 61,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 104,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 65,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 110,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 69,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI221_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 118,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 75,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI31_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 125,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 80,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI32_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 133,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 86,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 138,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 89,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 144,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 93,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 151,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 98,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__XNOR2_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A1",
+      "layout_id": 156,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "layout_anchor": null,
       "reference": "A1",
+      "reference_id": 101,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__XOR2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 1,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 1,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AND2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 6,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 4,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 12,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 8,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 18,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 12,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI221_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 26,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 18,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI22_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 58,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 35,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 63,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 38,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 69,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 42,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 74,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_2",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 45,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR2_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 79,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 48,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 85,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 52,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 92,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 57,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI211_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 99,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 62,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 105,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 66,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 111,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 70,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI221_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 119,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 76,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI31_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 126,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 81,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI32_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 134,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 87,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 139,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 90,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 145,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 94,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 152,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 99,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__XNOR2_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A2",
+      "layout_id": 157,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "layout_anchor": null,
       "reference": "A2",
+      "reference_id": 102,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__XOR2_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 64,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 39,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 80,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 49,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 86,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 53,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 120,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 77,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI31_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 127,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 82,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI32_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 140,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 91,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR3_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A3",
+      "layout_id": 146,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
       "reference": "A3",
+      "reference_id": 95,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A4",
+      "layout_id": 87,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
       "reference": "A4",
+      "reference_id": 54,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "A4",
+      "layout_id": 147,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
       "reference": "A4",
+      "reference_id": 96,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR4_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "addr[0]",
+      "layout_id": 229,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 72.39,
+          "bottom": 88.28,
+          "right": 72.61,
+          "top": 88.5
+        }
+      },
       "reference": "ADDR[0]",
+      "reference_id": 114,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "addr[1]",
+      "layout_id": 255,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.15,
+          "bottom": 88.28,
+          "right": 70.37,
+          "top": 88.5
+        }
+      },
       "reference": "ADDR[1]",
+      "reference_id": 113,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
-      "layout": "\\$311",
+      "layout": "\\$192",
+      "layout_id": 233,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 29.39,
+          "bottom": 79.35,
+          "right": 29.61,
+          "top": 79.57
+        }
+      },
       "reference": "ARMED",
+      "reference_id": 136,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
       "layout": "B",
+      "layout_id": 7,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "layout_anchor": null,
       "reference": "B",
+      "reference_id": 5,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B",
+      "layout_id": 13,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "layout_anchor": null,
       "reference": "B",
+      "reference_id": 9,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B",
+      "layout_id": 93,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
       "reference": "B",
+      "reference_id": 58,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI211_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B",
+      "layout_id": 100,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "layout_anchor": null,
       "reference": "B",
+      "reference_id": 63,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B",
+      "layout_id": 106,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "layout_anchor": null,
       "reference": "B",
+      "reference_id": 67,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_4",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B",
+      "layout_id": 121,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
       "reference": "B",
+      "reference_id": 78,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI31_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B1",
+      "layout_id": 19,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": "B1",
+      "reference_id": 13,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI221_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B1",
+      "layout_id": 27,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
       "reference": "B1",
+      "reference_id": 19,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI22_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B1",
+      "layout_id": 112,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": "B1",
+      "reference_id": 71,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI221_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B1",
+      "layout_id": 128,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": "B1",
+      "reference_id": 83,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI32_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B2",
+      "layout_id": 20,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": "B2",
+      "reference_id": 14,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI221_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B2",
+      "layout_id": 28,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
       "reference": "B2",
+      "reference_id": 20,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI22_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B2",
+      "layout_id": 113,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": "B2",
+      "reference_id": 72,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI221_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "B2",
+      "layout_id": 129,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
       "reference": "B2",
+      "reference_id": 84,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI32_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "busy",
+      "layout_id": 271,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 50.09,
+          "bottom": 104.885,
+          "right": 50.31,
+          "top": 105.105
+        }
+      },
       "reference": "BUSY",
+      "reference_id": 104,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "C",
+      "layout_id": 21,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
       "reference": "C",
+      "reference_id": 15,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI221_2",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "C",
+      "layout_id": 94,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
       "reference": "C",
+      "reference_id": 59,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI211_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "C",
+      "layout_id": 114,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
       "reference": "C",
+      "reference_id": 73,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI221_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "CLK",
+      "layout_id": 44,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "layout_anchor": null,
       "reference": "CLK",
+      "reference_id": 29,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__DFFQ_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "clk",
+      "layout_id": 217,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 42.325,
+          "bottom": 64.7,
+          "right": 42.545,
+          "top": 64.92
+        }
+      },
       "reference": "CLK",
+      "reference_id": 105,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
-      "layout": "\\$125",
+      "layout": "\\$31",
+      "layout_id": 172,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 36.725,
+          "bottom": 37.0,
+          "right": 36.945,
+          "top": 37.22
+        }
+      },
       "reference": "CLKNET_0_CLK",
+      "reference_id": 211,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$121",
+      "layout": "\\$28",
+      "layout_id": 169,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 11.99,
+          "bottom": 33.205,
+          "right": 12.21,
+          "top": 33.425
+        }
+      },
       "reference": "CLKNET_1_0__LEAF_CLK",
+      "reference_id": 210,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$205",
+      "layout": "\\$188",
+      "layout_id": 232,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 11.99,
+          "bottom": 95.925,
+          "right": 12.21,
+          "top": 96.145
+        }
+      },
       "reference": "CLKNET_1_1__LEAF_CLK",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$101",
-      "reference": "CNT[0]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$99",
-      "reference": "CNT[1]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$53",
-      "reference": "CNT[2]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$85",
-      "reference": "CNT[3]",
+      "reference_id": 209,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
       "layout": "\\$69",
-      "reference": "CNT[4]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$110",
-      "reference": "CNT[5]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$168",
-      "reference": "CNT[6]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$313",
-      "reference": "COL_Q[0]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$225",
-      "reference": "COL_Q[1]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "col_sel[0]",
-      "reference": "COL_SEL[0]",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "col_sel[1]",
-      "reference": "COL_SEL[1]",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "D",
-      "reference": "D",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "dout",
-      "reference": "DOUT",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "I",
-      "reference": "I",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "I",
-      "reference": "I",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "I",
-      "reference": "I",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "I",
-      "reference": "I",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "I",
-      "reference": "I",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "prog_en",
-      "reference": "PROG_EN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$269",
-      "reference": "PROG_PREV",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$154",
-      "reference": "PROG_Q",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "prog_strobe",
-      "reference": "PROG_STROBE",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Q",
-      "reference": "Q",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "rd_en",
-      "reference": "RD_EN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$230",
-      "reference": "RD_PREV",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$310",
-      "reference": "RELEASED",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$289",
-      "reference": "ROW_Q[0]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$273",
-      "reference": "ROW_Q[1]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "row_sel[0]",
-      "reference": "ROW_SEL[0]",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "row_sel[1]",
-      "reference": "ROW_SEL[1]",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "rst",
-      "reference": "RST",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "sense_en",
-      "reference": "SENSE_EN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "sense_in",
-      "reference": "SENSE_IN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$294",
-      "reference": "SENSE_Q",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$196",
-      "reference": "STATE[0]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$176",
-      "reference": "STATE[1]",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "Z",
-      "reference": "Z",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "ZN",
-      "reference": "ZN",
-      "pin": true,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$179",
-      "reference": "_000_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$115",
-      "reference": "_001_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$224",
-      "reference": "_002_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$206",
-      "reference": "_003_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$249",
-      "reference": "_004_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$258",
-      "reference": "_005_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$169",
-      "reference": "_006_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$322",
-      "reference": "_007_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$288",
-      "reference": "_008_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$15",
-      "reference": "_009_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$90",
-      "reference": "_010_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$91",
-      "reference": "_011_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$315",
-      "reference": "_012_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$111",
-      "reference": "_013_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$222",
-      "reference": "_014_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$194",
-      "reference": "_015_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$276",
-      "reference": "_016_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$282",
-      "reference": "_017_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$325",
-      "reference": "_018_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$139",
-      "reference": "_019_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$102",
-      "reference": "_020_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$104",
-      "reference": "_021_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$119",
-      "reference": "_022_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$98",
-      "reference": "_023_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$323",
-      "reference": "_024_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$241",
-      "reference": "_025_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$324",
-      "reference": "_026_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$52",
-      "reference": "_027_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$48",
-      "reference": "_028_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$106",
-      "reference": "_029_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$184",
-      "reference": "_030_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$189",
-      "reference": "_031_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$229",
-      "reference": "_032_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$304",
-      "reference": "_033_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$122",
-      "reference": "_034_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$142",
-      "reference": "_035_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$145",
-      "reference": "_036_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$185",
-      "reference": "_037_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$180",
-      "reference": "_038_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$234",
-      "reference": "_039_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$292",
-      "reference": "_040_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$97",
-      "reference": "_041_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$293",
-      "reference": "_042_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$261",
-      "reference": "_043_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$235",
-      "reference": "_044_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$123",
-      "reference": "_045_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$209",
-      "reference": "_046_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$228",
-      "reference": "_047_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$274",
-      "reference": "_048_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$231",
-      "reference": "_049_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$232",
-      "reference": "_050_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$178",
-      "reference": "_051_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$95",
-      "reference": "_052_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$107",
-      "reference": "_053_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$237",
-      "reference": "_054_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$210",
-      "reference": "_055_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$243",
-      "reference": "_056_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$262",
-      "reference": "_057_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$172",
-      "reference": "_058_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$177",
-      "reference": "_059_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$124",
-      "reference": "_060_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$182",
-      "reference": "_061_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$171",
-      "reference": "_062_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$181",
-      "reference": "_063_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$143",
-      "reference": "_064_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$152",
-      "reference": "_065_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$153",
-      "reference": "_066_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$141",
-      "reference": "_067_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$14",
-      "reference": "_068_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$64",
-      "reference": "_069_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$118",
-      "reference": "_070_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$26",
-      "reference": "_071_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$7",
-      "reference": "_072_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$67",
-      "reference": "_073_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$57",
-      "reference": "_074_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$58",
-      "reference": "_075_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$59",
-      "reference": "_076_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$60",
-      "reference": "_077_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$61",
-      "reference": "_078_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$65",
-      "reference": "_079_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$66",
-      "reference": "_080_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$56",
-      "reference": "_081_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$68",
-      "reference": "_082_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$92",
-      "reference": "_083_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$93",
-      "reference": "_084_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$96",
-      "reference": "_085_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$113",
-      "reference": "_086_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$114",
-      "reference": "_087_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$117",
-      "reference": "_088_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$55",
-      "reference": "_089_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$4",
-      "reference": "_090_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$24",
-      "reference": "_091_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$23",
-      "reference": "_092_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$22",
-      "reference": "_093_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$21",
-      "reference": "_094_",
+      "layout_id": 189,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 25.835,
+          "bottom": 57.065,
+          "right": 26.055,
+          "top": 57.285
+        }
+      },
+      "reference": "CNT[0]",
+      "reference_id": 146,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$62",
+      "layout_id": 187,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 26.47,
+          "bottom": 68.3,
+          "right": 26.69,
+          "top": 68.52
+        }
+      },
+      "reference": "CNT[1]",
+      "reference_id": 143,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
       "layout": "\\$20",
-      "reference": "_095_",
+      "layout_id": 167,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 19.855,
+          "bottom": 52.81,
+          "right": 20.075,
+          "top": 53.03
+        }
+      },
+      "reference": "CNT[2]",
+      "reference_id": 144,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$19",
-      "reference": "_096_",
+      "layout": "\\$8",
+      "layout_id": 163,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 26.49,
+          "bottom": 44.66,
+          "right": 26.71,
+          "top": 44.88
+        }
+      },
+      "reference": "CNT[3]",
+      "reference_id": 145,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$18",
-      "reference": "_097_",
+      "layout": "\\$81",
+      "layout_id": 193,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 42.17,
+          "bottom": 48.89,
+          "right": 42.39,
+          "top": 49.11
+        }
+      },
+      "reference": "CNT[4]",
+      "reference_id": 149,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$17",
-      "reference": "_098_",
+      "layout": "\\$54",
+      "layout_id": 183,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 42.19,
+          "bottom": 72.39,
+          "right": 42.41,
+          "top": 72.61
+        }
+      },
+      "reference": "CNT[5]",
+      "reference_id": 150,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$16",
-      "reference": "_099_",
+      "layout": "\\$110",
+      "layout_id": 207,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 44.075,
+          "bottom": 72.995,
+          "right": 44.295,
+          "top": 73.215
+        }
+      },
+      "reference": "CNT[6]",
+      "reference_id": 148,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
-      "layout": "\\$13",
-      "reference": "_100_",
+      "layout": "\\$217",
+      "layout_id": 241,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 79.11,
+          "bottom": 91.82,
+          "right": 79.33,
+          "top": 92.04
+        }
+      },
+      "reference": "COL_Q[0]",
+      "reference_id": 120,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$218",
+      "layout_id": 242,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 80.79,
+          "bottom": 83.98,
+          "right": 81.01,
+          "top": 84.2
+        }
+      },
+      "reference": "COL_Q[1]",
+      "reference_id": 128,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "col_sel[0]",
+      "layout_id": 247,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 64.09,
+          "bottom": 89.205,
+          "right": 64.31,
+          "top": 89.425
+        }
+      },
+      "reference": "COL_SEL[0]",
+      "reference_id": 116,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "col_sel[1]",
+      "layout_id": 265,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 66.33,
+          "bottom": 97.045,
+          "right": 66.55,
+          "top": 97.265
+        }
+      },
+      "reference": "COL_SEL[1]",
+      "reference_id": 115,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "D",
+      "layout_id": 45,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "layout_anchor": null,
+      "reference": "D",
+      "reference_id": 28,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__DFFQ_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "dout",
+      "layout_id": 264,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 49.99,
+          "bottom": 96.12,
+          "right": 50.21,
+          "top": 96.34
+        }
+      },
+      "reference": "DOUT",
+      "reference_id": 106,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "I",
+      "layout_id": 32,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_1",
+      "layout_anchor": null,
+      "reference": "I",
+      "reference_id": 22,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__BUF_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "I",
+      "layout_id": 36,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+      "layout_anchor": null,
+      "reference": "I",
+      "reference_id": 24,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__BUF_4",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "I",
+      "layout_id": 40,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+      "layout_anchor": null,
+      "reference": "I",
+      "reference_id": 26,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__CLKINV_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "I",
+      "layout_id": 49,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "layout_anchor": null,
+      "reference": "I",
+      "reference_id": 31,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__INV_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "I",
+      "layout_id": 53,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+      "layout_anchor": null,
+      "reference": "I",
+      "reference_id": 33,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__INV_3",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "prog_en",
+      "layout_id": 262,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 22.025,
+          "bottom": 92.295,
+          "right": 22.245,
+          "top": 92.515
+        }
+      },
+      "reference": "PROG_EN",
+      "reference_id": 107,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$216",
+      "layout_id": 240,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 35.55,
+          "bottom": 87.19,
+          "right": 35.77,
+          "top": 87.41
+        }
+      },
+      "reference": "PROG_PREV",
+      "reference_id": 139,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$70",
+      "layout_id": 190,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.17,
+          "bottom": 60.65,
+          "right": 70.39,
+          "top": 60.87
+        }
+      },
+      "reference": "PROG_Q",
+      "reference_id": 125,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "prog_strobe",
+      "layout_id": 216,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 62.89,
+          "bottom": 64.88,
+          "right": 63.11,
+          "top": 65.1
+        }
+      },
+      "reference": "PROG_STROBE",
+      "reference_id": 108,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Q",
+      "layout_id": 46,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "layout_anchor": null,
+      "reference": "Q",
+      "reference_id": 30,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__DFFQ_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "rd_en",
+      "layout_id": 249,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 52.23,
+          "bottom": 88.28,
+          "right": 52.45,
+          "top": 88.5
+        }
+      },
+      "reference": "RD_EN",
+      "reference_id": 109,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$180",
+      "layout_id": 227,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 41.09,
+          "bottom": 84.04,
+          "right": 41.31,
+          "top": 84.26
+        }
+      },
+      "reference": "RD_PREV",
+      "reference_id": 138,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$281",
+      "layout_id": 270,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 19.77,
+          "bottom": 99.85,
+          "right": 19.99,
+          "top": 100.07
+        }
+      },
+      "reference": "RELEASED",
+      "reference_id": 198,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$261",
+      "layout_id": 266,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 78.55,
+          "bottom": 96.12,
+          "right": 78.77,
+          "top": 96.34
+        }
+      },
+      "reference": "ROW_Q[0]",
+      "reference_id": 123,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$204",
+      "layout_id": 235,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 79.67,
+          "bottom": 88.28,
+          "right": 79.89,
+          "top": 88.5
+        }
+      },
+      "reference": "ROW_Q[1]",
+      "reference_id": 126,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "row_sel[0]",
+      "layout_id": 269,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 62.41,
+          "bottom": 98.735,
+          "right": 62.63,
+          "top": 98.955
+        }
+      },
+      "reference": "ROW_SEL[0]",
+      "reference_id": 118,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "row_sel[1]",
+      "layout_id": 257,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 56.25,
+          "bottom": 90.895,
+          "right": 56.47,
+          "top": 91.115
+        }
+      },
+      "reference": "ROW_SEL[1]",
+      "reference_id": 117,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "rst",
+      "layout_id": 260,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 60.8,
+          "bottom": 96.02,
+          "right": 61.02,
+          "top": 96.24
+        }
+      },
+      "reference": "RST",
+      "reference_id": 110,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "sense_en",
+      "layout_id": 256,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 52.91,
+          "bottom": 91.025,
+          "right": 53.13,
+          "top": 91.245
+        }
+      },
+      "reference": "SENSE_EN",
+      "reference_id": 111,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "sense_in",
+      "layout_id": 268,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 53.45,
+          "bottom": 96.165,
+          "right": 53.67,
+          "top": 96.385
+        }
+      },
+      "reference": "SENSE_IN",
+      "reference_id": 112,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$176",
+      "layout_id": 225,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 41.71,
+          "bottom": 77.23,
+          "right": 41.93,
+          "top": 77.45
+        }
+      },
+      "reference": "SENSE_Q",
+      "reference_id": 131,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$118",
+      "layout_id": 213,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 51.14,
+          "bottom": 75.825,
+          "right": 51.36,
+          "top": 76.045
+        }
+      },
+      "reference": "STATE[0]",
+      "reference_id": 133,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$84",
+      "layout_id": 195,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 30.315,
+          "bottom": 57.065,
+          "right": 30.535,
+          "top": 57.285
+        }
+      },
+      "reference": "STATE[1]",
+      "reference_id": 132,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 4,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 2,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AND2_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 35,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_1",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 23,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__BUF_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 39,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 25,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__BUF_4",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 137,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 88,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR2_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 143,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 92,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR3_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 150,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 97,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OR4_4",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Z",
+      "layout_id": 160,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "layout_anchor": null,
+      "reference": "Z",
+      "reference_id": 103,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__XOR2_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 10,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 6,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 16,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 10,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI21_2",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 24,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 16,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI221_2",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 31,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 21,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__AOI22_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 43,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 27,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__CLKINV_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 52,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 32,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__INV_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 61,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 36,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND2_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 67,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 40,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NAND3_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 72,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 43,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR2_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 77,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor2_2",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 46,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR2_2",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 83,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 50,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR3_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 90,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 55,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__NOR4_4",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 97,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 60,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI211_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 103,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 64,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 109,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 68,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI21_4",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 117,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 74,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI221_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 124,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 79,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI31_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 132,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 85,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__OAI32_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "ZN",
+      "layout_id": 155,
+      "layout_structural_id": null,
+      "layout_circuit": "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
+      "layout_anchor": null,
+      "reference": "ZN",
+      "reference_id": 100,
+      "reference_structural_id": null,
+      "reference_circuit": "GF180MCU_FD_SC_MCU7T5V0__XNOR2_4",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$247",
+      "layout_id": 259,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 15.835,
+          "bottom": 96.45,
+          "right": 16.055,
+          "top": 96.67
+        }
+      },
+      "reference": "_000_",
+      "reference_id": 119,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$95",
+      "layout_id": 201,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.715,
+          "bottom": 52.29,
+          "right": 70.935,
+          "top": 52.51
+        }
+      },
+      "reference": "_001_",
+      "reference_id": 206,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$168",
+      "layout_id": 224,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 73.05,
+          "bottom": 95.35,
+          "right": 73.27,
+          "top": 95.57
+        }
+      },
+      "reference": "_002_",
+      "reference_id": 208,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$151",
+      "layout_id": 221,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 64.555,
+          "bottom": 71.16,
+          "right": 64.775,
+          "top": 71.38
+        }
+      },
+      "reference": "_003_",
+      "reference_id": 154,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$214",
+      "layout_id": 238,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.81,
+          "bottom": 84.75,
+          "right": 71.03,
+          "top": 84.97
+        }
+      },
+      "reference": "_004_",
+      "reference_id": 157,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$193",
+      "layout_id": 234,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 37.115,
+          "bottom": 79.0,
+          "right": 37.335,
+          "top": 79.22
+        }
+      },
+      "reference": "_005_",
+      "reference_id": 158,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$82",
+      "layout_id": 194,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 15.835,
+          "bottom": 49.41,
+          "right": 16.055,
+          "top": 49.63
+        }
+      },
+      "reference": "_006_",
+      "reference_id": 165,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$246",
+      "layout_id": 258,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.25,
+          "bottom": 92.59,
+          "right": 70.47,
+          "top": 92.81
+        }
+      },
+      "reference": "_007_",
+      "reference_id": 166,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$140",
+      "layout_id": 218,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.81,
+          "bottom": 76.91,
+          "right": 71.03,
+          "top": 77.13
+        }
+      },
+      "reference": "_008_",
+      "reference_id": 167,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$85",
+      "layout_id": 196,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 52.33,
+          "bottom": 50.005,
+          "right": 52.55,
+          "top": 50.225
+        }
+      },
+      "reference": "_009_",
+      "reference_id": 173,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
       "layout": "\\$12",
-      "reference": "_101_",
-      "pin": false,
-      "heuristic": false
-    },
-    {
-      "layout": "\\$10",
-      "reference": "_102_",
+      "layout_id": 166,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 45.05,
+          "bottom": 28.175,
+          "right": 45.27,
+          "top": 28.395
+        }
+      },
+      "reference": "_010_",
+      "reference_id": 177,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     },
     {
       "layout": "\\$9",
-      "reference": "_103_",
+      "layout_id": 164,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 19.195,
+          "bottom": 25.89,
+          "right": 19.415,
+          "top": 26.11
+        }
+      },
+      "reference": "_011_",
+      "reference_id": 181,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$238",
+      "layout_id": 254,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 42.155,
+          "bottom": 99.33,
+          "right": 42.375,
+          "top": 99.55
+        }
+      },
+      "reference": "_012_",
+      "reference_id": 185,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$24",
+      "layout_id": 168,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 15.835,
+          "bottom": 33.73,
+          "right": 16.055,
+          "top": 33.95
+        }
+      },
+      "reference": "_013_",
+      "reference_id": 189,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$142",
+      "layout_id": 219,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 19.755,
+          "bottom": 72.93,
+          "right": 19.975,
+          "top": 73.15
+        }
+      },
+      "reference": "_014_",
+      "reference_id": 190,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$112",
+      "layout_id": 209,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 12.01,
+          "bottom": 59.565,
+          "right": 12.23,
+          "top": 59.785
+        }
+      },
+      "reference": "_015_",
+      "reference_id": 193,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$234",
+      "layout_id": 250,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 23.965,
+          "bottom": 92.79,
+          "right": 24.185,
+          "top": 93.01
+        }
+      },
+      "reference": "_016_",
+      "reference_id": 194,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$183",
+      "layout_id": 230,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 30.955,
+          "bottom": 75.81,
+          "right": 31.175,
+          "top": 76.03
+        }
+      },
+      "reference": "_017_",
+      "reference_id": 197,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$205",
+      "layout_id": 236,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 18.635,
+          "bottom": 80.77,
+          "right": 18.855,
+          "top": 80.99
+        }
+      },
+      "reference": "_018_",
+      "reference_id": 199,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$64",
+      "layout_id": 188,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.715,
+          "bottom": 44.45,
+          "right": 70.935,
+          "top": 44.67
+        }
+      },
+      "reference": "_019_",
+      "reference_id": 202,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$11",
+      "layout_id": 165,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 44.505,
+          "bottom": 29.29,
+          "right": 44.725,
+          "top": 29.51
+        }
+      },
+      "reference": "_020_",
+      "reference_id": 176,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$57",
+      "layout_id": 185,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 27.15,
+          "bottom": 45.75,
+          "right": 27.37,
+          "top": 45.97
+        }
+      },
+      "reference": "_021_",
+      "reference_id": 178,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$52",
+      "layout_id": 181,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 27.045,
+          "bottom": 41.295,
+          "right": 27.265,
+          "top": 41.515
+        }
+      },
+      "reference": "_022_",
+      "reference_id": 179,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$41",
+      "layout_id": 177,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 19.865,
+          "bottom": 44.97,
+          "right": 20.085,
+          "top": 45.19
+        }
+      },
+      "reference": "_023_",
+      "reference_id": 180,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$235",
+      "layout_id": 251,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 48.315,
+          "bottom": 88.09,
+          "right": 48.535,
+          "top": 88.31
+        }
+      },
+      "reference": "_024_",
+      "reference_id": 182,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$225",
+      "layout_id": 246,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 43.845,
+          "bottom": 91.765,
+          "right": 44.065,
+          "top": 91.985
+        }
+      },
+      "reference": "_025_",
+      "reference_id": 183,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$236",
+      "layout_id": 252,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 49.53,
+          "bottom": 88.095,
+          "right": 49.75,
+          "top": 88.315
+        }
+      },
+      "reference": "_026_",
+      "reference_id": 184,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$74",
+      "layout_id": 191,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 18.82,
+          "bottom": 52.81,
+          "right": 19.04,
+          "top": 53.03
+        }
+      },
+      "reference": "_027_",
+      "reference_id": 186,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$53",
+      "layout_id": 182,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 21.71,
+          "bottom": 51.58,
+          "right": 21.93,
+          "top": 51.8
+        }
+      },
+      "reference": "_028_",
+      "reference_id": 187,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$35",
+      "layout_id": 175,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 18.185,
+          "bottom": 37.13,
+          "right": 18.405,
+          "top": 37.35
+        }
+      },
+      "reference": "_029_",
+      "reference_id": 188,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$113",
+      "layout_id": 210,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 20.845,
+          "bottom": 60.41,
+          "right": 21.065,
+          "top": 60.63
+        }
+      },
+      "reference": "_030_",
+      "reference_id": 191,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$122",
+      "layout_id": 214,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 16.13,
+          "bottom": 60.715,
+          "right": 16.35,
+          "top": 60.935
+        }
+      },
+      "reference": "_031_",
+      "reference_id": 192,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$223",
+      "layout_id": 245,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 44.49,
+          "bottom": 89.205,
+          "right": 44.71,
+          "top": 89.425
+        }
+      },
+      "reference": "_032_",
+      "reference_id": 195,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$251",
+      "layout_id": 263,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 36.58,
+          "bottom": 91.505,
+          "right": 36.8,
+          "top": 91.725
+        }
+      },
+      "reference": "_033_",
+      "reference_id": 196,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$87",
+      "layout_id": 198,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 67.915,
+          "bottom": 61.43,
+          "right": 68.135,
+          "top": 61.65
+        }
+      },
+      "reference": "_034_",
+      "reference_id": 200,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$86",
+      "layout_id": 197,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 63.55,
+          "bottom": 63.32,
+          "right": 63.77,
+          "top": 63.54
+        }
+      },
+      "reference": "_035_",
+      "reference_id": 201,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$91",
+      "layout_id": 200,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 45.61,
+          "bottom": 51.66,
+          "right": 45.83,
+          "top": 51.88
+        }
+      },
+      "reference": "_036_",
+      "reference_id": 203,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$111",
+      "layout_id": 208,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 48.41,
+          "bottom": 59.41,
+          "right": 48.63,
+          "top": 59.63
+        }
+      },
+      "reference": "_037_",
+      "reference_id": 204,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$106",
+      "layout_id": 204,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 65.805,
+          "bottom": 55.48,
+          "right": 66.025,
+          "top": 55.7
+        }
+      },
+      "reference": "_038_",
+      "reference_id": 205,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$227",
+      "layout_id": 248,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 72.95,
+          "bottom": 86.89,
+          "right": 73.17,
+          "top": 87.11
+        }
+      },
+      "reference": "_039_",
+      "reference_id": 207,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$237",
+      "layout_id": 253,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 64.58,
+          "bottom": 88.125,
+          "right": 64.8,
+          "top": 88.345
+        }
+      },
+      "reference": "_040_",
+      "reference_id": 121,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$36",
+      "layout_id": 176,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 19.22,
+          "bottom": 37.13,
+          "right": 19.44,
+          "top": 37.35
+        }
+      },
+      "reference": "_041_",
+      "reference_id": 122,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$249",
+      "layout_id": 261,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 62.9,
+          "bottom": 99.345,
+          "right": 63.12,
+          "top": 99.565
+        }
+      },
+      "reference": "_042_",
+      "reference_id": 124,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$220",
+      "layout_id": 243,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 56.74,
+          "bottom": 91.505,
+          "right": 56.96,
+          "top": 91.725
+        }
+      },
+      "reference": "_043_",
+      "reference_id": 127,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$265",
+      "layout_id": 267,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 66.82,
+          "bottom": 95.965,
+          "right": 67.04,
+          "top": 96.185
+        }
+      },
+      "reference": "_044_",
+      "reference_id": 129,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$88",
+      "layout_id": 199,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 12.69,
+          "bottom": 60.13,
+          "right": 12.91,
+          "top": 60.35
+        }
+      },
+      "reference": "_045_",
+      "reference_id": 130,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$181",
+      "layout_id": 228,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 38.81,
+          "bottom": 83.67,
+          "right": 39.03,
+          "top": 83.89
+        }
+      },
+      "reference": "_046_",
+      "reference_id": 134,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$207",
+      "layout_id": 237,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 36.535,
+          "bottom": 80.265,
+          "right": 36.755,
+          "top": 80.485
+        }
+      },
+      "reference": "_047_",
+      "reference_id": 135,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$221",
+      "layout_id": 244,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 32.635,
+          "bottom": 92.79,
+          "right": 32.855,
+          "top": 93.01
+        }
+      },
+      "reference": "_048_",
+      "reference_id": 137,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$165",
+      "layout_id": 223,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 38.33,
+          "bottom": 85.025,
+          "right": 38.55,
+          "top": 85.245
+        }
+      },
+      "reference": "_049_",
+      "reference_id": 140,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$184",
+      "layout_id": 231,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 56.285,
+          "bottom": 77.11,
+          "right": 56.505,
+          "top": 77.33
+        }
+      },
+      "reference": "_050_",
+      "reference_id": 141,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$115",
+      "layout_id": 212,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 34.34,
+          "bottom": 60.415,
+          "right": 34.56,
+          "top": 60.635
+        }
+      },
+      "reference": "_051_",
+      "reference_id": 142,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$55",
+      "layout_id": 184,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 36.27,
+          "bottom": 51.695,
+          "right": 36.49,
+          "top": 51.915
+        }
+      },
+      "reference": "_052_",
+      "reference_id": 147,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$105",
+      "layout_id": 203,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 43.42,
+          "bottom": 58.045,
+          "right": 43.64,
+          "top": 58.265
+        }
+      },
+      "reference": "_053_",
+      "reference_id": 151,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$161",
+      "layout_id": 222,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 56.25,
+          "bottom": 73.65,
+          "right": 56.47,
+          "top": 73.87
+        }
+      },
+      "reference": "_054_",
+      "reference_id": 152,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$150",
+      "layout_id": 220,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 59.645,
+          "bottom": 69.27,
+          "right": 59.865,
+          "top": 69.49
+        }
+      },
+      "reference": "_055_",
+      "reference_id": 153,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$178",
+      "layout_id": 226,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 61.355,
+          "bottom": 75.1,
+          "right": 61.575,
+          "top": 75.32
+        }
+      },
+      "reference": "_056_",
+      "reference_id": 155,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$215",
+      "layout_id": 239,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 70.71,
+          "bottom": 86.89,
+          "right": 70.93,
+          "top": 87.11
+        }
+      },
+      "reference": "_057_",
+      "reference_id": 156,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$114",
+      "layout_id": 211,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 33.21,
+          "bottom": 68.49,
+          "right": 33.43,
+          "top": 68.71
+        }
+      },
+      "reference": "_058_",
+      "reference_id": 159,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$123",
+      "layout_id": 215,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 36.6,
+          "bottom": 60.65,
+          "right": 36.82,
+          "top": 60.87
+        }
+      },
+      "reference": "_059_",
+      "reference_id": 160,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$51",
+      "layout_id": 180,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 20.9,
+          "bottom": 67.985,
+          "right": 21.12,
+          "top": 68.205
+        }
+      },
+      "reference": "_060_",
+      "reference_id": 161,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$109",
+      "layout_id": 206,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 21.435,
+          "bottom": 56.73,
+          "right": 21.655,
+          "top": 56.95
+        }
+      },
+      "reference": "_061_",
+      "reference_id": 162,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$103",
+      "layout_id": 202,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 29.835,
+          "bottom": 55.48,
+          "right": 30.055,
+          "top": 55.7
+        }
+      },
+      "reference": "_062_",
+      "reference_id": 163,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$108",
+      "layout_id": 205,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 20.29,
+          "bottom": 56.73,
+          "right": 20.51,
+          "top": 56.95
+        }
+      },
+      "reference": "_063_",
+      "reference_id": 164,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$76",
+      "layout_id": 192,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 46.43,
+          "bottom": 47.64,
+          "right": 46.65,
+          "top": 47.86
+        }
+      },
+      "reference": "_064_",
+      "reference_id": 168,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$43",
+      "layout_id": 178,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 45.61,
+          "bottom": 42.29,
+          "right": 45.83,
+          "top": 42.51
+        }
+      },
+      "reference": "_065_",
+      "reference_id": 169,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$34",
+      "layout_id": 174,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 48.445,
+          "bottom": 47.64,
+          "right": 48.665,
+          "top": 47.86
+        }
+      },
+      "reference": "_066_",
+      "reference_id": 170,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$33",
+      "layout_id": 173,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 49.535,
+          "bottom": 37.13,
+          "right": 49.755,
+          "top": 37.35
+        }
+      },
+      "reference": "_067_",
+      "reference_id": 171,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$30",
+      "layout_id": 171,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 51.075,
+          "bottom": 35.925,
+          "right": 51.295,
+          "top": 36.145
+        }
+      },
+      "reference": "_068_",
+      "reference_id": 172,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$29",
+      "layout_id": 170,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 45.525,
+          "bottom": 36.885,
+          "right": 45.745,
+          "top": 37.105
+        }
+      },
+      "reference": "_069_",
+      "reference_id": 174,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
+      "pin": false,
+      "heuristic": false
+    },
+    {
+      "layout": "\\$50",
+      "layout_id": 179,
+      "layout_structural_id": null,
+      "layout_circuit": "efuse_otp_ctrl",
+      "layout_anchor": {
+        "cell": "efuse_otp_ctrl",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 13.66,
+          "bottom": 60.65,
+          "right": 13.88,
+          "top": 60.87
+        }
+      },
+      "reference": "_070_",
+      "reference_id": 175,
+      "reference_structural_id": null,
+      "reference_circuit": "EFUSE_OTP_CTRL",
+      "reference_anchor": null,
       "pin": false,
       "heuristic": false
     }

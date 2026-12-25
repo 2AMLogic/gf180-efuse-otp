@@ -32,8 +32,9 @@ caveats). Committed on `main`:
 - the signoff record.
 
 The controller, level shifters, row and column drivers, comparator and sense
-path have matching [LVS reports](layout/README.md). Fuse-aware array LVS
-remains open (#32). The [analog supply check](layout/erc-array.report.json)
+path have matching [LVS reports](layout/README.md). The routed array has a
+matching [fuse-aware LVS report](layout/lvs-array.report.json) with 256
+eFuses paired; fuse resistance and geometry are not compared. The [analog supply check](layout/erc-array.report.json)
 finds one connected island each for `vdd33`, `vprog` and `vss`. It skips the
 substrate tie check, and analog power-delivery signoff still requires LVS
 supply pairing (#33). The [signoff record](signoff/block-manifest.signoff.json)
@@ -97,8 +98,9 @@ reference-tolerance sigma — rows P10/C2 grade `partial` in
 the PDK-native foundry deck: 0 violations each, all 27 `EF.*` rules checked
 on both native reports, and T1 item 3 cited for both partitions (#60); the
 counts are tabulated in
-[`layout/README.md`](layout/README.md). Array LVS is still unmet (#32), so the array DRC/LVS-clean rung
-remains open.
+[`layout/README.md`](layout/README.md). Fuse-aware array LVS matches
+([report](layout/lvs-array.report.json)); what it does and does not compare is
+in [`layout/README.md`](layout/README.md), "Fuse-aware LVS".
 
 ## Layout
 

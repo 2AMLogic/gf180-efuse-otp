@@ -123,8 +123,8 @@ VARIANT_SIMULATED = (
 VARIANT_FINDING = (
     "This stream's program path is the 32 x 8 router's path (route_array_top) at "
     "{rows} x {cols}; its routed resistance and current have not been simulated. "
-    "Issue #407 records the 32 x 8 survey. Final fuse-aware LVS and PEX are tracked "
-    "in #32 and #61.")
+    "Issue #407 records the 32 x 8 survey. This stream's fuse-aware LVS is the "
+    "lvs-array.report.json beside this report; PEX is tracked in #61.")
 
 
 def array_shape(netlist):
@@ -213,12 +213,10 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
                   "fully routed hierarchy: all eight analog cells (efuse_bitcell, "
                   "efuse_ls, efuse_rowdrv, efuse_coldrv, efuse_comp, efuse_sense, "
                   "efuse_row and efuse_otp_array) are routed (see 'routed'); "
-                  "the five fuse-free cells LVS-match their subckts under pinned "
-                  "klt 0.9.2, the array top LVS-matches with its 256 fuses "
-                  "recognized under released klt 0.10.9 "
-                  "(layout/lvs-array.report.json, cited for analog item 4), while "
-                  "the two fuse-bearing leaf cells (efuse_bitcell, efuse_row) "
-                  "carry LVS probes only under the pinned klt",
+                  "all eight cells LVS-match their subckts under klt 0.10.10 "
+                  "(the fuse compared by topology only); the array top's cited "
+                  "report, with its 256 fuses recognized, is from released klt "
+                  "0.10.9 (layout/lvs-array.report.json, analog item 4)",
         "routed": {"cells": ["efuse_bitcell", "efuse_ls", "efuse_rowdrv", "efuse_coldrv",
                              "efuse_comp", "efuse_sense", "efuse_row", "efuse_otp_array"],
                    "planes": {"m1": "device pads, guard-ring taps and the source-ring bridge",
@@ -280,7 +278,7 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
             ],
             "finding": VARIANT_FINDING.format(**shape) if variant else
                        "Issue #407 records the full-array address survey and routed selected-cell "
-                       "current diagnosis. Program MOS fingers have 15 drawn diffusion contacts each. Final fuse-aware LVS and PEX are tracked in #32 and #61.",
+                       "current diagnosis. Program MOS fingers have 15 drawn diffusion contacts each. Fuse-aware array LVS is layout/lvs-array.report.json; PEX is tracked in #61.",
         },
         "resistors": {"device": "ppolyf_u",
                       "rsh_ohm_sq": RSH_PPOLYF_U,

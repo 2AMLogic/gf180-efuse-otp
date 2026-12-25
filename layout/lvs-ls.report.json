@@ -20,7 +20,7 @@
   "options": {
     "combine_devices": false,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -39,7 +39,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -53,6 +54,8 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -61,14 +64,78 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 6,
     "findings": [],
     "finding_count": 0
   },
-  "device_parameter_coverage": [],
-  "mismatch_count": 3,
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 5
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 3,
+      "reference_devices": 3,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 3,
+      "reference_devices": 3,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 5,
   "error_count": 0,
   "category_counts": {
-    "topology": 2,
+    "device.parameter_excluded": 1,
+    "topology": 3,
     "topology.top_level_pins_anchored": 1
   },
   "category_error_counts": {},
@@ -89,6 +156,56 @@
       "matched": 7
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "inb",
+      "x1"
+    ],
+    "layout_only_pins_count": 2,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 22,
+      "datatype": 4,
+      "shapes": 10044
+    },
+    {
+      "layer": 30,
+      "datatype": 4,
+      "shapes": 10044
+    },
+    {
+      "layer": 34,
+      "datatype": 4,
+      "shapes": 14907
+    },
+    {
+      "layer": 36,
+      "datatype": 4,
+      "shapes": 17878
+    },
+    {
+      "layer": 42,
+      "datatype": 4,
+      "shapes": 16172
+    },
+    {
+      "layer": 46,
+      "datatype": 4,
+      "shapes": 15288
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 14058
+    }
+  ],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -108,7 +225,10 @@
     "cap_pmos_06v0_b",
     "resistor",
     "diode_nd2ps_06v0",
-    "diode_pd2nw_06v0"
+    "diode_pd2nw_06v0",
+    "diode_nd2ps_03v3",
+    "diode_pd2nw_03v3",
+    "sc_diode"
   ],
   "environment": {
     "engine": "klayout",
@@ -116,17 +236,24 @@
     "netgen_binary": null,
     "layout_sha256": "40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841",
     "reference_sha256": "48eb3a59f93d6fecd7b1bc5b5c0d471244785b8cbdd0e5ba3dd0f219bea82d52",
+    "reference_netlist_closure": [
+      {
+        "path": "design/efuse_otp_array.spice",
+        "scope": "repo",
+        "sha256": "48eb3a59f93d6fecd7b1bc5b5c0d471244785b8cbdd0e5ba3dd0f219bea82d52"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
       "released": true,
       "options": {
         "metal_top": "9K",
@@ -144,9 +271,30 @@
       "content_hash": "sha256:40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   },
   "mismatches": [
+    {
+      "category": "device.parameter_excluded",
+      "severity": "warning",
+      "description": "the layout deck leaves 'R' of device class 'efuse' out of the compare, as the PDK's own LVS deck does (ignore_parameter) -- it was excluded from this compare and is NOT verified; a 'match' does not confirm the two sides agree on it. Name the class in options.compare_parameters to compare it (see docs/cli/lvs.md, 'device.parameter_excluded')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "efuse"
+      },
+      "property": null,
+      "details": {
+        "parameter": "R",
+        "compared_parameters": [],
+        "source": "deck"
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
     {
       "category": "topology",
       "severity": "warning",
@@ -157,6 +305,23 @@
         "layout": null,
         "reference": null,
         "class": "bjt"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'EFUSE'",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "EFUSE"
       },
       "property": null,
       "details": null,
@@ -214,37 +379,163 @@
   "net_correspondence": [
     {
       "layout": "in",
+      "layout_id": 0,
+      "layout_structural_id": "$1.g,$2.g,$3.g",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.66,
+          "bottom": 2.58,
+          "right": 2.08,
+          "top": 3.4
+        }
+      },
       "reference": "IN",
+      "reference_id": 0,
+      "reference_structural_id": "N1.g,NI.g,PI.g",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "inb",
+      "layout_id": 1,
+      "layout_structural_id": "$1.d,$2.d,$4.g",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 14.63,
+          "bottom": 0.98,
+          "right": 15.33,
+          "top": 5.23
+        }
+      },
       "reference": "INB",
+      "reference_id": 5,
+      "reference_structural_id": "N2.g,NI.d,PI.d",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "out",
+      "layout_id": 3,
+      "layout_structural_id": "$4.d,$5.g,$6.d",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 8.06,
+          "bottom": 12.98,
+          "right": 8.61,
+          "top": 14.23
+        }
+      },
       "reference": "OUT",
+      "reference_id": 1,
+      "reference_structural_id": "N2.d,P1.g,P2.d",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "vdd33",
+      "layout_id": 4,
+      "layout_structural_id": "$2.b,$2.s",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.26,
+          "bottom": 14.045,
+          "right": 0.48,
+          "top": 14.265
+        }
+      },
       "reference": "VDD33",
+      "reference_id": 2,
+      "reference_structural_id": "PI.b,PI.s",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "vprog",
+      "layout_id": 5,
+      "layout_structural_id": "$5.b,$5.s,$6.b,$6.s",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.59,
+          "bottom": 13.71,
+          "right": 6.81,
+          "top": 13.93
+        }
+      },
       "reference": "VPROG",
+      "reference_id": 3,
+      "reference_structural_id": "P1.b,P1.s,P2.b,P2.s",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "vss",
+      "layout_id": 6,
+      "layout_structural_id": "$1.b,$1.s,$3.b,$3.s,$4.b,$4.s",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.26,
+          "bottom": 1.71,
+          "right": 0.48,
+          "top": 1.93
+        }
+      },
       "reference": "VSS",
+      "reference_id": 4,
+      "reference_structural_id": "N1.b,N1.s,N2.b,N2.s,NI.b,NI.s",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "x1",
+      "layout_id": 2,
+      "layout_structural_id": "$3.d,$5.d,$6.g",
+      "layout_circuit": "efuse_ls",
+      "layout_anchor": {
+        "cell": "efuse_ls",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 14.72,
+          "bottom": 12.98,
+          "right": 15.27,
+          "top": 14.23
+        }
+      },
       "reference": "X1",
+      "reference_id": 6,
+      "reference_structural_id": "N1.d,P1.d,P2.g",
+      "reference_circuit": "EFUSE_LS",
+      "reference_anchor": null,
       "pin": true
     }
   ]

@@ -104,7 +104,10 @@ for part in array ctrl; do
   run_drc "${native[@]}" --top "$top" "$gds" --expect-rule-categories-file expected
   if "$check"; then
     # klt 0.9.2's native --rerun omits the original deck variables.
-    cmp "$report" "$tmp/report.json" || exit 3
+    # klt 0.10.x records the deck's log in deck_output.stdout, which carries
+    # wall-clock times and memory use; every other byte must still match.
+    cmp <(jq 'del(.deck_output.stdout)' "$report") \
+        <(jq 'del(.deck_output.stdout)' "$tmp/report.json") || exit 3
   else
     cp "$tmp/report.json" "$report"
   fi

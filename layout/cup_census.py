@@ -81,7 +81,7 @@ DIGEST_SPEC = ("sha256 over the UTF-8 text of one line per marker, "
 # changes the count. A die that changes is pinned again, deliberately,
 # together with its sidecar; until then --check fails.
 PINNED = {
-    "a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff": (
+    "41975cb2c4ab143638f69d81b92896177e77723a3af59d7adafa84a44f7859c4": (
         435, "sha256:a60b79b137b1038851185c5388e6679c380be6695942c521df9a582cc65b4997"),
 }
 SHA256SUM_RECORD = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)\n?")
