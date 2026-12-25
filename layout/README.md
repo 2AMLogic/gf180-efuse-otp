@@ -123,9 +123,9 @@ parameterized generators and stage gates as the 32 × 8 target and 2 × 2 varian
   `SENSE_EN`/`PROG_STROBE` swap negative controls both caught).
 - **64-bit controller (`layout/variant-8x8/efuse_otp_ctrl.gds`)**: `ROWS=8`,
   `COLS=8`, `AW=6` synthesized and placed-and-routed at 35 % utilization into a
-  **139.400 × 139.400 µm** square die (`0` route DRC, `0` antenna violations,
+  **138.160 × 138.160 µm** square die (`0` route DRC, `0` antenna violations,
   `0` stock `gf180mcuD` `11K` DRC violations, `PR_bndry 0/0` matching LEF
-  `SIZE`), 5-corner routed STA at 100 ns (`+88.13 ns` worst setup slack at
+  `SIZE`), 5-corner routed STA at 100 ns (`+89.41 ns` worst setup slack at
   `ss_125C_3v00`, `+0.64 ns` worst hold slack at `ff_n40C_3v60`), 13/13 cocotb
   tests across `PULSE_US ∈ {1, 10, 100}` (exhaustive 64-address one-hot
   `(row_sel[7:0], col_sel[7:0])` decode), and 5/5 per-behaviour RTL mutants

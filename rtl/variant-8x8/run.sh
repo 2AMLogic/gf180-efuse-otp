@@ -16,56 +16,6 @@ esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# OpenROAD 26Q4+ replaced `define_corners` + `read_liberty -corner <c> <f>` with
-# `read_liberty <f>; define_scene <c> -liberty <f>`. Shim in-memory when running write mode on 26Q4+.
-REAL_OR="$(command -v openroad || true)"
-if [ -n "$REAL_OR" ] && [ "$mode" = write ]; then
-  export KLT_REAL_OPENROAD="$REAL_OR"
-  mkdir -p "$tmp/bin"
-  cat > "$tmp/bin/openroad" <<'EOF'
-#!/usr/bin/env python3
-import os, subprocess, sys, tempfile
-real_or = os.environ["KLT_REAL_OPENROAD"]
-args = sys.argv[1:]
-if args and args[-1].endswith(".tcl") and os.path.isfile(args[-1]):
-    tcl_file = args[-1]
-    shim = """if {[info commands define_corners] eq "" && [info commands define_scene] ne ""} {
-  proc define_corners {args} {}
-  rename read_liberty __klt_orig_read_liberty
-  proc read_liberty {args} {
-    set corner ""
-    set rest {}
-    for {set i 0} {$i < [llength $args]} {incr i} {
-      set a [lindex $args $i]
-      if {$a eq "-corner"} {
-        incr i
-        set corner [lindex $args $i]
-      } else {
-        lappend rest $a
-      }
-    }
-    uplevel 1 [list __klt_orig_read_liberty {*}$rest]
-    if {$corner ne ""} {
-      set lib_file [lindex $rest end]
-      uplevel 1 [list define_scene $corner -liberty [list $lib_file]]
-    }
-  }
-}
-"""
-    with tempfile.NamedTemporaryFile("w", suffix=".tcl", delete=False) as tf:
-        tf.write(shim + f"source [list {tcl_file}]\n")
-        shim_path = tf.name
-    try:
-        rc = subprocess.call([real_or, *args[:-1], shim_path])
-    finally:
-        os.unlink(shim_path)
-    sys.exit(rc)
-os.execv(real_or, [real_or, *args])
-EOF
-  chmod +x "$tmp/bin/openroad"
-  export PATH="$tmp/bin:$PATH"
-fi
-
 # ---- synthesis
 if [ "$mode" = check ]; then
   rtl/regen-gl.sh --dir "$V" --check
