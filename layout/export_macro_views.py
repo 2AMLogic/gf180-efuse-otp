@@ -42,9 +42,10 @@ TRACK_OFFSET_UM = 0.28
 
 SHIFT_X_UM = 28.000
 SHIFT_Y_UM = 130.000
-STEP_X_UM = 135.710
-STEP_Y_UM = 21.920
+STEP_X_UM = 135.140  # the array's column pitch (efuse_coldrv array); check_pitches reads it back
+STEP_Y_UM = 21.920  # the array's row pitch (efuse_row array)
 
+METAL_BY_LEVEL = {1: "Metal1", 2: "Metal2", 3: "Metal3", 4: "Metal4", 5: "Metal5"}
 LAYER_MAP = {
     "Metal1": (34, 0),
     "Via1": (35, 0),
@@ -225,6 +226,22 @@ def convert_xschem_to_cdl_lvs_spice(spice_path: Path, rows: int, cols: int) -> s
     return "\n".join(out)
 
 
+def check_pitches(top: kdb.Cell) -> None:
+    """Refuse a stream whose arrayed cells sit at another pitch than the
+    collar's floorplan states. The column drivers and the bit rows are arrayed
+    at STEP_X_UM and STEP_Y_UM, and the col_sel taps and the supply-bus
+    extensions are placed at those steps: a stream routed at another pitch
+    (#581 moved the column one) must stop here, not land a tap beside its
+    metal. A single row or column carries no pitch and is not read."""
+    for name, vector, count, stated in (("efuse_coldrv", "b", "nb", STEP_X_UM),
+                                        ("efuse_row", "a", "na", STEP_Y_UM)):
+        pitches = {abs(getattr(i, vector).length()) * top.layout().dbu for i in top.each_inst()
+                   if i.cell.name == name and i.is_regular_array() and getattr(i, count) > 1}
+        if pitches and (len(pitches) != 1 or abs(next(iter(pitches)) - stated) > 1e-6):
+            raise ValueError(f"{name} is arrayed at {sorted(pitches)} um, not the "
+                             f"{stated} um this packager's floorplan is drawn for")
+
+
 def _insert_box(cell: kdb.Cell, li: int, dbu: float, x0: float, y0: float, x1: float, y1: float) -> None:
     cell.shapes(li).insert(kdb.DBox(round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3)).to_itype(dbu))
 
@@ -267,6 +284,23 @@ def _insert_via_stack(
                 _insert_box(cell, li_v, dbu, vx - 0.13, vy - 0.13, vx + 0.13, vy + 0.13)
 
 
+VIA_CUT_UM = 0.26  # the deck's fixed via3/via4 square (gf180mcu 7.14)
+
+
+def require_metal_under(cell: kdb.Cell, li: int, cx: float, cy: float, what: str) -> None:
+    """Refuse a tap onto existing metal whose via would hang off that metal.
+    The tap coordinates are stated for the array as routed; when a re-route
+    moves a lane (#581: the col_sel lanes stepped 0.03 um west) a via set on
+    the old coordinate leaves the lane by that much, which the deck reports
+    far downstream as a via-rule marker with no name for its cause."""
+    dbu = cell.layout().dbu
+    half = VIA_CUT_UM / 2
+    need = kdb.Region(kdb.DBox(cx - half, cy - half, cx + half, cy + half).to_itype(dbu))
+    if (need - kdb.Region(cell.begin_shapes_rec(li)).merged()).count():
+        raise ValueError(f"{what}: its tap at ({cx}, {cy}) is not wholly on the array's metal "
+                         f"layer {cell.layout().get_info(li)}; the access coordinate is stale")
+
+
 def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     rows, cols = parse_array_shape(raw_spice)
@@ -280,6 +314,12 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
     top = ly.cell(MACRO)
     if top is None:
         raise ValueError(f"Top cell {MACRO} not found in {raw_gds}")
+    check_pitches(top)
+    # Assert 0 passivation / Pad (37/0) shapes, before anything is drawn on
+    # the stream: a forbidden layer is refused however incomplete the rest is.
+    li_pad = ly.find_layer(37, 0)
+    if li_pad is not None and not kdb.Region(top.begin_shapes_rec(li_pad)).is_empty():
+        raise RuntimeError("Hard macro contains forbidden Pad/passivation (37/0) shapes")
 
     # Disambiguate `density_fill` subcell name so multi-macro chip integration never collides
     fill_cell = ly.cell("density_fill")
@@ -323,6 +363,7 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
         tap_x = round(SHIFT_X_UM - 17.220, 3)  # 10.780 um
         tap_y = round(SHIFT_Y_UM + 9.000 + r * STEP_Y_UM, 3)
         pin_y = snap_track(tap_y)
+        require_metal_under(top, li_m3, tap_x, tap_y, f"row_sel[{r}]")
         # Rise from core M3(-17.22, 9 + r*21.92) -> M5, escape West over M4 vdd33 rail to x = 2.400
         _insert_via_stack(top, ly, 3, 5, tap_x, tap_y, nx=1, ny=1, existing_low=True)
         y_lo = min(tap_y, pin_y) - 0.600
@@ -348,7 +389,8 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
     south_specs: list[tuple[str, str, int, float, float, float, float]] = []
     for k in range(cols):
         c = cols - 1 - k
-        south_specs.append((f"col_sel[{c}]", "INPUT", 3, round(36.310 + k * STEP_X_UM, 3), -22.000, 2.240, 0.0))
+        # the column's col_sel Metal3 lane, 0.30 um wide, centred 36.28 um east of the column origin
+        south_specs.append((f"col_sel[{c}]", "INPUT", 3, round(36.280 + k * STEP_X_UM, 3), -22.000, 2.240, 0.0))
     south_specs.extend(
         [
             ("clk", "INPUT", 3, 76.200, -54.000, 1.120, 0.0),
@@ -363,6 +405,7 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
         tap_x = round(SHIFT_X_UM + lx, 3)
         tap_y = round(SHIFT_Y_UM + ly_c, 3)
         pin_x = snap_track(tap_x)
+        require_metal_under(top, ly.layer(*LAYER_MAP[METAL_BY_LEVEL[tap_lvl]]), tap_x, tap_y, pname)
         _insert_via_stack(top, ly, tap_lvl, 5, tap_x, tap_y, nx=1, ny=1, existing_low=True)
         x_lo = min(tap_x, pin_x) - 0.600
         x_hi = max(tap_x, pin_x) + 0.600
@@ -587,11 +630,6 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
                 key=lambda b: (b.bottom, b.left, b.top, b.right),
             ):
                 c_shapes.insert(bb)
-
-    # Assert 0 passivation / Pad (37/0) shapes
-    li_pad = ly.find_layer(37, 0)
-    if li_pad is not None and not kdb.Region(top.begin_shapes_rec(li_pad)).is_empty():
-        raise RuntimeError("Hard macro contains forbidden Pad/passivation (37/0) shapes")
 
     # Write deterministic GDSII (timestamps disabled)
     gds_out = out_dir / f"{MACRO}.gds"

@@ -179,11 +179,11 @@ def array_row_cell(b, pitch_x, cols):
     assert hasattr(b, "bc_ports"), "bitcell_cell must run before array_row_cell"
     cell = b.layout.create_cell("efuse_row")
     bit = b.cells["efuse_bitcell"]
-    # Identity placement (target = the bitcell's own bbox origin, which is
+    # Identity placement (target = the bitcell's own extent origin, which is
     # on the grid): the rails below are stated in bitcell coordinates, so
     # the instances must not be shifted to a different origin.
-    bb = bit.bbox()
-    assert bb.left == 0, f"efuse_bitcell bbox left {bb.left} != 0"
+    bb = b.extent(bit)
+    assert bb.left == 0, f"efuse_bitcell extent left {bb.left} != 0"
     b.place(cell, bit, bb.left * DBU_UM, bb.bottom * DBU_UM, 1, cols, pitch_x)
     w = gs((cols - 1) * pitch_x + b.size(bit)[0])
     b._box(cell, LS_M2, 0.0, ROW_WL_RAIL_Y[0], w, ROW_WL_RAIL_Y[1])
@@ -411,7 +411,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
             y_r_vss = gs(dy_row + r * step_y + sum(ROW_VSS_RAIL_Y) / 2)
             if k == cols - 1:
                 # efuse_row's vss rail ends at the last bitcell's east edge
-                # (973.815 um at 8 columns); extend it east on M2 under the
+                # (969.825 um at 8 columns); extend it east on M2 under the
                 # east-most column's vss trunk so all 8 via2s land.
                 b._box(cell, LS_M2, row_east - 0.50,
                        gs(dy_row + r * step_y + ROW_VSS_RAIL_Y[0]),

@@ -38,7 +38,7 @@ The block's verdict of record against the klayout-tools evidence tiers.
 `3.analog` and `3.digital` cite a two-member compound evidence list per
 partition — the curated report first, then the PDK-native report — each member
 pinned by its report's `provenance.input.content_hash`. The SHA-256 prefixes
-are `40f7f4cd…` for `layout/efuse_otp_array.gds` and `b80bfb50…` for
+are `1115cba4…` for `layout/efuse_otp_array.gds` and `b80bfb50…` for
 `layout/efuse_otp_ctrl.gds`. Both members grade `met` with `status: "clean"`
 and `input_verified: true`.
 
@@ -153,13 +153,22 @@ own released klt:
 
 | Script | Release | Produces | Why not the signoff pin |
 |---|---|---|---|
-| `layout/regen-gds.sh` | 0.9.2 | the array streams and their generator and fill reports | From 0.10.x `klt gen` draws the 6 V devices with a wider Dualgate and short resistors with a longer salicide block, which the hand routers' floorplan does not fit (the generator stops in `route_array.bitcell_cell`). Moving it is an analog re-layout. |
 | `layout/die-top.sh` | 0.10.0 | the die-level LVS and placed-array DRC | Unchanged by #577. |
 | `layout/die-top.sh` | 0.9.2 | the recorded power-audit refusal | 0.10.10 runs the audit instead of refusing it, with unexplained findings; the audit stays open (`layout/die-top.md` section 5). |
 | `layout/check_fuse_lvs.py` | 0.10.9 | the fuse-aware analog LVS | Unchanged by #577. |
 
 The 0.10.10 pin changed these, all regenerated with it:
 
+- The analog array streams (`layout/regen-gds.sh`, #581; the 32 × 8 array and
+  the 2 × 2 and 8 × 8 variants). `klt gen` 0.10.x draws the 6 V Dualgate
+  0.11 µm wider per side, the 6 V PMOS Nwell 0.01 µm and the short resistor's
+  salicide block wider across the body; the routers now floorplan on each
+  cell's extent without those layers (`Builder.extent`,
+  `layout/analog_core.py`), so they overhang it instead of moving it. The
+  column pitch is 135.14 µm (was 135.71), the streams, die top, hard-macro
+  packages and every analog report were rebuilt, and the routed
+  program-current measurement of the previous stream is kept as historical
+  (`layout/program-current.40f7f4cd.json`; #407 measures the re-routed one).
 - `klt synthesize` constant-folds nets that 0.9.2 kept behind tie cells, so the
   gate-level netlists, controller P&R, as-built netlists, controller views in
   the hard-macro packages, die top and STA were rebuilt (`rtl/README.md`).

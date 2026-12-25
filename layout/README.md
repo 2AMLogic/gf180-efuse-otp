@@ -87,10 +87,12 @@ with the same routers, whose array shape is the netlist's now
 (`gen_efuse_otp.array_shape`; the 32 × 8 stream still regenerates byte for
 byte); `layout/drc.sh --dir` runs the array top through the curated and native
 decks; `layout/check_fuse_lvs.py` replays the fuse-aware LVS and its
-controls. Top cell `efuse_otp_array`, bbox −20.89, −122.00 → 269.42, 41.84 µm:
-**290.31 × 163.84 µm**, `demo_variant_size.py`'s figure for 2 × 2 exactly
-(`spec/demo-variant.md`, DV4: the fixed periphery and the router's absolute
-constants hold at two rows and two columns). All 101 cells the two streams
+controls. Top cell `efuse_otp_array`, bbox −20.86, −122.00 → 268.36, 41.84 µm:
+**289.22 × 163.84 µm**, `demo_variant_size.py`'s figure for 2 × 2 on the
+committed reports exactly (`spec/demo-variant.md`, DV4: the fixed periphery
+and the router's absolute constants hold at two rows and two columns; that
+report is the snapshot at `690447f` and records 290.31 µm for the column
+pitch the array had before #581). All 101 cells the two streams
 share are identical in their own shapes, texts and instances; `efuse_row`
 holds two bitcells instead of eight. Evidence, none of it cited under
 `signoff/`:
@@ -118,7 +120,7 @@ parameterized generators and stage gates as the 32 × 8 target and 2 × 2 varian
 (none of it cited under `signoff/`):
 
 - **64-bit array (`layout/variant-8x8/efuse_otp_array.gds`)**: raw bbox
-  −20.89, −122.00 → 1083.68, 173.36 µm (**1104.57 × 295.36 µm**), curated DRC
+  −20.86, −122.00 → 1079.20, 173.36 µm (**1100.06 × 295.36 µm**), curated DRC
   `clean` (0 violations), native `gf180mcu` DRC `clean` (0 violations, 27 `EF.*`
   rules), 0 unlanded `Via2` (of 3807), and fuse-aware LVS **match** (197 nets,
   348 devices, 64 eFuses paired; single-fuse Metal1 bridge and
@@ -141,8 +143,15 @@ parameterized generators and stage gates as the 32 × 8 target and 2 × 2 varian
   `Pad (37/0)` shapes, and exports `GDS`, `LEF 5.8` (exact complement `OBS`),
   `Liberty (.lib)`, blackbox `Verilog (.v)`, and CDL `SPICE (.spice)` (plus
   companion `efuse_otp_ctrl.{lef,lib,v}`):
-  - `layout/variant-8x8/macro/`: **1131.200 × 321.440 µm** (`0.363613 mm²`, 23 pins, 64 bits).
-  - `layout/macro-32x8/`: **1131.200 × 850.640 µm** (`0.962244 mm²`, 47 pins, 256 bits).
+  - `layout/variant-8x8/macro/`: **1126.720 × 321.440 µm** (`0.362173 mm²`, 23 pins, 64 bits).
+  - `layout/macro-32x8/`: **1126.720 × 850.640 µm** (`0.958433 mm²`, 47 pins, 256 bits).
+  The collar is drawn at the array's own pitch (`STEP_X_UM`, 135.14 µm since
+  #581) and tap coordinates; the packager reads the pitch back from the
+  streamed cell arrays (`check_pitches`) and refuses a tap whose via is not
+  wholly on the array metal under it (`require_metal_under`: the `col_sel`
+  lanes, 0.30 µm wide and centred 36.28 µm east of the column origin, moved
+  0.03 µm west when `efuse_ls` narrowed, and a via3 on the old coordinate
+  hung 0.01 µm off its lane, which the foundry deck reports as `V3.3b`).
   Both packages are verified to **0 violations** under stock `gf180mcuD`
   (`metal_top=11K`, `decks=all,-cup`, `run_mode=deep`) KLayout DRC, **match**
   under hierarchical Foundry KLayout `gf180mcu.lvs` (`5LM`, `11K`,
@@ -169,12 +178,12 @@ under pinned klt 0.10.10, the fuse compared by topology only; see
 | File | Role |
 |---|---|
 | `gen_efuse_otp.py` | Generator entry point: the CLI, `build`, hierarchy assembly, fuse verification, export and reporting (#340 split it out of the former single file). Reads the netlist; one cell per subcircuit, named as the subcircuit. The routing itself is drawn by the per-cell router modules below, which `build` calls in dependency order with one shared `Builder`. The working grid stays klt's 0.0005 µm (the 0.005 µm rule grid and the import rescale are stated in source dbu); at the final write `dbu_export.coarsen` exports at the foundry 0.001 µm (#311), the emitted stream is read back, the fuse comparison re-run on it and its actual dbu reported. |
-| `analog_core.py` | The shared core: the SPICE parser, `masters` and `Klt`; the grid and shared routing-layer constants; and `Builder` — leaf generation (MOS from `klt gen mos_array` at the netlist W and L; the fuse as the PDK primitive; the resistors as `klt gen res_array` strips at the netlist's stated `r_length`/`r_width`, see "Resistors" below), implant growth, the placement contract (`footprint`, `place`, `size`) and the shared box/cut/label/stack drawing primitives. |
+| `analog_core.py` | The shared core: the SPICE parser, `masters` and `Klt`; the grid and shared routing-layer constants; and `Builder` — leaf generation (MOS from `klt gen mos_array` at the netlist W and L; the fuse as the PDK primitive; the resistors as `klt gen res_array` strips at the netlist's stated `r_length`/`r_width`, see "Resistors" below), implant growth, the placement contract (`extent`, `footprint`, `place`, `size`: a cell's extent is its bounding box without the layers `klt gen` sizes to the deck, `OVERHANG_LAYERS`, so their reach overhangs the floorplan and moves no cursor, #581) and the shared box/cut/label/stack drawing primitives. |
 | `route_ls.py` | Router module: draws `efuse_ls` (`ls_cell`) — the level-shifter floorplan and its signal, supply and label helpers. |
 | `route_drivers.py` | Draws `efuse_rowdrv` and `efuse_coldrv` from the routed `efuse_ls` and leaf devices. The column driver supplies its rail positions and via-dependent lane ends to the shared row router. |
 | `route_sense.py` | Draws `efuse_comp` and `efuse_sense`. Its `_unit_pins` and `_row_channels` helpers connect pins to tracks above the row and taps to supply rails below it for both cells and `efuse_coldrv`. |
 | `route_array.py` | Router module: draws `efuse_bitcell` and `efuse_row` (`bitcell_cell`, `array_row_cell`, M1–M3) and wires the array top `efuse_otp_array` (`route_array_top`, M2–M5, connecting the rows, as many row drivers, the column drivers and the sense block). `rows` and `cols` are arguments, the netlist's shape (`gen_efuse_otp.array_shape`): 32 × 8 here, 2 × 2 for the demo variant above. |
-| `regen-gds.sh` | Reproduce the files below with the script's own released klt (0.9.2, not the signoff pin: `signoff/README.md`, "Pin") and the pinned PDK (`sim/pdk.json`); `--check` exits 3 on drift and also verifies the sha256 sidecar. `--dir DIR --netlist PATH` generates DIR's stream from another netlist the same way (`design/variant-2x2/run.sh`). After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
+| `regen-gds.sh` | Reproduce the files below with the pinned klt (`signoff/klt-pin.txt` through `signoff/klt.sh`; #581 moved the generator off its own 0.9.2 pin) and the pinned PDK (`sim/pdk.json`); `--check` exits 3 on drift and also verifies the sha256 sidecar. `--dir DIR --netlist PATH` generates DIR's stream from another netlist the same way (`design/variant-2x2/run.sh`). After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
 | `fill_partitions.py` | The density-fill generator (#310): adds COMP/Poly2/Metal1–Metal5 dummy shapes (datatype 4, the layers the PDK density rules count) inside the design extent, respecting every dummy keep-out the native deck checks. Refuses (exit 5) when any of the eight density rules would still fail; writes `fill-array.report.json` / `fill-ctrl.report.json`. See "Density fill (#310)" under DRC. |
 | `fill-array.report.json` | The analog fill report: extent, per-layer drawn/fill/total percentages against each rule's bound, shape counts and the keep-out values used. |
 | `efuse_otp_array.gds` | The committed stream, at 0.001 µm per database unit. Top cell `efuse_otp_array`. Every coordinate of the working layout is even (checked), so the 2:1 coarsening preserves the micron geometry exactly; the fuse cell lands back on the PDK stream's own 0.001 µm grid. |
@@ -200,7 +209,29 @@ layout/lvs.sh                 # rewrite the LVS reports (lvs-ctrl needs the PDK;
 layout/attest.sh              # re-attest afterwards (writes ../signoff/item2-analog.attest.json)
 ```
 
-The filled array hashes to `40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`.
+The filled array hashes to `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
+Re-routing the array at the signoff pin (#581) changed the filled stream from
+`40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`: `klt gen` 0.10.x draws the
+6 V Dualgate 0.11 µm wider per side, the 6 V PMOS Nwell 0.01 µm and the short
+resistor's salicide block 0.51 µm wider across the body, which stopped the
+generator in `bitcell_cell` (the rotated select's drain strap no longer faced
+the fuse out pad). Every floorplan anchor, cursor and size is now taken on a
+cell's extent without those layers (`Builder.extent`, `OVERHANG_LAYERS`), so
+they overhang it instead of moving it; the fuse geometry is unchanged
+(`verify_fuse` guards it). The drawn geometry that moves is the reverse of the
+#376 shifts below, measured on the leaf instances: the three `Mdrv` units in
+`efuse_coldrv` step back west by 0.12/0.30/0.48 µm and `Mrs` by 0.57 µm (the
+cell 0.57 µm narrower, so the array column pitch returns from 135.71 to
+135.14 µm, the top-level stream 4.48 µm narrower east and the row drivers
+0.03 µm further east), the two 6 V PMOS in `efuse_ls` step back 0.09 µm each
+(the cell 0.03 µm narrower east), and the two `ppolyf_u` resistors in
+`efuse_sense` sit 0.22 µm lower in their rows (the salicide block klt gen
+draws past the body is no longer in the footprint). `efuse_bitcell` moves
+nothing but the select's Dualgate, which now overhangs its guard ring by
+0.08 µm (0.20 µm on a 6 V PMOS, where 0.9.2's grown layer reached 0.09 µm);
+the routing follows the pads (all LVS reports still match) and every DRC
+report stays clean. The routed program-current measurement is not carried
+over to this stream (see the program-current path below).
 Top-level array integration (#307: wiring the 32 rows, 32 row drivers, 8 column
 drivers and `efuse_sense` on M2–M5 without modifying any constituent cell, see
 below) changed the filled stream from
@@ -311,19 +342,21 @@ not rail continuity or current capability.
 Both cells are drawn by `route_drivers.py` (`rowdrv_cell`, `coldrv_cell`), not
 by `gen-compose` (the `efuse_ls` section above records why).
 
-**`efuse_rowdrv`** is one `efuse_ls` instance (18.29 × 19.92 µm — `efuse_ls`'s
-bounding box in the committed stream, guard rings included,
-`x = −1.20..17.09 µm`, `y = −1.71..18.21 µm`) at the cell origin with the five
+**`efuse_rowdrv`** is one `efuse_ls` instance (18.26 × 19.92 µm — `efuse_ls`'s
+extent in the committed stream, guard rings included and the layers `klt
+gen` sizes to the deck left out, #581,
+`x = −1.20..17.06 µm`, `y = −1.71..18.21 µm`) at the cell origin with the five
 ports landed as M1 labels on the instance's own pads (`row_sel` = `in`,
 `wl` = `out`, `vdd33`, `vprog`, `vss`); there is nothing else to draw.
 
-**`efuse_coldrv`** (133.71 × 29.55 µm — the cell's bounding box in the committed
-stream, guard rings included, `x = −1.91..131.80 µm`, `y = −3.15..26.40 µm`: the
+**`efuse_coldrv`** (133.14 × 29.55 µm — the cell's extent in the committed
+stream, guard rings included and the layers `klt gen` sizes to the deck left
+out, `x = −1.91..131.23 µm`, `y = −3.15..26.40 µm`: the
 extent `gen_efuse_otp.py` reads as `cd_w`, the wider term of `max(bit_w, cd_w)`
 against the 23.845 µm bitcell, so it sets the column pitch at `cd_w + GAP_UM` =
-135.71 µm): `efuse_ls` at the origin and the twelve MOS devices in one row east
+135.14 µm): `efuse_ls` at the origin and the twelve MOS devices in one row east
 of it, in netlist order (`Mppa Mppb Mnpa Mnpb`, three `Mdrv` units, `Mpra Mprb
-Mnra Mnrb Mpr Mnr Mrs`), 2 µm between bounding boxes. All 13 nets are drawn:
+Mnra Mnrb Mpr Mnr Mrs`), 2 µm between extents. All 13 nets are drawn:
 
 - **`Mdrv` as `m=3`.** `leaf()` still reads only `W` and `L`; `coldrv_cell`
   reads the instance's `m` and places that many copies of the one `Mdrv` leaf
@@ -561,22 +594,22 @@ at the same height as the fuse's `out` pad. All 4 nets are drawn:
   ten via1 cuts on its east strap into M2. A separate nine-cut source
   landing in the array connects directly to the adjacent column return.
 
-**`efuse_row`** (973.815 × 16.27 µm): 8 `efuse_bitcell` instances at the
-column pitch (135.71 µm, set by the wider column driver, so bit lines line
+**`efuse_row`** (969.825 × 16.27 µm): 8 `efuse_bitcell` instances at the
+column pitch (135.14 µm, set by the wider column driver, so bit lines line
 up with `efuse_coldrv`), plus two shared M2 rails drawn in the row: **wl**
 at y = −1.24..−0.82 µm under the bitcells (each gate stub drops into it)
 and **vss** at y = 7.25..7.67 µm through the select row (each bitcell's
 ring-east via1s land on it; the rail clears each fuse's bbox by 2.87 µm, so
 no M2 crosses a fuse). Both rails span the full row and exit west. The
-eight **bl lanes** are the bitcells' own M3 lanes (one per column, 135.71
+eight **bl lanes** are the bitcells' own M3 lanes (one per column, 135.14
 µm apart), crossing the wl rail on M3.
 
 **Pin access points for top-level routing (#307)** (row-cell coordinates;
-column k's bitcell origin is at x = k · 135.71 µm, k = 0 west):
+column k's bitcell origin is at x = k · 135.14 µm, k = 0 west):
 
 | Pin | Where | Shape |
 |---|---|---|
-| `bl[i]` | south edge, x = k · 135.71 + 1.24 µm, y = −1.35 µm | 1.70 µm M3 lane with a label on the fuse M1 pad |
+| `bl[i]` | south edge, x = k · 135.14 + 1.24 µm, y = −1.35 µm | 1.70 µm M3 lane with a label on the fuse M1 pad |
 | `wl` | west edge, y = −1.03 µm | M2 rail end (label `wl` on bitcell 0's gate pad); the row driver sits west of the array. |
 | `vss` | west edge, y = 7.46 µm | M2 rail end (label `vss` on bitcell 0's ring-east tap); shared return. |
 
@@ -666,7 +699,7 @@ would not have shown.
 ## efuse_otp_array top-level routing (#307)
 
 `route_array.py` (`route_array_top`) wires the placed 32 × 8 array top
-(`efuse_otp_array`, bbox −20.89, −122.00 → 1083.68, 699.44 µm) — connecting all
+(`efuse_otp_array`, bbox −20.86, −122.00 → 1079.20, 699.44 µm) — connecting all
 32 `efuse_row` instances (`Xarr[0..31]`, 256 bitcells), 32 `efuse_rowdrv`
 instances (`Xrd[0..31]`), 8 `efuse_coldrv` instances (`Xcd[7..0]`, column `k`
 west-to-east carries index `c = 7 − k` matching `efuse_row`'s pin order) and 1
@@ -698,7 +731,7 @@ Because every constituent cell uses M1–M3 only, M4 and M5 (MetalTop on 5LM
     (`via2` + M3 pad + `via3`) and transition to M5 at y = −4..−2 µm down to
     the south horizontal M4 main buses.
   - **Column `vss` trunks:** eight 10.0 µm vertical M5 trunks (one per column,
-    x = k · 135.71 + 24.0..34.0 µm, directly beside every bitcell's `vss` exit
+    x = k · 135.14 + 24.0..34.0 µm, directly beside every bitcell's `vss` exit
     at +23.475 µm; row `vss` M2 is extended east under column 7) tap every row's
     `vss` rail with 8 stacked via2/via3/via4 cuts, every `efuse_coldrv` with 6
     cuts, `efuse_sense` (col 0) with 4 cuts, and land on the 24.0 µm horizontal
@@ -752,7 +785,18 @@ with each selected program PMOS and the select NMOS body tied to its own
 source, and 10.0296 mA with the PMOS bodies at VPROG and the NMOS body at VSS.
 These are controls, not the binding result.
 
-**Binding result: shortfall.** The gate drivers' level shifters tap rails that
+**Historical since #581.** Everything in this section from here on was
+measured on the array stream sha256
+`40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`, routed
+against `klt gen` 0.9.2. The committed stream was re-routed at the signoff pin
+(#581, column pitch 135.14 µm): its column drivers, and so its program path,
+moved by up to 0.57 µm, and **no routed current has been measured on it**.
+The record is kept unchanged as
+[`program-current.40f7f4cd.json`](program-current.40f7f4cd.json), named for
+the stream it measured, and is not a result for the committed stream; #407
+owns measuring that one.
+
+**Binding result on that stream: shortfall.** The gate drivers' level shifters tap rails that
 also carry program current. With the local supply voltages from the coupled
 solve (row driver 4.44026 V / 0.0332891 V, column driver 4.38195 V /
 0.0596957 V), the word line and column PMOS gate see less drive. The Judge's
@@ -763,8 +807,9 @@ high interconnect gives **10.0433 mA** with source-tied bodies and
 repository has not yet reproduced it, and the 256-address, 135-point PVT and
 nominal-interconnect sweeps have **not** been rerun with local driver supplies.
 Those claims are open against #407 and no pass is asserted for them.
-CI (`scripts/ci/check_report_inputs.py`) requires `program-current.json` to
-record this local-tap case and rejects a pass label while it is below 10 mA.
+CI (`scripts/ci/check_report_inputs.py`) requires a
+`layout/program-current.json` to name the delivered array and to record this
+local-tap case, and rejects a pass label while it is below 10 mA.
 On the ideal-supply control the original geometry measured 9.27576 mA nominal and 7.11335 mA high with
 the same contact model. The 4 µm select negative control gives 1.04492 mA.
 The model adds contacts on both sides of the 260 Ω fuse and uses the
@@ -772,8 +817,10 @@ archived static transistor bench. Fuse-aware LVS now matches (`lvs-array.report.
 (#61) remains necessary to resolve the physical well and substrate paths.
 CI binds the current diagnostic to the delivered array GDS by its raw
 SHA-256. If the array changes before a new sweep is available, retain and
-cite the previous result as historical with its measured GDS digest.
-[Stream-bound result and multiport resistances](program-current.json) ·
+cite the previous result as historical with its measured GDS digest, which
+is what #581 did above: there is no `program-current.json` until a sweep of
+the committed stream exists.
+[Historical result and multiport resistances](program-current.40f7f4cd.json) ·
 [Extraction source and replay](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185378755)
 
 ## Array supply ties and physical fault controls
@@ -1189,17 +1236,17 @@ standalone `klayout -b -r gf180mcu.drc` run.
 | | Array | Controller |
 |---|---|---|
 | Stream / top | `layout/efuse_otp_array.gds` / `efuse_otp_array` | `layout/efuse_otp_ctrl.gds` / `efuse_otp_ctrl` |
-| sha256 | `7657f02a2e9b0c291112b6f57b0bbc1004616666ffcf52f6b1a08c0e08e22a31` | `b80bfb50d000e21b7816da70e221111c7a7d0ef67d21d3379e60022fd70cbf5f` |
-| Extent (µm) | −20.89, −122.00 → 1083.68, 699.44 (907 338.0 µm²) | 0, 0 → 165.355, 165.355 (27 342 µm²) |
+| sha256 | `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53` | `b80bfb50d000e21b7816da70e221111c7a7d0ef67d21d3379e60022fd70cbf5f` |
+| Extent (µm) | −20.86, −122.00 → 1079.20, 699.44 (903 633.3 µm²) | 0, 0 → 165.355, 165.355 (27 342 µm²) |
 | PDK variant / deck options | `gf180mcuC`, `decks=all`, `threads=1` | `gf180mcuD`, `decks=all`, `threads=1` |
-| DCF.1b COMP | 0 markers, ratio 46.47 % | 0 markers, ratio 25.27 % |
-| PL.8 Poly2 | 0 markers, ratio 53.16 % | 0 markers, ratio 26.21 % |
-| M1.4 | 0 markers, ratio 59.66 % | 0 markers, ratio 40.38 % |
-| M2.4 | 0 markers, ratio 35.57 % | 0 markers, ratio 35.13 % |
-| M3.4 | 0 markers, ratio 60.06 % | 0 markers, ratio 33.77 % |
-| M4.4 | 0 markers, ratio 60.90 % | 0 markers, ratio 66.94 % |
-| M5.4 | 0 markers, ratio 66.73 % | 0 markers, ratio 73.88 % |
-| MT.3 | 0 markers, ratio 66.73 % | 0 markers, ratio 73.88 % |
+| DCF.1b COMP | 0 markers, ratio 45.57 % | 0 markers, ratio 25.27 % |
+| PL.8 Poly2 | 0 markers, ratio 52.06 % | 0 markers, ratio 26.21 % |
+| M1.4 | 0 markers, ratio 59.72 % | 0 markers, ratio 40.38 % |
+| M2.4 | 0 markers, ratio 33.72 % | 0 markers, ratio 35.13 % |
+| M3.4 | 0 markers, ratio 58.52 % | 0 markers, ratio 33.77 % |
+| M4.4 | 0 markers, ratio 59.27 % | 0 markers, ratio 66.94 % |
+| M5.4 | 0 markers, ratio 66.65 % | 0 markers, ratio 73.88 % |
+| MT.3 | 0 markers, ratio 66.65 % | 0 markers, ratio 73.88 % |
 
 **Third Metal2 pass (#365, before the array placement change in #376).**
 Both streams were the generators' output with the third

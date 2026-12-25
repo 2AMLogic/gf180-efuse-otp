@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Regression test: rows place and space leaves on the grown extent (#367, #376, #380).
+"""Regression test: rows place and space leaves on the grown extent (#367, #376, #380),
+and never on the layers klt gen sizes to the deck (#581).
 
 _row_place_all, coldrv_cell's leaf loop and Builder.size() must place on and
-step on the same (grown) bbox, so a leaf whose implants grow_mv_pmos_wells /
+step on the same (grown) extent, so a leaf whose implants grow_mv_pmos_wells /
 grow_resistor_implants widened keeps GAP_UM of grown separation from its
 neighbour even when the two leaves' overhangs differ (#376: an ungrown leaf
 followed by a grown one used to lose the grown leaf's west overhang from the
 gap; #380: coldrv_cell's own cursor carried the same arithmetic with no test,
-and Builder.size() still handed out a pre-growth width). Synthetic in-memory
-leaves, no PDK and no klt:
+and Builder.size() still handed out a pre-growth width). OverhangLayers: the
+extent is taken without Builder.OVERHANG_LAYERS, whose reach klt gen 0.10.x
+moved. Synthetic in-memory leaves, no PDK and no klt:
 
     . signoff/klt.sh && klt_python -I -m unittest discover \
         -s layout -p 'test_row_cell.py' -v
@@ -196,6 +198,77 @@ class ColdrvGrownExtent(unittest.TestCase):
                   if inst.cell.name.startswith("leaf")]
         self.assertCountEqual(leaves, ["leaf0", "leaf0", "leaf0", "leaf1"])
         self._assert_gap(row)
+
+
+class OverhangLayers(unittest.TestCase):
+    """The layers `klt gen` sizes to the deck's enclosure and area rules
+    (Builder.OVERHANG_LAYERS: the 6 V Nwell and Dualgate, the resistor
+    salicide block) are no part of a cell's extent (#581). From klt 0.10.x
+    the Dualgate is 0.11 um wider per side and a short resistor's salicide
+    block is wider across the body; those must overhang the floorplan, not
+    move it: place()
+    anchors on the extent without them (rotated or not, x and y) and the row
+    cursors step on its width, so a leaf's ports keep their positions
+    whatever those layers reach (the bitcell's rotated select stopped
+    facing the fuse pad when its bbox grew with the Dualgate)."""
+
+    OVERHANG = Builder.OVERHANG_LAYERS[1]  # Dualgate
+
+    def _builder(self, overhang_um):
+        b = Builder(None, None, {"row": [
+            {"name": "XM1", "kind": "x", "master": "m"},
+            {"name": "XM2", "kind": "x", "master": "m"}]})
+        b.layout.layer(*LAYER)
+        b.layout.layer(*self.OVERHANG)
+        made = []
+
+        def leaf(subckt, inst):
+            cell = b.layout.create_cell(f"leaf{len(made)}")
+            cell.shapes(b.layout.find_layer(*LAYER)).insert(kdb.Box(0, 0, 20000, 10000))  # 10 x 5 um
+            if overhang_um:
+                o = round(overhang_um / DBU_UM)
+                cell.shapes(b.layout.find_layer(*self.OVERHANG)).insert(
+                    kdb.Box(-o, -o, 20000 + o, 10000 + o))
+            b.reports[f"{subckt}__{inst['name'][1:]}"] = {"ports": []}
+            made.append(cell)
+            return cell
+
+        b.leaf = leaf
+        return b
+
+    def test_overhang_layers_are_the_generator_sized_ones(self):
+        self.assertEqual(Builder.OVERHANG_LAYERS, ((21, 0), (55, 0), (49, 0)))
+
+    def test_extent_is_the_bbox_without_the_overhang_layers(self):
+        b = self._builder(1.0)
+        leaf = b.leaf("row", {"name": "XM1"})
+        self.assertEqual(b.extent(leaf), kdb.Box(0, 0, 20000, 10000))
+        self.assertNotEqual(leaf.bbox(), b.extent(leaf))
+
+    def test_row_places_the_same_whatever_the_overhang(self):
+        rows = []
+        for overhang_um in (0.0, 1.0):
+            b = self._builder(overhang_um)
+            cell = b.layout.create_cell("placed")
+            units = _row_place_all(b, cell, "row")
+            li = cell.layout().find_layer(*LAYER)
+            boxes = sorted(kdb.Region(u["child"].begin_shapes_rec(li)).transformed(inst.trans).bbox()
+                           for u, inst in zip(units, cell.each_inst()))
+            rows.append(([u["w"] for u in units], [(bb.left, bb.bottom) for bb in boxes]))
+        self.assertEqual(rows[0], rows[1])
+        (w, _), ((x0, _), (x1, _)) = rows[0]
+        self.assertGreaterEqual((x1 - (x0 + round(w / DBU_UM))) * DBU_UM, GAP_UM - 1e-9)
+
+    def test_rotated_placement_anchors_on_the_extent(self):
+        placed = []
+        for overhang_um in (0.0, 1.0):
+            b = self._builder(overhang_um)
+            leaf = b.leaf("row", {"name": "XM1"})
+            parent = b.layout.create_cell("placed")
+            placed.append(b.place(parent, leaf, 10.0, 20.0, rot=2))
+        self.assertEqual(placed[0], placed[1])
+        dx, dy = placed[0]
+        self.assertEqual((round(dx / DBU_UM), round(dy / DBU_UM)), (40000, 50000))
 
 
 class SizeGuard(unittest.TestCase):

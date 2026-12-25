@@ -184,7 +184,7 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
 
     # gf180mcu's full deck requires the exported stream at 0.001 um per
     # database unit (its DBU rule; issue #311). The working grid stays at
-    # klt's 0.0005 um -- the 0.005 um rule grid and the import rescale above
+    # 0.0005 um -- the 0.005 um rule grid and the import rescale above
     # are stated in source dbu -- and the coarsening happens at the final
     # write: every coordinate the stream stores is even (checked; an odd one
     # is fatal), so 2:1 preserves the micron geometry exactly.
@@ -235,14 +235,21 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
                          "The minimum is 10.8722 mA at ss / 125 C / vdd33 2.97 V / "
                          "vprog 4.5 V / 260 ohm, a 0.8722 mA margin over A2. "
                          "This is the schematic record with an assumed 20 ohm route "
-                         "resistance, not the routed result. For the routed layout, the "
-                         "binding result of record is a shortfall: 9.97635 mA at the "
-                         "high-interconnect corner with local driver supplies, 23.65 uA "
-                         "below the 10 mA target. It is a reviewer-measured replay the "
-                         "repository has not yet reproduced. The 256-address sweep, the "
-                         "135-point PVT sweep and the nominal interconnect corner have "
-                         "not been rerun with local supplies. See "
-                         "layout/program-current.json (driver_supply_model) and issue #407.",
+                         "resistance, not the routed result. The routed layout has no "
+                         "measurement on this stream: it was re-routed at the signoff "
+                         "pin (#581, the column pitch moved from 135.71 to 135.14 um). "
+                         "The routed result of record -- a shortfall of 9.97635 mA at "
+                         "the high-interconnect corner with local driver supplies, "
+                         "23.65 uA below the 10 mA target, from a reviewer-measured "
+                         "replay the repository has not yet reproduced -- was "
+                         "extracted from the previous stream, sha256 "
+                         "40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841. "
+                         "It is kept as historical in "
+                         "layout/program-current.40f7f4cd.json and is not a result "
+                         "for this stream; issue #407 owns measuring it again here. "
+                         "The 256-address sweep, the 135-point PVT sweep and the "
+                         "nominal interconnect corner have not been run with local "
+                         "supplies on either stream.",
             "current_limits": "GF180 design manual section 14.2, tables 14.3-14.4 "
                               "(https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_2.html). "
                               "At 125 C the unidirectional limits are 0.67 mA/um for M1-M4, "
@@ -278,7 +285,8 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
             ],
             "finding": VARIANT_FINDING.format(**shape) if variant else
                        "Issue #407 records the full-array address survey and routed selected-cell "
-                       "current diagnosis. Program MOS fingers have 15 drawn diffusion contacts each. Fuse-aware array LVS is layout/lvs-array.report.json; PEX is tracked in #61.",
+                       "current diagnosis, both measured on the previous stream (see 'simulated'). "
+                       "Program MOS fingers have 15 drawn diffusion contacts each. Fuse-aware array LVS is layout/lvs-array.report.json; PEX is tracked in #61.",
         },
         "resistors": {"device": "ppolyf_u",
                       "rsh_ohm_sq": RSH_PPOLYF_U,

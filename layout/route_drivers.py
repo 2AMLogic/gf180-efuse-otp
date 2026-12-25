@@ -61,7 +61,8 @@ def coldrv_cell(b, subckt):
     cell = b.layout.create_cell(subckt)
     ls, lp = b.cells["efuse_ls"], b.ls_ports
     cell.insert(kdb.CellInstArray(ls.cell_index(), kdb.Trans(0, 0)))
-    lsr, lst = ls.bbox().right * DBU_UM, ls.bbox().top * DBU_UM
+    lsb = b.extent(ls)
+    lsr, lst = lsb.right * DBU_UM, lsb.top * DBU_UM
     net_pins, taps = {}, []  # net -> [(lane_x, y0, has_m2_pad)]; [(net, x, y, with_pad)]
     label_at = {}
 
@@ -99,7 +100,7 @@ def coldrv_cell(b, subckt):
             b.add_program_diffusion_contacts(child, rep["ports"])
         for k in range(int(inst["params"].get("m", "1"))):
             units.append((inst["name"], inst, child, rep, x, k))
-            x = gs(x + child.bbox().width() * DBU_UM + GAP_UM + 0.01)
+            x = gs(x + b.extent(child).width() * DBU_UM + GAP_UM + 0.01)
     rail_x = {n: [] for n in SUPPLY}
     mdrv_straps = []
     for iname, inst, child, rep, col, k in units:

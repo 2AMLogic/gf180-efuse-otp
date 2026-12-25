@@ -163,7 +163,7 @@ class Test(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("passes vacuously", out)
 
-    def test_real_tree_gates_fortyseven_reports(self):
+    def test_real_tree_gates_fortysix_reports(self):
         problems, gated, skipped, _ = cri.check(REPO_ROOT)
         self.assertEqual(problems, [])
         # The 24 the old non-recursive glob reached, plus
@@ -179,8 +179,11 @@ class Test(unittest.TestCase):
         # runset probe, plus the CUP census (#540),
         # layout/drc-die-top.cup-census.report.json, on the same stream, plus
         # the 8 x 8 variant's six under layout/variant-8x8/: pnr-report.json,
-        # drc-array{,.native} and the three fuse-aware LVS reports.
-        self.assertEqual(gated, 47)
+        # drc-array{,.native} and the three fuse-aware LVS reports, minus the
+        # program-current diagnostic (#581): the delivered array was
+        # re-routed and has none, and the previous stream's record is kept
+        # digest-named, where nothing gates it.
+        self.assertEqual(gated, 46)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
         # (generator report), die_top.report.json (#468 generator report), plus
         # the fill-*.report.json files, whose input is the generators' unwritten

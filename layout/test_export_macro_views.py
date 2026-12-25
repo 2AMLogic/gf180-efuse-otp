@@ -161,5 +161,66 @@ class ExportMacroViewsTest(unittest.TestCase):
                 )
 
 
+class CheckPitches(unittest.TestCase):
+    """The collar is drawn at STEP_X_UM / STEP_Y_UM, the pitches the stream
+    arrays its column drivers and bit rows at (#581 moved the column pitch).
+    `check_pitches` reads them back from the stream: the stated ones pass,
+    another pitch is refused, and a single row or column carries none to read."""
+
+    def _top(self, pitch_x_um, pitch_y_um, cols, rows):
+        self.ly = ly = kdb.Layout()  # on the case: a Cell does not keep its Layout alive
+        ly.dbu = 0.001
+        top = ly.create_cell(emv.MACRO)
+        drv, row = ly.create_cell("efuse_coldrv"), ly.create_cell("efuse_row")
+        top.insert(kdb.CellInstArray(drv.cell_index(), kdb.Trans(), kdb.Vector(),
+                                     kdb.Vector(round(pitch_x_um / ly.dbu), 0), 1, cols))
+        top.insert(kdb.CellInstArray(row.cell_index(), kdb.Trans(),
+                                     kdb.Vector(0, round(pitch_y_um / ly.dbu)), kdb.Vector(), rows, 1))
+        return top
+
+    def test_the_stated_pitches_pass(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=8, rows=32)
+        emv.check_pitches(top)
+
+    def test_another_column_pitch_is_refused(self):
+        top = self._top(emv.STEP_X_UM + 0.57, emv.STEP_Y_UM, cols=2, rows=2)
+        with self.assertRaisesRegex(ValueError, "efuse_coldrv is arrayed at"):
+            emv.check_pitches(top)
+
+    def test_another_row_pitch_is_refused(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM + 0.5, cols=2, rows=8)
+        with self.assertRaisesRegex(ValueError, "efuse_row is arrayed at"):
+            emv.check_pitches(top)
+
+    def test_a_single_row_or_column_carries_no_pitch(self):
+        top = self._top(emv.STEP_X_UM + 0.57, emv.STEP_Y_UM + 0.5, cols=1, rows=1)
+        emv.check_pitches(top)
+
+
+class RequireMetalUnder(unittest.TestCase):
+    """A tap onto existing metal must be wholly on it: the col_sel lanes
+    stepped 0.03 um west when the array was re-routed (#581) and a via3 on the
+    old coordinate hung 0.01 um off its lane, which the foundry deck reports
+    as a via-rule marker naming no cause. The lane here is the committed
+    col_sel Metal3 lane of a column, 0.30 um wide."""
+
+    def _cell(self):
+        self.ly = ly = kdb.Layout()  # on the case: a Cell does not keep its Layout alive
+        ly.dbu = 0.001
+        cell = ly.create_cell(emv.MACRO)
+        cell.shapes(ly.layer(*emv.LAYER_MAP["Metal3"])).insert(
+            kdb.DBox(36.13, -24.4, 36.43, -7.06).to_itype(ly.dbu))
+        return cell
+
+    def test_a_tap_wholly_on_the_metal_passes(self):
+        cell = self._cell()
+        emv.require_metal_under(cell, cell.layout().layer(*emv.LAYER_MAP["Metal3"]), 36.28, -22.0, "col_sel")
+
+    def test_a_tap_hanging_off_the_metal_is_refused(self):
+        cell = self._cell()
+        with self.assertRaisesRegex(ValueError, "col_sel: its tap at \\(36.31, -22.0\\) is not wholly"):
+            emv.require_metal_under(cell, cell.layout().layer(*emv.LAYER_MAP["Metal3"]), 36.31, -22.0, "col_sel")
+
+
 if __name__ == "__main__":
     unittest.main()
