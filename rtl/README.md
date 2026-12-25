@@ -135,11 +135,19 @@ rtl/variant-2x2/run.sh --check   # netlist compared as rtl/regen-gl.sh --check d
 
 `rtl/variant-2x2/synth-request.json` is `synth-request.json` with those
 parameters and `../efuse_otp_ctrl.v` as its source, through the same gate as
-`regen-gl.sh`. The mapped netlist `rtl/variant-2x2/efuse_otp_ctrl.gl.v` (785
-lines; Yosys 0.67+post, klt 0.9.2) has 131 instances, 20 of them `dffq_1`, and
-33 tie cells; zero latches, byte-identical across two runs. `addr_ok` maps to
-a constant 1: with `AW` 2 the four addresses fill the address space, so the
-out-of-range rejection has nothing to reject at these parameters.
+`regen-gl.sh`. The mapped netlist `rtl/variant-2x2/efuse_otp_ctrl.gl.v` (649
+lines; Yosys 0.67+post, klt 0.10.10) has 98 instances, 20 of them `dffq_1`, and
+no tie cells; zero latches. With `AW` 2 the four addresses fill the address
+space, so the out-of-range rejection has nothing to reject at these parameters
+and `addr_ok` is constant-folded away.
+
+klt 0.10.10 removes the constant nets that 0.9.2 kept behind tie cells
+(`addr_ok` and the `k[31:0]` loop index, 33 tie cells in each of the three
+netlists). Flip-flop counts are unchanged (56 at 32 x 8, 32 at 8 x 8, 20 at
+2 x 2). A throwaway co-simulation on the PDK cell models (#577; not a
+committed testbench) ran the RTL, the 0.9.2 netlist and the 0.10.10 netlist
+side by side for 400,000 random cycles at each of the three sizes, with no
+output difference.
 
 ## Sibling reuse decision
 

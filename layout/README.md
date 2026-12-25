@@ -10,13 +10,14 @@ analog partition is below.
 |---|---|
 | `pnr-request.json` | The `klt place-and-route` request: `gf180mcu_fd_sc_mcu7t5v0`, 40 % utilization, 10 µm core margin, PDN by platform recipe (`power.preset: gf180mcu_7t_6M`; see DRC below), `power.tapcell.distance_um` 15, I/O pins on Metal3 (horizontal) / Metal2 (vertical), `target_stage: route`, seed 1, `portable_paths`. The straps and connects were spelled out by hand until #154, for klt 0.8.0, whose preset emitted `-split_cuts {Metal3 0.128}`; the pinned 0.9.0 preset carries `split_cuts: null`, so the hand copy was redundant. `power.preset` and explicit `power.straps` are mutually exclusive, which is why the override had to be a full copy rather than a patch. |
 | `pnr.sh` | Stages the P&R response, checks the route and antenna counts and PDN, exports at 0.001 µm, then applies density fill. After all checks pass it publishes the response, as-built netlist, filled GDS, checksum and `fill-ctrl.report.json`. `--check` verifies the input hashes, GDS checksum and database unit. `--check --rerun` also replays P&R. |
-| `pnr-report.json` | Committed `--format json` response. Route stage reached, 0 route DRC and 0 antenna violations, `power.pdn: true`, `power.preset: gf180mcu_7t_6M`, `power.connects_overridden: false`, `power.connects[].split_cuts: null`, `power.tapcell_master: gf180mcu_fd_sc_mcu7t5v0__filltie`, `power.placed.tapcells: 171`, `def_net_names.single_pin_markers: 33` with no unresolved single-pin nets. It stays the verbatim response and is truthful about the flow's own intermediate stream: `gds_dbu_um: 0.0005`, `gds_path` in the gitignored `layout/.klt/` scratch — not the committed stream, which carries density fill after the DBU export. |
+| `pnr-report.json` | Committed `--format json` response. Route stage reached, 0 route DRC and 0 antenna violations, `power.pdn: true`, `power.preset: gf180mcu_7t_6M`, `power.connects_overridden: false`, `power.connects[].split_cuts: null`, `power.tapcell_master: gf180mcu_fd_sc_mcu7t5v0__filltie`, `power.placed.tapcells: 166`, `def_net_names.single_pin_markers: 0` with no unresolved single-pin nets. It stays the verbatim response and is truthful about the flow's own intermediate stream: `gds_dbu_um: 0.0005`, `gds_path` in the gitignored `layout/.klt/` scratch — not the committed stream, which carries density fill after the DBU export. |
 | `dbu_export.py` | The checked final export at the foundry database unit, shared by both partitions (#311): gf180mcu's `geom.rb` requires 0.001 µm and klt's working grid is 0.0005 µm (`klt gen`, #5721), while klt 0.9.2's `output_dbu_um` refines only (#4482). Every integer the stream stores must be even — an odd one fails with its cell and layer and nothing is published. The one exception, `--pin-markers`: the P&R single-pin net markers (2-DBU boxes carrying their DEF net name in GDS property 1) are re-drawn on the target grid inside the remaining metal of their layer, each checked for coverage. `--assert-dbu` reads a stream and fails unless it declares the target unit. |
-| `efuse_otp_ctrl.gds` | Routed GDS (standard-cell GDS views merged in by klt), exported by `dbu_export.py` at 0.001 µm per database unit: 33 odd single-pin markers re-drawn inside their pin metal, the other 357 markers and 2620 named routing paths halved exactly, preserving the routed metal. The final stream also contains the dummy layers from `fill_partitions.py`. Its sha256 is in `efuse_otp_ctrl.gds.sha256`; the sidecar and `pnr.attest.json` are what identify the final stream, the response above the intermediate one. |
+| `efuse_otp_ctrl.gds` | Routed GDS (standard-cell GDS views merged in by klt), exported by `dbu_export.py` at 0.001 µm per database unit: coordinates halved exactly, preserving the routed metal (klt 0.10.10 writes no single-pin net markers, so none is re-drawn). The final stream also contains the dummy layers from `fill_partitions.py`. Its sha256 is in `efuse_otp_ctrl.gds.sha256`; the sidecar and `pnr.attest.json` are what identify the final stream, the response above the intermediate one. |
 | `efuse_otp_ctrl.asbuilt.v` | `verilog_path` output: the as-built gate-level netlist (CTS buffers, resizes, antenna diodes included). This, not `rtl/efuse_otp_ctrl.gl.v`, is the reference for the controller LVS run. |
-| `attest.sh` | Writes both T1 item 2 envelopes with the pinned klt's own producer, `klt signoff --attest 2 --input <stream>`: `pnr.attest.json` (digital) and `../signoff/item2-analog.attest.json` (analog). `--check` re-attests and fails (exit 3) if either committed envelope has drifted. The digital regeneration claim is a geometry digest, read from `klt stats --format json`'s `geometry_digest`; every field is the producer's. |
+| `attest.sh` | Writes both T1 item 2 envelopes with the pinned klt's own producer, `klt signoff --attest 2 --input <stream>`: `pnr.attest.json` (digital) and `../signoff/item2-analog.attest.json` (analog). `--check` re-attests and fails (exit 3) if either committed envelope has drifted. The digital regeneration claim is a geometry digest, read from `klt stats --geometry-digest --format json`'s `geometry_digest`; every field is the producer's. |
 | `efuse_otp_ctrl.def` | Routed controller DEF from the same P&R run. The three standalone STA requests read it directly. [Timing replay and input hash](../sta/README.md) |
 | `pnr.attest.json` | The T1 item 2 (digital) envelope: `klt signoff --attest 2` bound to the routed GDS (readable, non-empty top cell, dbu on grid), with a `layout/pnr.sh` regeneration claim (geometry digest, so GDS write times do not matter). |
+| `export_ctrl_views.sh` | Writes the controller's `efuse_otp_ctrl.lef` and `.lib` in the two hard-macro packages from the committed routed DEFs with OpenROAD (tt_025C_3v30, 100 ns, placement-estimated wire RC). `--check` exits 3 on drift. |
 | `lvs.sh` | Runs `klt lvs` with the pinned klt (`signoff/klt-pin.txt`) on `efuse_otp_ctrl.gds` against `efuse_otp_ctrl.asbuilt.v` and keeps the JSON report as found. `--check` re-hashes the stream, the netlist and the deck against the committed report; `--rerun` re-runs the compare — klt's own rerun for the analog parts, and for `lvs-ctrl` a fresh portable regeneration from the same shared request diffed against the committed evidence with the pinned klt's verdict-field rules (its report records `reference_conversion.pdk_root` as the `$PDK_ROOT` token, which pinned klt's own rerun resolves as a cwd-relative path, klayout-tools#7589). Checks leave the committed reports untouched. The gate-level reference resolves each standard cell's pin order from the library's own spice/cdl under `<PDK_ROOT>/gf180mcuD/libs.ref` (`PDK_ROOT`, default `~/.ciel`, passed to klt as `reference.pdk_root` and re-resolved from the environment at replay, so a relocated root verifies too), so CI (which installs no PDK) cannot run it. |
 | `lvs-ctrl.report.json` | Committed `--format json` LVS report (T1 item 4, digital): `status: match`, `power_connectivity.status: match` — see "LVS" below. |
 | `erc.sh` | Runs `klt erc` with the pinned klt on `efuse_otp_ctrl.gds` with `erc-ctrl.spec.json` (T1 item 11, digital), `--findings-only --omit-antenna-tables --deck gf180mcu`, and keeps the JSON report as found. `--check` re-hashes the stream, the spec and the deck against the committed report (`--rerun` re-runs the finding pass; the report does not echo `--top`, which replays only because the stream has a single top cell). `--negative-control` drops the Metal4 strap layer (and the vias naming it) from a scratch copy of the spec and requires both supplies to fragment. Needs no PDK and no OpenROAD — CI runs both. |
@@ -58,14 +59,15 @@ Needs `openroad` on `PATH` and the gf180mcuD PDK (`PDK_ROOT`, default `~/.ciel`)
 post-route steps (`spec/demo-variant.md`; decision 0009 records it as a variant and does not change the spec row, so
 none of it is cited under `signoff/`). `variant-2x2/pnr-request.json` is
 `pnr-request.json` with one change, `utilization_pct` 30 instead of 40: at
-40 % the 131-cell netlist derives an 87.84 µm core height and klt refuses the
+40 % the 131-cell netlist mapped by klt 0.9.2 derives an 87.84 µm core height and klt refuses the
 floorplan, because the `gf180mcu_7t_6M` preset's Metal5 strap pair needs
 94.08 µm (`offset_um` 44.8 plus 49.28 for the stripe pair). At 30 % the core
-is 9878.4 µm² (38.2 % placed) in a 121.43 µm square die (DIEAREA 242860 ×
-242860 DBU at 2000 DBU/µm; the 32 × 8 die is 165.355 µm), with the same PDN
+of the current 98-cell netlist (klt 0.10.10) is 9061.79 µm² (38.2 % placed) in
+a 116.55 µm square die (DIEAREA 233100 × 233100 DBU at 2000 DBU/µm; the
+32 × 8 die is 162.845 µm); the 40 % floorplan was not retried on it, with the same PDN
 preset, `power.tapcell.distance_um` 15, seed 1 and I/O layers. Route stage
-reached, 0 route DRC, 0 antenna violations, `power.pdn: true`, 81 tapcells,
-50 endcaps, 413 fillers, 33 single-pin markers and 17 pins (all 15 signal
+reached, 0 route DRC, 0 antenna violations, `power.pdn: true`, 78 tapcells,
+48 endcaps, 325 fillers, no single-pin markers and 17 pins (all 15 signal
 pins on the north edge; the 32 × 8 puts its 57 on the south). `pnr-report.json`
 is the verbatim response; `efuse_otp_ctrl.gds` is the 0.001 µm export after
 density fill (`fill-ctrl.report.json`, all seven rules pass), sha256 in the
@@ -159,8 +161,8 @@ netlist `design/efuse_otp_array.spice`. All eight cells of the analog hierarchy
 are routed: `efuse_ls`, `efuse_rowdrv`, `efuse_coldrv`, `efuse_comp` and
 `efuse_sense` (LVS `match`; see "efuse_ls routing", "efuse_rowdrv /
 efuse_coldrv routing" and "efuse_comp / efuse_sense routing" below), plus
-`efuse_bitcell`, `efuse_row` and the array top `efuse_otp_array` (LVS probes
-whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
+`efuse_bitcell`, `efuse_row` and the array top `efuse_otp_array` (LVS `match`
+under pinned klt 0.10.10, the fuse compared by topology only; see
 "efuse_bitcell / efuse_row routing", "efuse_otp_array top-level routing" and
 "efuse_otp_array LVS probe & PDK runset probe" below).
 
@@ -172,7 +174,7 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `route_drivers.py` | Draws `efuse_rowdrv` and `efuse_coldrv` from the routed `efuse_ls` and leaf devices. The column driver supplies its rail positions and via-dependent lane ends to the shared row router. |
 | `route_sense.py` | Draws `efuse_comp` and `efuse_sense`. Its `_unit_pins` and `_row_channels` helpers connect pins to tracks above the row and taps to supply rails below it for both cells and `efuse_coldrv`. |
 | `route_array.py` | Router module: draws `efuse_bitcell` and `efuse_row` (`bitcell_cell`, `array_row_cell`, M1–M3) and wires the array top `efuse_otp_array` (`route_array_top`, M2–M5, connecting the rows, as many row drivers, the column drivers and the sense block). `rows` and `cols` are arguments, the netlist's shape (`gen_efuse_otp.array_shape`): 32 × 8 here, 2 × 2 for the demo variant above. |
-| `regen-gds.sh` | Reproduce the files below with the pinned klt (`signoff/klt-pin.txt`) and PDK (`sim/pdk.json`); `--check` exits 3 on drift and also verifies the sha256 sidecar. `--dir DIR --netlist PATH` generates DIR's stream from another netlist the same way (`design/variant-2x2/run.sh`). After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
+| `regen-gds.sh` | Reproduce the files below with the script's own released klt (0.9.2, not the signoff pin: `signoff/README.md`, "Pin") and the pinned PDK (`sim/pdk.json`); `--check` exits 3 on drift and also verifies the sha256 sidecar. `--dir DIR --netlist PATH` generates DIR's stream from another netlist the same way (`design/variant-2x2/run.sh`). After density fill, `order_gds.py` sorts complete GDSII boundary elements within each consecutive run. This makes contact and fill polygon order reproducible across KLayout builds. |
 | `fill_partitions.py` | The density-fill generator (#310): adds COMP/Poly2/Metal1–Metal5 dummy shapes (datatype 4, the layers the PDK density rules count) inside the design extent, respecting every dummy keep-out the native deck checks. Refuses (exit 5) when any of the eight density rules would still fail; writes `fill-array.report.json` / `fill-ctrl.report.json`. See "Density fill (#310)" under DRC. |
 | `fill-array.report.json` | The analog fill report: extent, per-layer drawn/fill/total percentages against each rule's bound, shape counts and the keep-out values used. |
 | `efuse_otp_array.gds` | The committed stream, at 0.001 µm per database unit. Top cell `efuse_otp_array`. Every coordinate of the working layout is even (checked), so the 2:1 coarsening preserves the micron geometry exactly; the fuse cell lands back on the PDK stream's own 0.001 µm grid. |
@@ -183,9 +185,9 @@ whose every discrepancy under pinned klt 0.9.2 is the missing fuse model; see
 | `drc-comp.report.json`, `drc-sense.report.json` | The same for the routed `efuse_comp` and `efuse_sense` cells (tops of this stream); `status: clean`. |
 | `drc-bitcell.report.json`, `drc-row.report.json` | The same for the routed `efuse_bitcell` and `efuse_row` cells (tops of this stream); `status: clean`. |
 | `lvs-rowdrv.report.json`, `lvs-coldrv.report.json` | Committed `klt lvs` reports of the routed `efuse_rowdrv` and `efuse_coldrv` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` — see "efuse_rowdrv / efuse_coldrv LVS" below. |
-| `lvs-bitcell.report.json`, `lvs-row.report.json` | Committed `klt lvs` reports of the routed `efuse_bitcell` and `efuse_row` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: mismatch`, every discrepancy the missing fuse model on the fuse's own two nets — see "efuse_bitcell / efuse_row LVS probes" below. |
+| `lvs-bitcell.report.json`, `lvs-row.report.json` | Committed `klt lvs` reports of the routed `efuse_bitcell` and `efuse_row` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` with the fuse as a two-terminal device (under klt 0.9.2, which has no fuse model, both were `mismatch`) — see "efuse_bitcell / efuse_row LVS probes" below. |
 | `lvs-array.report.json` | Committed fuse-aware `klt lvs` report of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/check_fuse_lvs.py` with released `klayout-tools==0.10.9`; `status: match`, 485/485 nets and 876/876 devices paired including 256 eFuses, `power_connectivity.status: unchecked` — cited for item 4 (analog) and as the LVS member of `11.analog`; see "Fuse-aware LVS" below. |
-| `lvs-array-probe.report.json` | Committed pinned-klt top-level `klt lvs` probe of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: mismatch` (separately named probe, not cited), every discrepancy accounted to the 256 missing fuse instances merging each column's 32 internal `n` nets onto `bl[0..7]` — see "efuse_otp_array LVS probe & PDK runset probe" below. |
+| `lvs-array-probe.report.json` | Committed pinned-klt top-level `klt lvs` probe of the routed `efuse_otp_array` against `.TOP` of `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: match` (separately named probe, not cited), 485/485 nets and 876/876 devices paired including 256 eFuses — see "efuse_otp_array LVS probe & PDK runset probe" below. |
 | `lvs-ls.report.json` | Committed `klt lvs` report of the routed `efuse_ls` cell against its `.subckt` in `design/efuse_otp_array.spice`, written by `layout/lvs.sh`; `status: match` — see "efuse_ls LVS" below. |
 | `lvs-comp.report.json`, `lvs-sense.report.json` | Committed `klt lvs` reports of the routed `efuse_comp` and `efuse_sense` cells against their `.subckt`s, written by `layout/lvs.sh`; both `status: match` — see "efuse_comp / efuse_sense LVS" below. |
 | `demo_variant_size.py` | Sizes small-array variants of the array top from the committed reports (stdlib only, reads no stream): scales the committed 32 × 8 bbox by the column and row pitch for 1 ≤ rows ≤ 32 and 2 ≤ cols ≤ 8, adds the committed controller die as an upper bound (or, per `--measured-controller RxC=DIR`, a placed-and-routed variant's own die as a measurement), the die-level pad list and the fit against the smallest wafer.space slot. [`spec/demo-variant.md`](../spec/demo-variant.md) quotes its output (#447); unit tests in `test_demo_variant_size.py`. |
@@ -777,10 +779,10 @@ cite the previous result as historical with its measured GDS digest.
 ## Array supply ties and physical fault controls
 
 Run `uv run --script layout/check_supply_ties.py` from the repo root. The
-script replays the committed ERC report with the sparse-n-well fix from
-[klayout-tools #7944](https://github.com/2AMLogic/klayout-tools/pull/7944)
-at merge commit `25da22a118053b44429be544e0ff0573250f8170` and KLayout
-0.30.14. The signoff grader still uses `signoff/klt-pin.txt`. Pass
+script replays the committed ERC report with released
+`klayout-tools==0.10.10`, the signoff pin, which carries the sparse-n-well fix
+of [klayout-tools #7944](https://github.com/2AMLogic/klayout-tools/pull/7944),
+and KLayout 0.30.14. The signoff grader uses `signoff/klt-pin.txt`. Pass
 `--write` to regenerate the intact array report after checking the controls.
 
 | Stream | Physical change | Findings |
@@ -803,16 +805,16 @@ The tap footprints come from the drawn active and implant layers.
 Each faulty stream still shows one island per rail. The committed
 `erc-array-ties.report.json` contains 204 checked rules, zero skipped or
 inapplicable entries and an empty `layers_in_stream_without_declaration`.
-The findings-only command omits antenna analysis. The pinned 0.9.2 grader
+The findings-only command omits antenna analysis. The pinned 0.10.10 grader
 pairs this ERC evidence with `lvs-array.report.json` ("Fuse-aware LVS", above)
 and returns `11.analog: met`. The routed supply ties pass ERC.
 
-The controller uses the released 0.9.2 producer and a 33/0 contact
+The controller uses the pinned 0.10.10 producer and a 33/0 contact
 requirement on both ties. `layout/erc.sh --negative-control` also replays
-the pristine and flattened controller. Opening only its 729 n-well contacts
+the pristine and flattened controller. Opening only its 708 n-well contacts
 yields 18 VDD missing ties at the disconnected wells' bounding boxes.
-Opening only its 486 substrate contacts yields one VSS missing tie. Both
-rails have 243 tap footprints. Each faulty run retains one island per rail.
+Opening only its 472 substrate contacts yields one VSS missing tie. Both
+rails have 236 tap footprints. Each faulty run retains one island per rail.
 
 ## efuse_otp_array LVS probe & PDK runset probe
 
@@ -828,9 +830,8 @@ script pins released `klayout-tools==0.10.9` (which carries the eFuse extractor,
 KLayout 0.30.14; it replaced the source commit the candidate reports were made
 with. `layout/lvs-array.report.json` is the signoff input of record for
 `4.analog` and the LVS member of `11.analog`. The producer is not the signoff
-pin: the pinned 0.9.2 deck has no fuse device, and its probe below
-(`lvs-array-probe.report.json`) reads each layout fuse as a short. Why the
-signoff pin is not bumped to 0.10.9: `signoff/README.md`, "Pin".
+pin, which has since moved to 0.10.10 and reproduces the match in its own probe
+below (`lvs-array-probe.report.json`): `signoff/README.md`, "Pin".
 
 The checker restricts device combination to `nfet` and `pfet`. That is a
 choice, not a workaround of the pinned release. With `combine_devices: true`
@@ -877,7 +878,7 @@ device recognition and terminal wiring. The `subckt-call` reference reports
 has an explicit name-to-name match in the ordinary comparison.
 
 `signoff/block-manifest.json` cites `lvs-array.report.json` for `4.analog` and
-as the LVS member of `11.analog`. The pinned 0.9.2 grader reads both rows `met`
+as the LVS member of `11.analog`. The pinned grader reads both rows `met`
 (`check_status: match`, `input_verified: true`), which makes the record 19/22
 met and one N/A; only the two item 7 rows remain unmet. The grader verifies the
 stream hash and the report's `status` and, for item 11, the supply
@@ -892,70 +893,23 @@ tested.
 
 `layout/lvs.sh`'s `array-probe` part extracts `efuse_otp_array` from
 `layout/efuse_otp_array.gds` (curated `gf180mcu` deck, pinned
-`klayout-tools==0.9.2`, KLayout `0.30.14`) and compares it against
+`klayout-tools==0.10.10`) and compares it against
 `design/efuse_otp_array.spice` (`reference.form: "subckt-call"`,
-`reference.deck: "gf180mcu"`, `combine_devices: true`,
-`compare_parameters: {"ppolyf_u": ["R"]}`). It is separately named
-`lvs-array-probe.report.json` and is **not** cited: item 4 (analog) cites the fuse-aware
-`lvs-array.report.json` above.
+`reference.deck: "gf180mcu"`, `reference.top: ".TOP"`,
+`combine_devices: ["nfet", "pfet"]`,
+`compare_parameters: {"ppolyf_u": ["R"]}`, and the header's 47 names as
+`hints.same_nets`). It reports `status: match`, 485/485 nets and 876/876
+devices paired including 256 eFuses, `power_connectivity.status: unchecked`.
+The fuse is compared by topology only. It is separately named and is **not**
+cited: item 4 (analog) cites `lvs-array.report.json` above. Its negative
+controls are the fuse-aware checker's, not this probe's.
 
-- **How the pinned reader selects the top (reader limitation):** xschem writes
-  the top-level header as commented `**.subckt efuse_otp_array` / `**.ends`,
-  unlike the leaf subcircuits. Passing `"reference": {"top": "efuse_otp_array"}`
-  fails before comparison with `"top cell/subcircuit 'efuse_otp_array' not
-  found in reference netlist"`. Setting `"reference": {"top": ".TOP"}` (or
-  omitting `reference.top`, since `.TOP` is the sole top circuit) selects
-  KLayout `NetlistSpiceReader`'s implicit `.TOP` circuit, which contains all 73
-  top-level instances (32 `efuse_row`, 32 `efuse_rowdrv`, 8 `efuse_coldrv`, 1
-  `efuse_sense`) and flattens (`flatten_reference: [".TOP"]`) to all **485
-  reference nets** and all **620 non-fuse devices** (192 in 32 row drivers + 144
-  in 8 column drivers + 256 select NFETs in 32 rows + 28 in `efuse_sense`).
-  However, `.TOP` carries **0 declared pins** (`counts.pins.reference: 0`), so
-  `options.anchor_top_level_pins: true` cannot anchor any top-level pins by
-  name (filed upstream as
-  [klayout-tools#7918](https://github.com/2AMLogic/klayout-tools/issues/7918)).
-- **Complete accounting of every discrepancy (`status: mismatch`, `error_count: 1857`):**
-  - `reference.unresolved_subckt_call` (1 error): `XF` in `EFUSE_BITCELL` calls
-    undefined `EFUSE`, so the reader substitutes an empty 2-pin placeholder
-    (same as `lvs-bitcell` and `lvs-row`).
-  - Layout nets **229** vs reference **485** (exact difference **256**): without
-    an eFuse device class, each of the 256 Poly2 fuse links shorts `bl[c]` to
-    its bitcell's internal `n` net, collapsing all 32 `ARR[r]_B[c]_N` nets of
-    column `c` onto `bl|bl[c]|n` (8 × 32 = 256 collapsed nets).
-  - Devices **620 layout / 620 reference**: `efuse_sense` (28 devices, 20 nets)
-    matches completely. Every `bl[c]` net on layout carries degree 34 (2 driver
-    terminals + 32 select NFET drains) vs degree 2 on reference (2 driver
-    terminals, with 32 floating degree-1 `N` nets), preventing topological
-    pairing of the 8 column drivers (144 devices), 256 select NFETs and 32 row
-    drivers (192 devices): `device.unmatched: 1184` (592 × 2), `net.merged: 464`,
-    `net.split: 208` (exact difference `464 − 208 = 256` merged `n` nets).
-  - Warnings only otherwise: `topology` (`bjt` unused class), `topology.flattened`,
-    `device.geometry_not_compared` (`ppolyf_u` secondary geometry).
-- **Proof of zero unrelated routing errors (scratch diagnostic, not committed):**
-  1. Comparing the pre-repair stream `7657f02a...` against a scratch copy of
-     `design/efuse_otp_array.spice` that models only the 256 unextracted Poly2
-     shorts (`XXsel bl wl vss vss`, dropping `XXf`) yields **`status: match`,
-     229/229 nets, 620/620 devices, 0 errors**.
-  2. Flat extraction (`klt extract --deck gf180mcu --top efuse_otp_array`)
-     confirms every indexed net is distinct and carries the exact expected
-     finger-terminal count: all 8 `bl[0..7]` = 223 terminals (30 `Mdrv` + 1
-     `Mrs` + 192 `Xsel`), all 8 `col_sel[0..7]` = 4, all 32 `wl[0..31]` = 51
-     (3 `rowdrv` + 48 `Xsel`), all 32 `row_sel[0..31]` = 3.
-- **Negative control (scratch bit-line open, not committed):** opening column
-  4's (`bl[3]`) 10 µm M5 trunk in a scratch copy of `7657f02a...` at
-  `x = 542.84..552.84 µm`, `y = −2.0..0.0 µm` (between `efuse_coldrv[4]` and row
-  0) splits `bl|bl[3]|n` (223 finger terminals) cleanly into two disconnected
-  nets: driver-side **`bl|bl[3]`** (31 finger terminals = `Xcd[3].Mdrv` 30
-  fingers + `Xcd[3].Mrs` 1 finger) and array-side **`bl|bl[3]|n`** (192 finger
-  terminals = all 32 rows' `Xarr[0..31].Xb[3].Xsel` select drains). Re-running
-  the top-level probe against `.TOP` (still `status: mismatch`) moves layout
-  nets **229 → 230**, `net.split` **208 → 199**, `net.merged` **464 → 454**,
-  `error_count` **1857 → 1802**, and because disconnecting `Xcd[3]` from the 32
-  fuse-shorted rows drops its `bl` degree from 34 back to 2 (matching the
-  reference's fuse-absent `BL` degree), the isolated `Xcd[3]` column driver
-  matches (`counts.devices.matched` **28 → 46**, +18 devices;
-  `counts.nets.matched` **20 → 30**, +10 nets). The undamaged stream
-  `7657f02a...` is committed.
+The hints and the restricted device combination are needed once the fuses are
+recognized: the array is symmetric and `.TOP` declares no pins
+([klayout-tools#7918](https://github.com/2AMLogic/klayout-tools/issues/7918)),
+and without them the compare was stopped after 35 minutes. Under klt 0.9.2 the
+deck had no fuse device and this probe was a `mismatch` (each fuse read as a
+short).
 
 ### PDK runset route probe
 
@@ -974,9 +928,8 @@ includes `rule_decks/efuse_extraction.lvs`), with `--deck-var metal_level=5LM`,
 | `efuse_otp_array` (`form: subckt-call`, `device_map`, `reference.top: ".TOP"` or omitted) | error (exit 1) | Extraction succeeds and recognizes all 256 fuses (`plfuse: 256`, `efuse_mk: 256`, `lvs_source: 256`), then `gf180mcu.lvs:420` (`align`) aborts with `Can't find a schematic counterpart for the top cell efuse_otp_array - use 'same_circuit' to establish a correspondence`: `rename_top_subckt` does not unwrap xschem's commented `**.subckt` header (filed generically as [klayout-tools#7918](https://github.com/2AMLogic/klayout-tools/issues/7918)). |
 | `efuse_bitcell` / `efuse_otp_array` (`schematic_translate=true`) | error (exit 1) | PDK script `gf180_xschem_klayout_spice_convert.py` strips the leading `X` from `Xrd[31] ... efuse_rowdrv` into `rd[31] ...`, which KLayout's SPICE reader rejects at `gf180mcu.lvs:274` as a malformed resistor card (`Too many specs (nodes, value, model) for a R, C or L device`). |
 
-No recognized-fuse top-level `status: match` is obtainable at pinned
-`klayout-tools==0.9.2`; the match above comes from the released 0.10.9 the
-fuse-aware checker pins. This runset route is kept as a probe and is not the
+The runset runs above were made at `klayout-tools==0.9.2` and have not been
+re-run at the current pin. This runset route is kept as a probe and is not the
 producer of record.
 
 
@@ -990,9 +943,9 @@ producer of record.
 - **All eight cells of the analog hierarchy are routed:** `efuse_ls`,
   `efuse_rowdrv`, `efuse_coldrv`, `efuse_comp`, `efuse_sense`, `efuse_bitcell`
   and `efuse_row` on M1–M3, and the array top `efuse_otp_array` on M2–M5 (see
-  the routing sections above). Five fuse-free cells LVS-match their `.subckt`s
-  under pinned klt 0.9.2; `efuse_bitcell`, `efuse_row` and `efuse_otp_array`
-  carry LVS probes whose only discrepancies are the missing fuse device class.
+  the routing sections above). All eight LVS-match their
+  `.subckt`s under pinned klt 0.10.10; in `efuse_bitcell`, `efuse_row` and
+  `efuse_otp_array` the fuse is compared by topology only.
 - Array pitch follows the wider of the bitcell and column driver (x) and the
   taller of the row and row driver (y), so word lines and bit lines line up
   with their drivers.
@@ -1056,7 +1009,7 @@ report. Both select five metal levels and MIM option B. C selects 9K top
 metal and D selects 11K. The controller's PDK layer map puts Metal5 on
 81/0. Each run passes the corresponding `variant` to the PDK main script
 `tech/drc/gf180mcu.drc`, with `decks=all` (including metal slotting) and
-`threads=1`. These measurements used pinned klt 0.9.2 with
+`threads=1`. These measurements were first taken at klt 0.9.2 and re-run at 0.10.10, with
 `--min-klayout-version 0.30.9`. The engine a report records in
 `provenance.klayout_version` is the Python `klayout` package that pin
 resolves (0.30.14 in both native reports, since
@@ -1291,10 +1244,11 @@ cells as tops of the analog stream — and keeps the reports as found:
 `layout/drc-coldrv.report.json`, `layout/drc-bitcell.report.json`,
 `layout/drc-row.report.json`. `--check` re-hashes
 the input and the deck against them (`--rerun` re-runs). Deck content hash,
-all runs: `sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`
-(klt 0.9.2, klayout 0.30.13 — the pin; re-run under it 2026-11-17, all parts
-clean as before; the bitcell/row parts first ran 2026-11-20, clean). The 0.9.0
-deck hash was
+all runs: `sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c`
+(klt 0.10.10, klayout 0.30.14 — the pin; re-run under it 2026-12-25, all parts
+clean). The 0.9.2 deck hash was
+`sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`
+and the 0.9.0 one
 `sha256:cf44de63f0a5b01c1d09c4d58e0535e990aa4b070bcaae17fd3a94a67a1d97e1`
 (klayout 0.30.13; #154 re-ran both partitions under it).
 That hash is engine-dependent and `signoff/klt-pin.txt` does not constrain the
@@ -1318,19 +1272,10 @@ of the form `<part>:<top>:efuse_otp_array` in `layout/drc.sh`; not `array`
 itself, and not the digital `ctrl` partition, which is a top of a different
 stream) are kept by the 2026-11-23 operator ruling
 ([#277](https://github.com/2AMLogic/gf180-efuse-otp/issues/277), option a:
-keep the copies rather than drop the evidence), but on the pinned klt 0.9.2
-they carry no per-cell information beyond the array report. Violation checking
-is scoped to `--top`; the report JSON is not: it omits the requested top
-([klayout-tools#7000](https://github.com/2AMLogic/klayout-tools/issues/7000))
-and leaves `coverage.*` stream-wide
-([klayout-tools#7509](https://github.com/2AMLogic/klayout-tools/issues/7509))
-— a layer with zero shapes under the selected top, drawn elsewhere in the
-stream, still lands in `coverage.layers_checked`, and its rules in
-`coverage.rules_checked`. Every such analog-stream cell report
-(whatever tops those `parts=` entries name) is therefore currently
-byte-identical to `layout/drc-array.report.json` and stays so until a released klayout-tools
-ships both fixes and `signoff/klt-pin.txt` moves to it; the revisit is parked
-as [#342](https://github.com/2AMLogic/gf180-efuse-otp/issues/342).
+keep the copies rather than drop the evidence). On klt 0.9.2 they were
+byte-identical to `layout/drc-array.report.json`; the 0.10.10 reports differ
+per cell. What the difference covers has not been reviewed here; that revisit is
+[#342](https://github.com/2AMLogic/gf180-efuse-otp/issues/342).
 
 | Partition | status | violations |
 |---|---|---|
@@ -1448,12 +1393,13 @@ The script header and `signoff/README.md` ("Re-run the
 controller LVS") say why and how the root is pinned, and how
 `--check --rerun` replays this part.
 
-Pinned klt 0.9.2 and the KLayout 0.30.14 engine compared the filled
+Pinned klt 0.10.10 and the KLayout 0.30.14 engine compared the filled
 0.001 µm controller against its original as-built netlist (same
 engine-dependence caveat as DRC above; the report was re-run at engine 0.30.13
 and refreshed 2026-11-23 at 0.30.14, `match`/`match` both times, with only the
-engine-version fields changed). The deck content hash was
-`sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`.
+engine-version fields changed; that history is for the 0.9.2 route). The deck
+content hash is
+`sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c`.
 Both `status` and `power_connectivity.status` were **`match`**, with
 `error_count: 0`. The signoff record cites this report for `4.digital`.
 
@@ -1525,9 +1471,9 @@ names declared on both sides anchored by name first).
   its `R` is a placeholder, its A/L/P/W geometry is not compared, and the report's
   `power_connectivity.status` is `unchecked` (`subckt-call`; the supplies take
   part in the ordinary compare instead). The three fuse-bearing probes under the
-  signoff pin (`lvs-bitcell`, `lvs-row`, `lvs-array-probe`) stay `mismatch`,
-  every discrepancy the missing fuse device class in the 0.9.2 deck. PEX
-  post-layout re-simulation is #61, analog ERC is #33, and the
+  signoff pin (`lvs-bitcell`, `lvs-row`, `lvs-array-probe`) also read `match`,
+  by topology only. PEX
+  post-layout re-simulation is #61 and the
   program-path via-stack / parasitic resistance
   shortfall against the 20 Ω schematic assumption is tracked in #407. DRC
   status is not restated here: the `DRC (T1 item 3)` section above is the one

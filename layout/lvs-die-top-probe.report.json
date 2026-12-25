@@ -56,13 +56,15 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [
       {
         "rule": "power.inconsistent_pin_net",
         "severity": "error",
         "pin": "DVDD",
         "expected_net": null,
-        "description": "standard-cell power/ground pin 'DVDD' reaches 2 distinct nets across 60 instance(s) -- '$3' (59 instance(s), e.g. $1); '$39' (1 instance(s), e.g. $241). A single-power-domain block must wire every instance's same-named supply pin to the same net; declare options.power_connectivity.expected_nets to state which one is correct, or set options.power_connectivity: false if this design is genuinely multi-domain. If this design has no power distribution network routed at all -- every instance's supply pin landing on its own net is the same signature as no PDN having been added -- the more likely fix is request.power in klt place-and-route rather than either option above",
+        "description": "standard-cell power/ground pin 'DVDD' reaches 2 distinct nets across 60 instance(s) -- '$3' (59 instance(s), e.g. $1); '$39' (1 instance(s), e.g. $241). A single-power-domain block must wire every instance's same-named supply pin to the same net; declare options.power_connectivity.expected_nets to state which one is correct, options.power_connectivity.domains to name the instances of each further supply domain, or set options.power_connectivity: false if this design is genuinely multi-domain. If this design has no power distribution network routed at all -- every instance's supply pin landing on its own net is the same signature as no PDN having been added -- the more likely fix is request.power in klt place-and-route rather than either option above",
         "instance_count": 60,
         "nets": [
           {
@@ -519,10 +521,12 @@
       "nfet_03v3": 25,
       "pfet_03v3": 27,
       "efuse": 4,
-      "pfet_05v0": 534,
-      "nfet_05v0": 504
+      "pfet_05v0": 501,
+      "nfet_05v0": 471
     },
-    "reference": {}
+    "reference": {},
+    "reference_source": {},
+    "reference_source_subcircuits": {}
   },
   "mismatch_count": 12,
   "error_count": 12,
@@ -549,6 +553,7 @@
       "matched": 0
     }
   },
+  "warnings": [],
   "device_classes": [
     "cap_mim_2f0fF",
     "cap_nmos_03v3",
@@ -619,15 +624,22 @@
     "engine_version": "0.30.12",
     "klayout_binary": "klayout",
     "netgen_binary": null,
-    "layout_sha256": "a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
+    "layout_sha256": "41975cb2c4ab143638f69d81b92896177e77723a3af59d7adafa84a44f7859c4",
     "reference_sha256": "7be3462a833e0830534be5de52964dfa300115792d02376fbdb78f2934412ed2",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/die_top.spice",
+        "scope": "repo",
+        "sha256": "7be3462a833e0830534be5de52964dfa300115792d02376fbdb78f2934412ed2"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
-    "klayout_version": "0.30.14",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.12",
     "pdk": null,
     "deck": {
       "name": "gf180mcu.lvs",
@@ -635,9 +647,10 @@
       "released": null
     },
     "input": {
-      "content_hash": "sha256:a387541597fe4277a04e3ae35b93348f7eab749bad06d8c55dd972440ac794ff",
+      "content_hash": "sha256:41975cb2c4ab143638f69d81b92896177e77723a3af59d7adafa84a44f7859c4",
       "role": "layout"
     },
+    "klayout_module_version": "0.30.14",
     "runset": {
       "deck_file": "pdk/gf180mcuC/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
       "deck_vars": {
@@ -651,7 +664,10 @@
       "content_hash": "sha256:09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
       "klayout_application_version": "0.30.12",
       "exit_status": 0,
-      "engine_error_lines": []
+      "engine_error_lines": [],
+      "strict_top_port_mode": null,
+      "xref_log": [],
+      "comparison_mode": "foundry_runset"
     }
   },
   "mismatches": [
@@ -848,5 +864,6 @@
       "subcircuit": null
     }
   ],
-  "net_correspondence": []
+  "net_correspondence": [],
+  "mismatches_omitted": false
 }

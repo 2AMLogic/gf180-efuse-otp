@@ -34,12 +34,10 @@
     uv run --script layout/check_fuse_lvs.py --placed [--write]
       The placed array in the die alone (layout/die-top.sh --verify/--check).
 
-Producer: the released klayout-tools pinned below, not the signoff pin. The
-signoff pin's curated deck has no fuse device: under it the layout fuse reads
-as a short between its terminals and the reference call as an unresolved
-placeholder (layout/lvs-array-probe.report.json). The 32 x 8 intact report is
-cited for T1 item 4 (analog) and as the LVS member of item 11 (analog). Why the
-signoff pin itself is not bumped to this release: signoff/README.md, "Pin".
+Producer: the released klayout-tools pinned below, not the signoff pin (the
+release whose fuse extractor this LVS was adopted with; the signoff pin has
+since moved past it, see signoff/README.md, "Pin"). The 32 x 8 intact report is
+cited for T1 item 4 (analog) and as the LVS member of item 11 (analog).
 Exit 0 = every verdict and replay held; any failure raises.
 """
 import argparse

@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#   "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools.git@25da22a118053b44429be544e0ff0573250f8170",
+#   "klayout-tools==0.10.10",
 #   "klayout==0.30.14",
 # ]
 # ///

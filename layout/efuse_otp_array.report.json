@@ -13,7 +13,7 @@
     "pitch_x_um": 135.71,
     "pitch_y_um": 21.92
   },
-  "caveat": "fully routed hierarchy: all eight analog cells (efuse_bitcell, efuse_ls, efuse_rowdrv, efuse_coldrv, efuse_comp, efuse_sense, efuse_row and efuse_otp_array) are routed (see 'routed'); the five fuse-free cells LVS-match their subckts under pinned klt 0.9.2, the array top LVS-matches with its 256 fuses recognized under released klt 0.10.9 (layout/lvs-array.report.json, cited for analog item 4), while the two fuse-bearing leaf cells (efuse_bitcell, efuse_row) carry LVS probes only under the pinned klt",
+  "caveat": "fully routed hierarchy: all eight analog cells (efuse_bitcell, efuse_ls, efuse_rowdrv, efuse_coldrv, efuse_comp, efuse_sense, efuse_row and efuse_otp_array) are routed (see 'routed'); all eight cells LVS-match their subckts under klt 0.10.10 (the fuse compared by topology only); the array top's cited report, with its 256 fuses recognized, is from released klt 0.10.9 (layout/lvs-array.report.json, analog item 4)",
   "routed": {
     "cells": [
       "efuse_bitcell",
@@ -82,7 +82,7 @@
         "stack": "direct source-to-trunk access in parallel with an M1 guard-ring bridge and 10 via1 into the M2 row return"
       }
     ],
-    "finding": "Issue #407 records the full-array address survey and routed selected-cell current diagnosis. Program MOS fingers have 15 drawn diffusion contacts each. Final fuse-aware LVS and PEX are tracked in #32 and #61."
+    "finding": "Issue #407 records the full-array address survey and routed selected-cell current diagnosis. Program MOS fingers have 15 drawn diffusion contacts each. Fuse-aware array LVS is layout/lvs-array.report.json; PEX is tracked in #61."
   },
   "resistors": {
     "device": "ppolyf_u",
