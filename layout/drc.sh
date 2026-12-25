@@ -105,7 +105,8 @@ for part in array ctrl; do
   if "$check"; then
     # klt 0.9.2's native --rerun omits the original deck variables.
     # klt 0.10.x records the deck's log in deck_output.stdout, which carries
-    # wall-clock times and memory use; every other byte must still match.
+    # wall-clock times and memory use (klayout-tools#11117); every other byte
+    # must still match.
     cmp <(jq 'del(.deck_output.stdout)' "$report") \
         <(jq 'del(.deck_output.stdout)' "$tmp/report.json") || exit 3
   else
