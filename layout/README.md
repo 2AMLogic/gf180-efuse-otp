@@ -832,9 +832,22 @@ pin: the pinned 0.9.2 deck has no fuse device, and its probe below
 (`lvs-array-probe.report.json`) reads each layout fuse as a short. Why the
 signoff pin is not bumped to 0.10.9: `signoff/README.md`, "Pin".
 
-The checker restricts device combination to `nfet` and `pfet`, preserving
-the separate two-terminal fuse devices. With unrestricted combination the
-real eight-bit row and full array both stop at `device.combine_incomplete`.
+The checker restricts device combination to `nfet` and `pfet`. That is a
+choice, not a workaround of the pinned release. With `combine_devices: true`
+each of its three intact compares also matches: 876 / 876 devices, 256 of
+them eFuses, for the full array, and 84 / 84, four of them eFuses, for the
+2 × 2 variant and its die placement. After the replay's renaming below, each
+pair of reports differs only in the recorded option. Not re-run with `true`:
+the bridge and swap controls. The restriction began as a workaround on the
+unreleased klayout-tools source commit `25da22a1` (#32), where unrestricted
+combination stopped both the real eight-bit row and the full array at
+`device.combine_incomplete`. Released 0.10.9 does not reproduce that abort,
+on the full array or on the real eight-bit row compared alone (`efuse_row`
+the top on both sides, flattened in the reference, 16 / 16 devices). Which
+change removed it was not identified; as the abort is not reproducible on a
+released producer, no upstream issue was filed. The restriction stays
+because the committed reports, including the cited
+`lvs-array.report.json`, were made with it.
 The xschem top header is commented, so the SPICE reader's `.TOP` has zero
 formal pins. The checker reads all 47 published names from that header and
 requires their exact electrical correspondences with `hints.same_nets`.
