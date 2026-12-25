@@ -34,8 +34,8 @@ Causes, each with the issue that owns it. Issue and label state is in
 - **What follows the LVS-matched array**: `klt pex` over the analog benches,
   7.analog (#61), and the extracted program-current measurement (#407).
 - **Analog generator on a newer `klt`** (`layout/regen-gds.sh` stays on
-  0.9.2). From 0.10.x the generated 6 V devices and short resistors are drawn
-  larger than the hand routers' floorplan allows.
+  0.9.2, #581). From 0.10.x the generated 6 V devices and short resistors are
+  drawn larger than the hand routers' floorplan allows.
 
 ## Not planned
 

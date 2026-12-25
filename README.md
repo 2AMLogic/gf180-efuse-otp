@@ -35,10 +35,9 @@ The controller, level shifters, row and column drivers, comparator and sense
 path have matching [LVS reports](layout/README.md). The routed array has a
 matching [fuse-aware LVS report](layout/lvs-array.report.json) with 256
 eFuses paired; fuse resistance and geometry are not compared. The [analog supply check](layout/erc-array.report.json)
-finds one connected island each for `vdd33`, `vprog` and `vss`. It skips the
-substrate tie check, and analog power-delivery signoff still requires LVS
-supply pairing (#33). The [signoff record](signoff/block-manifest.signoff.json)
-grades each partition.
+finds one connected island each for `vdd33`, `vprog` and `vss`, checks the
+substrate tie and reports zero findings. The
+[signoff record](signoff/block-manifest.signoff.json) grades each partition.
 
 ## What the block is
 

@@ -18,7 +18,7 @@
 # wider Dualgate on the 6 V devices and a longer salicide block on short
 # resistors, which the hand routers' floorplan constants do not fit
 # (route_array.bitcell_cell asserts it). The committed streams stay on the
-# release they were routed against until the routers are moved (#577).
+# release they were routed against until the routers are moved (#581).
 # The generator also checks the fuse cell against the PDK primitive (exit 4),
 # reads the emitted stream back to re-run that comparison on what ships, and
 # coarsens it to the foundry 0.001 um database unit (issue #311) at the final

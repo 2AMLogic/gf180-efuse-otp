@@ -155,6 +155,7 @@ own released klt:
 |---|---|---|---|
 | `layout/regen-gds.sh` | 0.9.2 | the array streams and their generator and fill reports | From 0.10.x `klt gen` draws the 6 V devices with a wider Dualgate and short resistors with a longer salicide block, which the hand routers' floorplan does not fit (the generator stops in `route_array.bitcell_cell`). Moving it is an analog re-layout. |
 | `layout/die-top.sh` | 0.10.0 | the die-level LVS and placed-array DRC | Unchanged by #577. |
+| `layout/die-top.sh` | 0.9.2 | the recorded power-audit refusal | 0.10.10 runs the audit instead of refusing it, with unexplained findings; the audit stays open (`layout/die-top.md` section 5). |
 | `layout/check_fuse_lvs.py` | 0.10.9 | the fuse-aware analog LVS | Unchanged by #577. |
 
 The 0.10.10 pin changed these, all regenerated with it:

@@ -1460,7 +1460,7 @@ names declared on both sides anchored by name first).
   part in the ordinary compare instead). The three fuse-bearing probes under the
   signoff pin (`lvs-bitcell`, `lvs-row`, `lvs-array-probe`) also read `match`,
   by topology only. PEX
-  post-layout re-simulation is #61, analog ERC is #33, and the
+  post-layout re-simulation is #61 and the
   program-path via-stack / parasitic resistance
   shortfall against the 20 Ω schematic assumption is tracked in #407. DRC
   status is not restated here: the `DRC (T1 item 3)` section above is the one
