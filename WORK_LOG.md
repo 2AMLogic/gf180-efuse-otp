@@ -8,6 +8,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #576**: Drop the OpenROAD 26Q4 wrapper from the 8x8 flow and regenerate on 26Q3
+- **Issue #32** (closed): T1 item 4 (LVS clean): klt lvs on both partitions with the fuse recognized as a device
+- **Issue #566** (closed): Drop the OpenROAD 26Q4 wrapper from the 8x8 variant flow and regenerate on 26Q3
+
 ### 2026-12-24
 
 - **PR #571**: refactor(verification): run the 8 x 8 bench through runner.py
