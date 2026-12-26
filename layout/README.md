@@ -112,6 +112,12 @@ design/variant-2x2/run.sh           # regenerate every stage
 design/variant-2x2/run.sh --check   # netlist, stream (sha256 too), both DRC reports replayed, three LVS reports replayed
 ```
 
+The five physical stages, netlist to the via2 landing gate, are one sequence,
+`array_stages` in `design/lib/array_stages.sh`, which this driver and
+`design/variant-8x8/run.sh` each run on their own rows, columns and
+directories; the 8 × 8 driver's hard-macro export and its separate via2 gate
+follow it.
+
 ### 8 × 8 statistical variant & hard-macro integration packages
 
 `design/variant-8x8/`, `layout/variant-8x8/`, `rtl/variant-8x8/`,
