@@ -14,6 +14,7 @@ import os
 import re
 import sys
 from collections import defaultdict
+from decimal import Context, Decimal
 from itertools import product
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -30,7 +31,8 @@ CORNERS, BODIES = bench.CORNERS, bench.BODIES
 PAIRS = tuple(product(CORNERS, BODIES))
 ADDRESSES = set(product(range(32), range(8)))
 PVT = set(product(bench.PVT_PROCESS, bench.PVT_TEMP_C, bench.PVT_SUPPLY, bench.FUSE_OHM))
-VDD_OF_VPROG = {vprog: vdd for vdd, vprog in bench.PVT_SUPPLY}
+NGSPICE_PRECISION = Context(prec=6)  # .meas prints six significant digits
+BINDING_STIMULUS = (bench.BINDING["vdd33"], bench.BINDING["vprog"], bench.BINDING["fuse_ohm"])
 BODY_TEXT = {
     "source": "each program PMOS body on its own extracted source group and the select "
               "NMOS body on its extracted source group",
@@ -387,9 +389,27 @@ def units(rec, envelopes, networks, revision=bench.PDK_REVISION, *, historical=F
     return found, env, missing
 
 
-def cases(unit, meas, expected_vdd, missing, *, historical=False):
-    """Only complete instances with the column driven to their VDD33 count."""
-    unexpected = {k[2:] for k in meas if k.startswith("i_")} - expected_vdd.keys()
+def measurement_interval(value):
+    """Values that can round to this ngspice reading, including at a power of ten."""
+    value = Decimal(str(value))
+    if value.is_zero():
+        return value, value
+    lower = (value.next_minus(NGSPICE_PRECISION) + value) / 2
+    upper = (value.next_plus(NGSPICE_PRECISION) + value) / 2
+    return lower, upper
+
+
+def consistent_fuse_current(current, fi, fo, fuse_ohm):
+    """The ranges of I × R and Vfi − Vfo must overlap."""
+    i_low, i_high = measurement_interval(current)
+    fi_low, fi_high = measurement_interval(fi)
+    fo_low, fo_high = measurement_interval(fo)
+    return i_low * fuse_ohm <= fi_high - fo_low and fi_low - fo_high <= i_high * fuse_ohm
+
+
+def cases(unit, meas, expected, missing, *, historical=False):
+    """Yield cases consistent with the generated stimulus and fuse voltage drop."""
+    unexpected = {k[2:] for k in meas if k.startswith("i_")} - expected.keys()
     if unexpected:
         missing.append(f"{unit}/unexpected cases {sorted(unexpected)}")
         return
@@ -398,7 +418,7 @@ def cases(unit, meas, expected_vdd, missing, *, historical=False):
         nodes.remove("col_sel")  # read-only replay of the superseded floating-column controls
     if unit != "schematic20":
         nodes.extend(bench.TAP_NODES)
-    for key, vdd in expected_vdd.items():
+    for key, (vdd, _, fuse_ohm) in expected.items():
         current = f"i_{key}"
         fields = [current] + [f"v_{node}_{key}" for node in nodes]
         absent = [field for field in fields if not math.isfinite(meas.get(field, math.nan))]
@@ -407,6 +427,11 @@ def cases(unit, meas, expected_vdd, missing, *, historical=False):
             continue
         if not historical and not math.isclose(meas[f"v_col_sel_{key}"], vdd, abs_tol=0.0001):
             missing.append(f"{unit}/{key}: selected column is not at {vdd} V")
+            continue
+        fi, fo = meas[f"v_fi_{key}"], meas[f"v_fo_{key}"]
+        if not consistent_fuse_current(meas[current], fi, fo, fuse_ohm):
+            missing.append(f"{unit}/{key}: fuse current {meas[current]:g} A disagrees with "
+                           f"({fi:g} V - {fo:g} V) / {fuse_ohm} Ω = {(fi - fo) / fuse_ohm:.9g} A")
             continue
         point = {"current_ma": round(meas[current] * 1000, 5)}
         if unit != "schematic20":
@@ -421,7 +446,7 @@ def address_rows(decks, missing):
             continue
         _, corner, body, column = unit.split("_")
         group = rows[corner, body]
-        expected = {f"r{row}{column}": bench.BINDING["vdd33"] for row in range(32)}
+        expected = {f"r{row}{column}": BINDING_STIMULUS for row in range(32)}
         for key, point in cases(unit, meas, expected, missing):
             row, col = map(int, re.fullmatch(r"r(\d+)c(\d+)", key).groups())
             if (row, col) not in ADDRESSES or column != f"c{col}" or (row, col) in group:
@@ -440,17 +465,13 @@ def grid_rows(decks, missing):
         if addr not in ADDRESSES or addresses.setdefault(pair, addr) != addr:
             raise ValueError(f"inconsistent PVT address in {unit}")
         group = rows[pair]
-        expected = {f"v{str(vprog).replace('.', 'p')}_r{fuse}": vdd
-                    for vdd, vprog in bench.PVT_SUPPLY for fuse in bench.FUSE_OHM}
-        for key, point in cases(unit, meas, expected, missing):
-            voltage, fuse = re.fullmatch(r"v(\d+p\d+)_r(\d+)", key).groups()
-            vprog = float(voltage.replace("p", "."))
-            vdd = VDD_OF_VPROG[vprog]
-            case = (process, temp, (vdd, vprog), int(fuse))
+        for key, point in cases(unit, meas, bench.PVT_STIMULI, missing):
+            vdd, vprog, fuse = bench.PVT_STIMULI[key]
+            case = (process, temp, (vdd, vprog), fuse)
             if case not in PVT or case in group:
                 raise ValueError(f"unexpected or duplicate PVT point {unit}/{key}")
             group[case] = dict(point, row=addr[0], col=addr[1], process=process,
-                               temp_c=temp, vdd33=vdd, vprog=vprog, fuse_ohm=int(fuse))
+                               temp_c=temp, vdd33=vdd, vprog=vprog, fuse_ohm=fuse)
     return rows, addresses
 
 
@@ -565,11 +586,11 @@ def summarize(rec, envelopes, args, submission_errors=()):
         env["backends"].add(json.dumps({"mode": "local control probes"}))
     if historical:
         print("Reading superseded controls with a floating selected column.", file=sys.stderr)
-    expected = {f"{c}_{b}_{s}": bench.BINDING["vdd33"]
+    expected = {f"{c}_{b}_{s}": BINDING_STIMULUS
                 for c, b in PAIRS for s in ("local", "ideal", "local_w4")}
     ctl = dict(cases("controls", decks.get("controls", {}), expected, missing, historical=historical))
     schematic_cases = dict(cases("schematic20", decks.get("schematic20", {}),
-                                 {"route20": bench.BINDING["vdd33"]}, missing, historical=historical))
+                                 {"route20": BINDING_STIMULUS}, missing, historical=historical))
     other_address = {}
     if control_addr != REFERENCE_ADDRESS:
         # Retain what was measured, but count none of it toward the verdict.

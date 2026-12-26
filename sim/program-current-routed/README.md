@@ -95,6 +95,11 @@ supersede the same-stream primary diagnostic and its retained measurement.
    The summary fixes that manifest's hash in the record and verifies the
    inputs and outputs when reading it.
    Each case requires a finite current and every voltage the bench requested.
+   The reader compares the signed current with `(Vfi − Vfo) / Rf` using the
+   case's fuse resistance. For each of the three readings it finds the range
+   of values that round to the six significant digits printed by ngspice.
+   The voltage-drop range must overlap the current range multiplied by `Rf`.
+   A disagreement excludes only that case from the minima and coverage.
    The selected column must reach the case's VDD33 within 0.1 mV. Routed
    cases also require all four local driver tap voltages. The record names
    missing or invalid observations and keeps the other measured cases.

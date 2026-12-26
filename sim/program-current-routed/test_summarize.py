@@ -36,6 +36,20 @@ WORKER = {
 }
 
 
+def set_measurement(log, name, value):
+    updated, count = re.subn(rf"^({name}[ \t]*=[ \t]*)\S+", lambda m: f"{m[1]}{value:.5e}",
+                             log, flags=re.MULTILINE)
+    assert count == 1, name
+    return updated
+
+
+def with_fuse_current(log, key, current_ma, fuse_ohm=bench.BINDING["fuse_ohm"]):
+    current = current_ma / 1000
+    fi = summarize.measure(log)[f"v_fi_{key}"]
+    log = set_measurement(log, f"v_fo_{key}", fi - current * fuse_ohm)
+    return set_measurement(log, f"i_{key}", current)
+
+
 class Replay(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -53,7 +67,7 @@ class Replay(unittest.TestCase):
                 for name in probe.NAMES}
         # Passing controls isolate whether the surveyed or PVT minimum decides A2.
         if passing:
-            logs["controls"] = logs["controls"].replace("9.98459e-03", "1.00100e-02")
+            logs["controls"] = with_fuse_current(logs["controls"], "high_rail_local", 10.01)
         return logs
 
     def record(self, units, refined_pitches=None):
@@ -114,11 +128,12 @@ class Replay(unittest.TestCase):
         return members
 
     @staticmethod
-    def point(key, current_ma, vdd):
-        lines = [f"i_{key} = {current_ma / 1000:.6e}"]
-        volts = {"fi": 3.8, "fo": 1., "wl": 4.4, "col_sel": vdd,
+    def point(key, current_ma, vdd, fuse):
+        current = current_ma / 1000
+        lines = [f"i_{key} = {current:.5e}"]
+        volts = {"fi": 1.0 + current * fuse, "fo": 1.0, "wl": 4.4, "col_sel": vdd,
                  "rdvprog": 4.4, "rdvs": 0.03, "cdvprog": 4.3, "cdvs": 0.06}
-        lines += [f"v_{node}_{key} = {v}" for node, v in volts.items()]
+        lines += [f"v_{node}_{key} = {v:.5e}" for node, v in volts.items()]
         return "\n".join(lines)
 
     def survey(self, minimum=9.0):
@@ -130,7 +145,8 @@ class Replay(unittest.TestCase):
                     current = minimum if pair == "high_rail" else 10.1
                     if f"{row},{col}" != winner:
                         current = 10.5
-                    lines.append(self.point(f"r{row}c{col}", current, bench.BINDING["vdd33"]))
+                    lines.append(self.point(f"r{row}c{col}", current, bench.BINDING["vdd33"],
+                                            bench.BINDING["fuse_ohm"]))
                 units[f"all_{pair}_c{col}"] = "\n".join(lines)
         return units
 
@@ -148,7 +164,7 @@ class Replay(unittest.TestCase):
                             current = 10.6
                             if (pair, process, temp, vprog, fuse) == ("nom_rail", "ff", -40, 5.0, 200):
                                 current = minimum
-                            lines.append(self.point(f"v{str(vprog).replace('.', 'p')}_r{fuse}", current, vdd))
+                            lines.append(self.point(f"v{str(vprog).replace('.', 'p')}_r{fuse}", current, vdd, fuse))
                     units[name] = "\n".join(lines)
         return units
 
@@ -339,16 +355,64 @@ class Replay(unittest.TestCase):
         self.record(self.grid())
         self.assertIn("pass", self.summary()["driver_supply_model"]["status"])
 
+    def test_rounding_at_10_ma_uses_the_precision_on_each_side_of_the_threshold(self):
+        # Both printed drops differ from I × R by 20 µV. The next printed
+        # current above 10 mA is 10.0001 mA, the one below is 9.99999 mA.
+        self.assertTrue(summarize.consistent_fuse_current(0.01, 3.73181, 1.13179, 260))
+        self.assertFalse(summarize.consistent_fuse_current(0.01, 3.73177, 1.13179, 260))
+
+    def test_contradictory_control_blocks_publication_but_keeps_verified_siblings(self):
+        log = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        # Restore the observed terminal voltage from the 9.98459 mA control,
+        # leaving its reported current at the synthetic passing value of 10.01 mA.
+        log.write_text(set_measurement(log.read_text(), "v_fo_high_rail_local", 1.13179))
+        self.record(self.survey(minimum=10.05))
+        self.record(self.grid())
+        self.save_reports()
+        self.assertEqual(self.write_summary(), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assert_unit_missing("controls", "high_rail_local: fuse current", out)
+        self.assertEqual(out["controls"]["driver_supply_effect_ma"]["high_rail"], {"external_pin": 10.0378})
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 10.05)
+        self.assertTrue(out["driver_supply_model"]["status"].startswith("incomplete_"))
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_ci_replay_rejects_a_pass_when_only_one_fuse_voltage_changes(self):
+        passing = self.start_campaign(None, 10.05, 10.2)
+        self.assertEqual(check_report_inputs.driver_supply_problems(passing, root=self.root), [])
+        log = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        log.write_text(set_measurement(log.read_text(), "v_fo_high_rail_local", 1.13179))
+        problems = check_report_inputs.driver_supply_problems(passing, root=self.root)
+        self.assertIn("controls/high_rail_local: fuse current", " ".join(problems))
+
+    def test_contradictory_survey_and_grid_cases_use_their_own_fuse_resistances(self):
+        survey = self.survey()
+        name = "all_high_rail_c0"
+        survey[name] = set_measurement(survey[name], "i_r0c0", 0.0101)
+        self.record(survey)
+        grid = self.grid(minimum=9.8)
+        name = "pvt_nom_rail_ff_-40_r8c5"
+        # This voltage drop would agree with 9.8 mA across 260 Ω. This point uses 200 Ω.
+        grid[name] = set_measurement(grid[name], "v_fi_v5p0_r200", 1.0 + 0.0098 * 260)
+        self.record(grid)
+        out = self.summary()
+        self.assert_unit_missing("all_high_rail_c0", "r0c0: fuse current", out)
+        self.assert_unit_missing(name, "v5p0_r200: fuse current", out)
+        self.assertEqual(out["results"]["high"]["by_body_connection"]["rail"]["all_address_cases"], 255)
+        points = out["results"]["nom"]["by_body_connection"]["rail"]["worst_address_program_grid"]
+        self.assertEqual({r: p["cases"] for r, p in points.items()}, {"140": 45, "200": 44, "260": 45})
+        self.assertEqual(points["200"]["minimum_current_ma"], 10.6)
+
     def test_calibration_failures_keep_observations_and_block_pass(self):
         self.record(self.survey(minimum=10.05))
         self.record(self.grid())
-        for name, original, changed, reason in (
-                ("controls", "1.04143e-03", "1.00100e-02", "4 µm select"),
-                ("schematic20", "1.08722e-02", "5.00000e-03", "20 Ω route")):
+        for name, key, current_ma, reason in (
+                ("controls", "high_rail_local_w4", 10.01, "4 µm select"),
+                ("schematic20", "route20", 5.0, "20 Ω route")):
             with self.subTest(name=name):
                 log = next((self.rec / "sets").rglob(f"{name}/stdout.bin"))
                 before = log.read_text()
-                log.write_text(before.replace(original, changed))
+                log.write_text(with_fuse_current(before, key, current_ma))
                 out = self.summary()
                 self.assert_unit_missing(name, reason, out)
                 self.assertIn("incomplete", out["driver_supply_model"]["status"])
@@ -628,11 +692,11 @@ class Replay(unittest.TestCase):
     def test_missing_taps_and_wrong_stimulus_exclude_only_their_cases(self):
         survey = self.survey()
         name = "all_high_rail_c3"
-        survey[name] = survey[name].replace("v_rdvprog_r1c3 = 4.4", "v_rdvprog_r1c3 = NaN")
+        survey[name] = set_measurement(survey[name], "v_rdvprog_r1c3", float("nan"))
         self.record(survey)
         grid = self.grid(minimum=9.8)
         name = "pvt_nom_rail_ff_-40_r8c5"
-        grid[name] = grid[name].replace("v_col_sel_v5p0_r200 = 3.3", "v_col_sel_v5p0_r200 = 1.705")
+        grid[name] = set_measurement(grid[name], "v_col_sel_v5p0_r200", 1.705)
         self.record(grid)
         out = self.summary()
         self.assertFalse(out["complete"])
@@ -927,8 +991,7 @@ class Replay(unittest.TestCase):
         # A self-consistent saved summary must still agree with the raw fleet logs.
         raw = next((self.rec / "sets").rglob("pvt_nom_rail_ff_-40_r8c5/stdout.bin"))
         orig = raw.read_text()
-        self.assertIn("9.800000e-03", orig)
-        raw.write_text(orig.replace("9.800000e-03", "1.020000e-02"))
+        raw.write_text(with_fuse_current(orig, "v5p0_r200", 10.2, fuse_ohm=200))
         wrong = check()
         self.assertEqual(wrong.returncode, 1)
         self.assertIn("cannot verify retained shortfall record conflicting", wrong.stdout + wrong.stderr)

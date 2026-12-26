@@ -47,6 +47,8 @@ PVT_PROCESS = ("typical", "ff", "ss", "fs", "sf")
 PVT_TEMP_C = (-40, 25, 125)
 PVT_SUPPLY = ((2.97, 4.5), (3.30, 5.0), (3.63, 5.5))  # vdd33, vprog step together
 FUSE_OHM = (140, 200, 260)
+PVT_STIMULI = {f"v{str(vprog).replace('.', 'p')}_r{fuse}": (vdd, vprog, fuse)
+               for (vdd, vprog), fuse in product(PVT_SUPPLY, FUSE_OHM)}
 BINDING = {"process": "ss", "temp_c": 125, "vdd33": 2.97, "vprog": 4.5, "fuse_ohm": 260}
 W_SELECT = "60u"
 W_CONTROL = "4u"
@@ -200,8 +202,7 @@ def pvt_deck(network, addr, corner, body, process, temp, local):
     row, col = addr.split(",")
     edges = net_of(network, addr, corner)
     inst = []
-    for (vdd, vprog), fuse in product(PVT_SUPPLY, FUSE_OHM):
-        name = f"v{str(vprog).replace('.', 'p')}_r{fuse}"
+    for name, (vdd, vprog, fuse) in PVT_STIMULI.items():
         inst.append((name, address(name, edges, body, "local", vdd, vprog, fuse, W_SELECT)))
     return deck(f"pvt_{corner}_{body}_{process}_{temp}_r{row}c{col}",
                 f"PVT grid {addr}, {corner}, {body}", process, temp, inst, local, network)
