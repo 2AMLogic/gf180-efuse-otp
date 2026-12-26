@@ -54,13 +54,10 @@ for p in "${parts[@]}"; do
   report="$dir/drc-$part.report.json"
   if "$check"; then
     if [ -n "${file:-}" ]; then
-      # Per-cell report. klt's own --rerun is top-less (klayout-tools#7000:
-      # the report records no --top, so the replay checks every top cell, and
-      # a cell-scoped coverage set drifts when the stream's other tops change
-      # the deck's applicable rules -- e.g. a voltage-domain marker under one
-      # cell beside a cell without one). The hash gate stays klt's; the full
-      # replay re-runs the recorded scoped invocation and byte-compares, the
-      # same contract the native loop below already uses.
+      # klt replays the recorded top and checks the coverage scoped to it.
+      # Run the expected top from parts so cmp catches a misfiled report
+      # even when two cells give identical results. It also checks the
+      # version fields that klt's verdict excludes.
       klt drc --check "$report"
       "$rerun" || continue
       run_drc --deck gf180mcu --top "$top" "$dir/$file.gds"
