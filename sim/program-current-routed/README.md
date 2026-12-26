@@ -50,8 +50,10 @@ supersede the same-stream primary diagnostic and its retained measurement.
    `networks/worst.json` holds the fixed comparison address (31, 7) at
    0.5 µm pitch. `networks/all.json` holds the 256-address survey at 1 µm.
    The reader checks these pitches and the 0.5 µm refinement before counting
-   a measurement toward A2. Other pitches can be used for mesh studies. Their
-   raw logs stay in the record and their currents are excluded from A2.
+   a measurement toward A2. Each extraction must also match both resistance
+   tables in `current_spec.py`, including sheet, via and contact values.
+   The record retains raw logs from other pitches for mesh studies and
+   excludes their currents from A2.
 2. `bench.py` uses the selected-state bench from
    `sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir`.
    It drives both selects from VDD33 and terminates the sense node with
@@ -94,6 +96,10 @@ supersede the same-stream primary diagnostic and its retained measurement.
 5. A2 requires at least 10 mA with local driver supplies. A pass requires
    256 survey addresses and 135 grid points at the verified survey minimum
    for **each** interconnect/body pair. An absent sweep has a null minimum.
+   Each 4 µm select must draw less than 10 mA. The 20 Ω schematic replay
+   must match the archived 10.8722 mA within 0.010 mA (10 µA), allowing
+   for simulator variation including the 0.0015 mA historical offset.
+   The reader retains failed calibration measurements and marks the run incomplete.
    The limiting case, tap voltages and margin come from the same measurement.
    The CI checker independently compares fixed controls and per-body minima
    with their summaries and checks coverage and passing counts. It replays

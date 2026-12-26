@@ -55,6 +55,8 @@ import shapely
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 
+from current_spec import COEFFICIENTS_OHM as CORNERS
+
 METALS = [(34, 0), (36, 0), (42, 0), (46, 0), (81, 0)]  # M1..M5
 VIAS = [(35, 0), (38, 0), (40, 0), (41, 0)]  # via1..via4; VIAS[i] joins METALS[i] and METALS[i+1]
 CONTACT = (33, 0)
@@ -67,12 +69,6 @@ TOP = "efuse_otp_array"
 # contact, 7 select n-diffusion contact, 8 fuse poly contact. A corner scales
 # each by 1/R; sheet conductance is per square, so no thickness enters.
 KIND_NAME = ("m1", "m2", "m3", "m4", "m5", "via", "pdiff", "ndiff", "poly")
-CORNERS = {
-    "nom": {"sheet_m1_m4": 0.090, "sheet_m5": 0.040, "via": 4.5,
-            "pdiff": 5.2, "ndiff": 6.3, "poly": 8.0},
-    "high": {"sheet_m1_m4": 0.104, "sheet_m5": 0.049, "via": 15.0,
-             "pdiff": 15.0, "ndiff": 15.0, "poly": 15.0},
-}
 # Four electrically separate nets per address; the first name is each net's
 # reference terminal. rd*/cd* are the row and column driver's local taps.
 NETS = (("vprog", "mds0", "mds1", "mds2", "cdvprog", "rdvprog"),

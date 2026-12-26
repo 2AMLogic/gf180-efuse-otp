@@ -74,6 +74,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim/program-current-routed"))
+from current_spec import TARGET_MA as TARGET_A2_MA, calibration_errors
+
 # provenance.input.role -> ordered tuple of candidate top-level fields, each
 # carrying {"path": ..., "scope": "repo"} naming the report's input stream,
 # tried in order (first field carrying a string "path" wins). Where each
@@ -139,9 +142,6 @@ def resolve_stream(data, role):
     fields = " or ".join(f".{f}.path" for f in ROLE_FIELDS[role])
     return None, (f"role {role!r} but none of {fields} carries a string path "
                   f"(provenance.input.role requires one)")
-
-
-TARGET_A2_MA = 10.0
 
 
 def current_ma(value):
@@ -328,6 +328,8 @@ def full_coverage(data):
             or set(effects) != pairs or any(
                 not current_ma(object_at(effects, pair).get(supply))
                 for pair in pairs for supply in ("local_tap", "external_pin"))):
+        return False
+    if calibration_errors(controls["schematic_20ohm_route_ma"], widths):
         return False
     for corner, body in PAIRS:
         if coverage[f"{corner}_{body}"] != {"all_address_sweep": "complete",

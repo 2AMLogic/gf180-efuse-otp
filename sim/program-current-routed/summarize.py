@@ -23,8 +23,8 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
 import bench
 import bench_record
 import probe as probe_record
+from current_spec import COEFFICIENTS_OHM, SCHEMATIC_RECORD_MA, TARGET_MA, calibration_errors
 
-TARGET_MA = 10.0
 CORNERS, BODIES = bench.CORNERS, bench.BODIES
 PAIRS = tuple(product(CORNERS, BODIES))
 ADDRESSES = set(product(range(32), range(8)))
@@ -45,7 +45,6 @@ JUDGE_HIGH_IDEAL_MA = {"source": 10.0955, "rail": 10.0296}
 JUDGE_TAPS_V = {"row_driver_vprog": 4.44026, "row_driver_vss": 0.0332891,
                 "column_driver_vprog": 4.38195, "column_driver_vss": 0.0596957}
 JUDGE_4UM_SELECT_HIGH_MA = 1.04492
-SCHEMATIC_RECORD_MA = 10.8722  # sim/corner-verification 20261123T205019Z-f6eeac7
 
 
 def load(path):
@@ -111,7 +110,9 @@ def check_worker(report, name, revision, historical):
             raise ValueError("worker ngspice startup source or digest disagrees with the request")
 
 
-def require_binding_mesh(network, group):
+def require_binding_extraction(network, group):
+    if network.data.get("coefficients_ohm") != COEFFICIENTS_OHM:
+        raise ValueError(f"{group} resistance coefficients disagree with the pinned PDK corners")
     pitch = network.data.get("mesh_cell_um")
     required = 1.0 if group == "all" else 0.5
     if type(pitch) not in (int, float) or pitch != required:
@@ -160,13 +161,13 @@ class RecordNetworks:
     def expected_deck(self, group, name):
         """Render the portable deck for this unit from the record's extraction."""
         if group == "controls" and name in probe_record.NAMES:
-            require_binding_mesh(self.control, group)
+            require_binding_extraction(self.control, group)
             if name == "schematic20":
                 return bench.build_schematic(False, self.control)[0][1]
             addr = ",".join(map(str, self.control.data["address"]))
             return bench.build_controls(self.control, addr, False)[0][1]
         if group == "all" and self.survey:
-            require_binding_mesh(self.survey, group)
+            require_binding_extraction(self.survey, group)
             match = re.fullmatch(r"all_(nom|high)_(source|rail)_c([0-7])", name)
             if match:
                 corner, body, col = match.groups()
@@ -180,7 +181,7 @@ class RecordNetworks:
             network = self.refinement(addr)
             if network is None:
                 raise ValueError(f"missing refinement at {address}")
-            require_binding_mesh(network, group)
+            require_binding_extraction(network, group)
             unit, text = bench.pvt_deck(network, address, *pair, process, temp, False)
             if unit == name:
                 return text
@@ -258,11 +259,21 @@ def member_decks(rec, member, env, missing, revision, networks, historical):
     # klt may record absolute paths on the submitter, or repo-relative ones.
     # All generated requests live immediately under their group in this record.
     request_dir = rec / group
-    submitted = load(request_dir / request.name)
-    entries = submitted["decks"]
-    expected = {entry["id"]: entry for entry in entries}
-    if len(expected) != len(entries):
-        raise ValueError(f"duplicate deck ID in {request.name}")
+    submitted = read_collection(request_dir / request.name, "decks")
+    if not submitted or not submitted["decks"]:
+        missing.append(f"{group}/{request.name}: unreadable member request")
+        return {}
+    expected = {}
+    for entry in submitted["decks"]:
+        if (not isinstance(entry, dict) or not isinstance(entry.get("id"), str)
+                or not entry["id"] or not isinstance(entry.get("deck"), str)):
+            missing.append(f"{group}/{request.name}: unreadable deck entry")
+            return {}
+        name = entry["id"]
+        if name in expected:
+            missing.append(f"{group}/{request.name}: duplicate deck ID {name}")
+            return {}
+        expected[name] = entry
     if not member.get("report"):
         missing.extend(expected)
         return {}
@@ -541,7 +552,7 @@ def summarize(rec, envelopes, args, submission_errors=()):
                 continue
             try:
                 if deck is None:  # hash-pinned historical archive
-                    require_binding_mesh(networks.control, "controls")
+                    require_binding_extraction(networks.control, "controls")
                     decks[name] = measure(stdout)
                 else:
                     if deck != networks.expected_deck("controls", name).encode():
@@ -559,6 +570,11 @@ def summarize(rec, envelopes, args, submission_errors=()):
     schematic_cases = dict(cases("schematic20", decks.get("schematic20", {}),
                                  {"route20": bench.BINDING["vdd33"]}, missing, historical=historical))
     schematic = schematic_cases.get("route20", {}).get("current_ma")
+    undersized = {
+        f"{c}_{b}": ctl[f"{c}_{b}_local_w4"]["current_ma"]
+        for c, b in PAIRS if f"{c}_{b}_local_w4" in ctl
+    }
+    missing.extend(calibration_errors(schematic, undersized))
     survey = address_rows(decks, missing)
     grids, grid_addresses = grid_rows(decks, missing)
     results, measured = {}, []
@@ -685,9 +701,7 @@ def summarize(rec, envelopes, args, submission_errors=()):
         "controls": {
             "address": location({"row": control_addr[0], "col": control_addr[1]}),
             "schematic_20ohm_route_ma": schematic, "schematic_record_ma": SCHEMATIC_RECORD_MA,
-            "undersized_4um_select_local_supplies_ma": {
-                f"{c}_{b}": ctl[f"{c}_{b}_local_w4"]["current_ma"]
-                for c, b in PAIRS if f"{c}_{b}_local_w4" in ctl},
+            "undersized_4um_select_local_supplies_ma": undersized,
             "driver_supply_effect_ma": {
                 f"{c}_{b}": {supply: ctl[f"{c}_{b}_{mode}"]["current_ma"]
                              for supply, mode in (("external_pin", "ideal"), ("local_tap", "local"))

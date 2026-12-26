@@ -310,6 +310,53 @@ class Replay(unittest.TestCase):
         self.record(self.grid())
         self.assertIn("pass", self.summary()["driver_supply_model"]["status"])
 
+    def test_calibration_failures_keep_observations_and_block_pass(self):
+        self.record(self.survey(minimum=10.05))
+        self.record(self.grid())
+        for name, original, changed, reason in (
+                ("controls", "1.04143e-03", "1.00100e-02", "4 µm select"),
+                ("schematic20", "1.08722e-02", "5.00000e-03", "20 Ω route")):
+            with self.subTest(name=name):
+                log = next((self.rec / "sets").rglob(f"{name}/stdout.bin"))
+                before = log.read_text()
+                log.write_text(before.replace(original, changed))
+                out = self.summary()
+                self.assert_unit_missing(name, reason, out)
+                self.assertIn("incomplete", out["driver_supply_model"]["status"])
+                controls = out["controls"]
+                self.assertEqual(controls["schematic_20ohm_route_ma"], 5 if name == "schematic20" else 10.8722)
+                self.assertEqual(controls["undersized_4um_select_local_supplies_ma"]["high_rail"],
+                                 10.01 if name == "controls" else 1.04143)
+                log.write_text(before)
+
+    def test_binding_extractions_require_both_resistance_corners(self):
+        self.record(self.survey(minimum=10.05))
+        self.record(self.grid())
+        for stem, unit in (("worst", "controls"), ("all", "all_high_rail_c0"),
+                           ("refined-8,5", "pvt_nom_rail_ff_-40_r8c5")):
+            with self.subTest(network=stem):
+                path = self.rec / "networks" / f"{stem}.json"
+                before = path.read_bytes()
+                net = json.loads(before)
+                net["coefficients_ohm"]["high"] = net["coefficients_ohm"]["nom"]
+                path.write_text(json.dumps(net))
+                self.assert_unit_missing(unit, "resistance coefficients")
+                path.write_bytes(before)
+
+    def test_standalone_rejects_regenerated_decks_with_wrong_via_resistance(self):
+        self.rec = self.root / "wrong-via"
+        self.envelopes = []
+        shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        path = self.rec / "networks/worst.json"
+        net = summarize.load(path)
+        net["coefficients_ohm"]["high"]["via"] = 4.5
+        path.write_text(json.dumps(net))
+        self.record_probes(self.rec, self.control_logs(passing=True))
+        self.assertEqual(self.write_summary(self.rec, "--controls-only", "--probe"), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assert_unit_missing("controls", "resistance coefficients", out)
+        self.assertIsNone(out["worst_case"])
+
     def test_coarse_controls_do_not_bind_fleet_or_standalone_results(self):
         self.rec = self.root / "coarse"
         self.envelopes = []
@@ -887,6 +934,9 @@ class Replay(unittest.TestCase):
     def test_runner_keeps_survey_and_readable_pvt_members_after_truncation(self):
         self.check_runner_failure("truncated-member", 4)
 
+    def test_runner_retains_survey_shortfall_after_truncated_pvt_request(self):
+        self.check_runner_failure("truncated-request", 4)
+
     def test_runner_publishes_shortfall_after_one_truncated_unit_stdout(self):
         self.check_runner_failure("truncated-stdout", 4)
 
@@ -902,7 +952,7 @@ class Replay(unittest.TestCase):
         replay = repo / "sim/program-current-routed"
         replay.mkdir(parents=True)
         (repo / "sim/lib").mkdir()
-        for name in ("run.sh", "bench.py", "summarize.py", "probe.py"):
+        for name in ("run.sh", "bench.py", "summarize.py", "probe.py", "current_spec.py"):
             shutil.copyfile(HERE / name, replay / name)
         for name in ("bench_record.py", "pdk_env.sh"):
             shutil.copyfile(HERE.parent / "lib" / name, repo / "sim/lib" / name)
@@ -913,7 +963,7 @@ class Replay(unittest.TestCase):
         (repo / "layout").mkdir()
         for name in ("efuse_otp_array.gds", "efuse_otp_array.gds.sha256"):
             (repo / "layout" / name).symlink_to(HERE.parents[1] / "layout" / name)
-        if stage == "truncated-stdout":
+        if stage in ("truncated-stdout", "truncated-request"):
             prior = self.start_campaign("previous", 10.05, 10.2)
             self.assertTrue(prior["driver_supply_model"]["status"].startswith("pass_"))
             shutil.copytree(self.rec, repo / prior["record"])
@@ -976,6 +1026,8 @@ for arg in sys.argv:
         shutil.copytree(fixture / "sets" / request.parent.name / stem, directory)
         # klt can be interrupted between closing report.json and updating this status.
         status = "running" if failure == "interrupted-survey" else "pass"
+        if failure == "truncated-request" and stem == "pvt.decks.part01":
+            request.write_text('{"decks": [')
         if failure == "truncated-member" and stem == "pvt.decks.part01":
             (directory / "report.json").write_text('{"units": [')
         if failure in ("truncated-stdout", "invalid-stdout") and stem == "pvt.decks.part01":
@@ -1011,16 +1063,17 @@ if stage.name == "pvt" and failure == "invalid-stdout":
             self.assertIn("survey/klt exited 137", out["missing_units"])
             self.assertTrue(any(path.endswith("sets/survey/set-manifest.json") for path in saved["submissions"]))
             self.assertEqual(len(out["controls"]["driver_supply_effect_ma"]), 4)
-        elif stage in ("truncated-member", "truncated-stdout", "invalid-stdout"):
+        elif stage in ("truncated-request", "truncated-member", "truncated-stdout", "invalid-stdout"):
             self.assertEqual(out["submission_exit_codes"], {"survey": 0, "pvt": 137 if stage == "invalid-stdout" else 0})
-            if stage == "truncated-member":
-                self.assertIn("pvt/pvt.decks.part01.request.json: unreadable member report", out["missing_units"])
+            if stage in ("truncated-request", "truncated-member"):
+                kind = "request" if stage == "truncated-request" else "report"
+                self.assertIn(f"pvt/pvt.decks.part01.request.json: unreadable member {kind}", out["missing_units"])
             else:
                 failed = summarize.load(record / "sets/pvt/pvt.decks.part01/report.json")["units"][0]["id"]
                 self.assertTrue(any(msg.startswith(f"{failed}/") for msg in out["missing_units"]))
             count = sum(point["cases"] for c, b in summarize.PAIRS
                         for point in out["results"][c]["by_body_connection"][b]["worst_address_program_grid"].values())
-            self.assertEqual(count, 504 if stage == "truncated-member" else 531)
+            self.assertEqual(count, 504 if stage in ("truncated-request", "truncated-member") else 531)
         elif stage == "submit":
             self.assertTrue((record / "klt-pvt.stdout").exists())
             self.assertEqual(out["submission_exit_codes"], {"pvt": 1, "survey": 0})
@@ -1038,7 +1091,7 @@ if stage.name == "pvt" and failure == "invalid-stdout":
                     for c, b in summarize.PAIRS)
         self.assertEqual(count, 128 if stage == "interrupted-survey" else 1024)
         published = summarize.load(repo / "layout/program-current.json")
-        if stage == "truncated-stdout":
+        if stage in ("truncated-stdout", "truncated-request"):
             self.assertEqual(published["record"], prior["record"])
             self.assertEqual(published["retained_shortfall"], {"record": out["record"], "minimum_current_ma": 9.0})
             self.assertTrue(published["driver_supply_model"]["status"].startswith("shortfall_"))

@@ -293,6 +293,18 @@ class Test(unittest.TestCase):
         del model["nominal_corner_ma"]["local_tap_driver_supplies"]
         self.assertIn("nominal_corner_ma.local_tap_driver_supplies", "\n".join(cri.driver_supply_problems(base)))
 
+    def test_a2_pass_requires_calibrated_controls(self):
+        for field, value in (("schematic_20ohm_route_ma", 5.0),
+                             ("undersized_4um_select_local_supplies_ma", 10.0)):
+            with self.subTest(field=field):
+                data = passing_current()
+                if field == "schematic_20ohm_route_ma":
+                    data["controls"][field] = value
+                    data["controls"]["schematic_record_ma"] = value
+                else:
+                    data["controls"][field]["nom_source"] = value
+                self.assertIn("cannot claim an A2 pass", " ".join(cri.driver_supply_problems(data)))
+
     def test_passing_replay_requires_a_campaign_record(self):
         stream = "layout/efuse_otp_array.gds"
         data = {"gds": stream, "sha256": sha(ARRAY), **passing_current()}
