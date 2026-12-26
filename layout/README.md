@@ -146,9 +146,11 @@ parameterized generators and stage gates as the 32 × 8 target and 2 × 2 varian
   - `layout/variant-8x8/macro/`: **1126.720 × 321.440 µm** (`0.362173 mm²`, 23 pins, 64 bits).
   - `layout/macro-32x8/`: **1126.720 × 850.640 µm** (`0.958433 mm²`, 47 pins, 256 bits).
   The collar is drawn at the array's own pitch (`STEP_X_UM`, 135.14 µm since
-  #581) and tap coordinates; the packager reads the pitch back from the
-  streamed cell arrays (`check_pitches`) and refuses a tap whose via is not
-  wholly on the array metal under it (`require_metal_under`: the `col_sel`
+  #581) and tap coordinates; the packager checks the number and displacement
+  of the streamed column drivers and bit rows against the SPICE shape and
+  expected pitch (`check_pitches`), including individually referenced cells.
+  It also refuses a tap whose via is not wholly on the array metal under it
+  (`require_metal_under`: the `col_sel`
   lanes, 0.30 µm wide and centred 36.28 µm east of the column origin, moved
   0.03 µm west when `efuse_ls` narrowed, and a via3 on the old coordinate
   hung 0.01 µm off its lane, which the foundry deck reports as `V3.3b`).
@@ -1088,19 +1090,22 @@ cannot reproduce (klayout-tools#7000), the full replay instead re-runs the
 recorded scoped invocation and byte-compares, the contract the native loop
 already uses. `layout/drc.sh --check --rerun` also replays the native
 invocation, including the variant and coverage assertion, and compares the
-complete report.
+report after the two volatile fields below are excluded.
 The script binds the pinned PDK to the relative `pdk/` path recorded by
 klt in a temporary directory so both operations work across installations.
 
 #### Engine changes: when and how to re-record the native reports
 
-`--check --rerun` compares the **complete** native report with `cmp`,
-provenance included. That is deliberately stricter than klt's own
+`--check --rerun` compares the native report with `cmp` after sorting its
+JSON keys and excluding `deck_output.stdout` (elapsed times and memory use)
+and `provenance.pdk.install.synced` (the local PDK installation's sync time).
+Both fields remain in the published report; all other values, including the
+PDK revision and digest, must match. That is deliberately stricter than klt's own
 `--rerun`, which diffs verdict-bearing fields and excludes
 `provenance.klt_version`/`klayout_version`/`pdk.version`, and which the
 native loop cannot use anyway (klt 0.9.2's native `--rerun` omits the
 original deck variables). The rule is **re-record on every engine bump
-and keep the full byte comparison**; the version field is not stripped.
+and keep the normalized byte comparison**; the version field is not stripped.
 The report then keeps the engine that produced the evidence, and adopting
 a version forces a review of the whole diff, so a change in markers,
 coverage or input that rides along with an engine change is seen rather
@@ -1134,9 +1139,8 @@ To adopt an engine version:
    and `git checkout --` the two partition reports unless regenerating
    them is part of the same change.
 2. Read `git diff -- 'layout/*.native.report.json'` in full. On an
-   unchanged stream the only difference is the `klayout_version` line:
-   `diff <(jq -S 'del(.provenance.klayout_version)' <old>) <(jq -S
-   'del(.provenance.klayout_version)' <new>)` must be empty. Anything
+   unchanged stream, after applying `layout/lib/native_drc_replay.jq`,
+   the only difference should be the engine version metadata. Anything
    else — a new or vanished marker, a changed `rule_counts` entry or
    category count, a changed `provenance.input.content_hash`,
    `provenance.deck.content_hash` or `provenance.deck.tree.content_hash` —

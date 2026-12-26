@@ -160,12 +160,45 @@ class ExportMacroViewsTest(unittest.TestCase):
                     td_path / "out",
                 )
 
+    def test_wrong_pitch_in_individual_references_refused_in_macro_package(self):
+        # Preserve the stream's original routing and instance count, but
+        # replace the affected array with individual, wrongly spaced SREFs.
+        for name, dx, dy in (("efuse_row", 0, 500), ("efuse_coldrv", 570, 0)):
+            with self.subTest(cell=name), tempfile.TemporaryDirectory() as td:
+                ly = kdb.Layout()
+                ly.read(str(ROOT / "layout" / "variant-8x8" / "efuse_otp_array.gds"))
+                top = ly.cell(emv.MACRO)
+                ref = next(i for i in top.each_inst() if i.cell.name == name)
+                cell_index = ref.cell_index
+                transforms = list(ref.cell_inst.each_trans())
+                ref.delete()
+                for n, trans in enumerate(transforms):
+                    trans.disp = trans.disp + kdb.Vector(n * dx, n * dy)
+                    top.insert(kdb.CellInstArray(cell_index, trans))
+                bad_gds = Path(td) / "bad.gds"
+                ly.write(str(bad_gds))
+
+                # Ensure the fixture really contains eight SREFs after the
+                # GDS round trip performed by the packager.
+                streamed = kdb.Layout()
+                streamed.read(str(bad_gds))
+                refs = [i for i in streamed.cell(emv.MACRO).each_inst() if i.cell.name == name]
+                self.assertEqual(len(refs), 8)
+                self.assertTrue(all(not i.is_regular_array() for i in refs))
+                out = Path(td) / "out"
+                with self.assertRaisesRegex(ValueError, f"{name} has unexpected instance displacement"):
+                    emv.build_macro_package(
+                        bad_gds,
+                        ROOT / "design" / "variant-8x8" / "efuse_otp_array.spice",
+                        out,
+                    )
+                self.assertEqual(list(out.iterdir()), [])
+
 
 class CheckPitches(unittest.TestCase):
     """The collar is drawn at STEP_X_UM / STEP_Y_UM, the pitches the stream
     arrays its column drivers and bit rows at (#581 moved the column pitch).
-    `check_pitches` reads them back from the stream: the stated ones pass,
-    another pitch is refused, and a single row or column carries none to read."""
+    The guard checks physical instance counts and signed displacements."""
 
     def _top(self, pitch_x_um, pitch_y_um, cols, rows):
         self.ly = ly = kdb.Layout()  # on the case: a Cell does not keep its Layout alive
@@ -180,21 +213,54 @@ class CheckPitches(unittest.TestCase):
 
     def test_the_stated_pitches_pass(self):
         top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=8, rows=32)
-        emv.check_pitches(top)
+        emv.check_pitches(top, rows=32, cols=8)
 
     def test_another_column_pitch_is_refused(self):
         top = self._top(emv.STEP_X_UM + 0.57, emv.STEP_Y_UM, cols=2, rows=2)
-        with self.assertRaisesRegex(ValueError, "efuse_coldrv is arrayed at"):
-            emv.check_pitches(top)
+        with self.assertRaisesRegex(ValueError, "efuse_coldrv has unexpected instance displacement"):
+            emv.check_pitches(top, rows=2, cols=2)
 
     def test_another_row_pitch_is_refused(self):
         top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM + 0.5, cols=2, rows=8)
-        with self.assertRaisesRegex(ValueError, "efuse_row is arrayed at"):
-            emv.check_pitches(top)
+        with self.assertRaisesRegex(ValueError, "efuse_row has unexpected instance displacement"):
+            emv.check_pitches(top, rows=8, cols=2)
 
     def test_a_single_row_or_column_carries_no_pitch(self):
         top = self._top(emv.STEP_X_UM + 0.57, emv.STEP_Y_UM + 0.5, cols=1, rows=1)
-        emv.check_pitches(top)
+        emv.check_pitches(top, rows=1, cols=1)
+
+    def test_instance_counts_must_match_spice_even_for_single_dimensions(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=2, rows=2)
+        with self.assertRaisesRegex(ValueError, "efuse_coldrv has 2 physical instances, expected 1"):
+            emv.check_pitches(top, rows=2, cols=1)
+        with self.assertRaisesRegex(ValueError, "efuse_row has 2 physical instances, expected 3"):
+            emv.check_pitches(top, rows=3, cols=2)
+        next(i for i in top.each_inst() if i.cell.name == "efuse_row").delete()
+        with self.assertRaisesRegex(ValueError, "efuse_row has 0 physical instances, expected 1"):
+            emv.check_pitches(top, rows=1, cols=2)
+
+    def test_pitch_along_wrong_axis_is_refused(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=2, rows=2)
+        row = next(i for i in top.each_inst() if i.cell.name == "efuse_row")
+        row.a = kdb.Vector(round(emv.STEP_Y_UM / top.layout().dbu), 0)
+        with self.assertRaisesRegex(ValueError, "efuse_row has unexpected instance displacement"):
+            emv.check_pitches(top, rows=2, cols=2)
+
+    def test_individual_references_at_stated_pitch_pass(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=2, rows=8)
+        for ref in list(top.each_inst()):
+            cell_index = ref.cell_index
+            transforms = list(ref.cell_inst.each_trans())
+            ref.delete()
+            for trans in reversed(transforms):
+                top.insert(kdb.CellInstArray(cell_index, trans))
+        emv.check_pitches(top, rows=8, cols=2)
+
+        # Duplicate one origin while retaining eight physical row instances.
+        row_refs = [i for i in top.each_inst() if i.cell.name == "efuse_row"]
+        row_refs[0].trans = row_refs[1].trans
+        with self.assertRaisesRegex(ValueError, "efuse_row has unexpected instance displacement"):
+            emv.check_pitches(top, rows=8, cols=2)
 
 
 class RequireMetalUnder(unittest.TestCase):

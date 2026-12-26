@@ -226,20 +226,31 @@ def convert_xschem_to_cdl_lvs_spice(spice_path: Path, rows: int, cols: int) -> s
     return "\n".join(out)
 
 
-def check_pitches(top: kdb.Cell) -> None:
-    """Refuse a stream whose arrayed cells sit at another pitch than the
-    collar's floorplan states. The column drivers and the bit rows are arrayed
-    at STEP_X_UM and STEP_Y_UM, and the col_sel taps and the supply-bus
-    extensions are placed at those steps: a stream routed at another pitch
-    (#581 moved the column one) must stop here, not land a tap beside its
-    metal. A single row or column carries no pitch and is not read."""
-    for name, vector, count, stated in (("efuse_coldrv", "b", "nb", STEP_X_UM),
-                                        ("efuse_row", "a", "na", STEP_Y_UM)):
-        pitches = {abs(getattr(i, vector).length()) * top.layout().dbu for i in top.each_inst()
-                   if i.cell.name == name and i.is_regular_array() and getattr(i, count) > 1}
-        if pitches and (len(pitches) != 1 or abs(next(iter(pitches)) - stated) > 1e-6):
-            raise ValueError(f"{name} is arrayed at {sorted(pitches)} um, not the "
-                             f"{stated} um this packager's floorplan is drawn for")
+def check_pitches(top: kdb.Cell, rows: int, cols: int) -> None:
+    """Check the physical row and column placements against the SPICE shape
+    and collar pitch. Expand both array and individual references so the
+    check is independent of GDS instance encoding and order.
+
+    Origins must form a single line at the expected +X (columns) or +Y (rows)
+    step. A dimension of one still requires exactly one physical instance.
+    """
+    dbu = top.layout().dbu
+    for name, count, step_x, step_y in (("efuse_coldrv", cols, STEP_X_UM, 0.0),
+                                       ("efuse_row", rows, 0.0, STEP_Y_UM)):
+        refs = [i for i in top.each_inst() if i.cell.name == name]
+        actual_count = sum(i.size() for i in refs)
+        if actual_count != count:
+            raise ValueError(f"{name} has {actual_count} physical instances, expected {count} from SPICE")
+
+        origins = sorted((t.disp.x, t.disp.y) for i in refs for t in i.cell_inst.each_cplx_trans())
+        dx, dy = round(step_x / dbu), round(step_y / dbu)
+        x0, y0 = origins[0]
+        for n, (x, y) in enumerate(origins):
+            if (x - x0, y - y0) != (n * dx, n * dy):
+                raise ValueError(f"{name} has unexpected instance displacement at index {n}: "
+                                 f"({(x - x0) * dbu:g}, {(y - y0) * dbu:g}) um from the first, "
+                                 f"expected ({n * step_x:g}, {n * step_y:g}) um "
+                                 f"at pitch ({step_x}, {step_y}) um")
 
 
 def _insert_box(cell: kdb.Cell, li: int, dbu: float, x0: float, y0: float, x1: float, y1: float) -> None:
@@ -314,12 +325,12 @@ def build_macro_package(raw_gds: Path, raw_spice: Path, out_dir: Path) -> dict:
     top = ly.cell(MACRO)
     if top is None:
         raise ValueError(f"Top cell {MACRO} not found in {raw_gds}")
-    check_pitches(top)
     # Assert 0 passivation / Pad (37/0) shapes, before anything is drawn on
     # the stream: a forbidden layer is refused however incomplete the rest is.
     li_pad = ly.find_layer(37, 0)
     if li_pad is not None and not kdb.Region(top.begin_shapes_rec(li_pad)).is_empty():
         raise RuntimeError("Hard macro contains forbidden Pad/passivation (37/0) shapes")
+    check_pitches(top, rows, cols)
 
     # Disambiguate `density_fill` subcell name so multi-macro chip integration never collides
     fill_cell = ly.cell("density_fill")

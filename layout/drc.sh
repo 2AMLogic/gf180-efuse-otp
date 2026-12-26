@@ -104,12 +104,13 @@ for part in array ctrl; do
   run_drc "${native[@]}" --top "$top" "$gds" --expect-rule-categories-file expected
   if "$check"; then
     # klt 0.9.2's native --rerun omits the original deck variables.
-    # klt 0.10.x records the deck's log in deck_output.stdout, which carries
-    # wall-clock times and memory use (klayout-tools#11117); every other JSON
-    # value must still match. Files, not process substitutions, so that a jq
+    # The deck log carries wall-clock times and memory use (klayout-tools#11117).
+    # The PDK install's sync timestamp depends on the host (klayout-tools#11286).
+    # Exclude those two fields from replay equality; retain them in the written
+    # reports and require all other JSON values to match. Use files so a jq
     # failure (or an empty report, -e) fails the check.
-    jq -e -S 'del(.deck_output.stdout)' "$report" > "$tmp/committed.json" || exit 3
-    jq -e -S 'del(.deck_output.stdout)' "$tmp/report.json" > "$tmp/fresh.json" || exit 3
+    jq -e -S -f "$root/layout/lib/native_drc_replay.jq" "$report" > "$tmp/committed.json" || exit 3
+    jq -e -S -f "$root/layout/lib/native_drc_replay.jq" "$tmp/report.json" > "$tmp/fresh.json" || exit 3
     cmp "$tmp/committed.json" "$tmp/fresh.json" || exit 3
   else
     cp "$tmp/report.json" "$report"
