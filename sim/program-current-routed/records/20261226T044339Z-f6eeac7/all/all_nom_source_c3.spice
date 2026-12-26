@@ -1,0 +1,1784 @@
+* all addresses column 3, nom, source-tied bodies
+.include $PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice
+.lib $PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice ss
+.temp 125
+Vdmy dmy 0 0
+Rdmy dmy 0 1k
+
+.subckt efuse_bitcell bl n sd wl vss sb params: rf=260 w=60u
+*.iopin bl
+*.ipin wl
+*.iopin vss
+RXf bl n {rf}
+XXsel sd wl vss sb nfet_06v0 L=0.7u W={w} nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+.ends
+
+.subckt efuse_rowdrv row_sel wl vdd33 vprog vss
+*.ipin row_sel
+*.opin wl
+*.iopin vdd33
+*.iopin vprog
+*.iopin vss
+Xls row_sel wl vdd33 vprog vss efuse_ls
+.ends
+
+.subckt efuse_coldrv col_sel prog_strobe sense_en bl sbl vdd33 vprog vss pb0 pb1 pb2 mds0 mds1 mds2 mdd0 mdd1 mdd2
+*.ipin col_sel
+*.ipin prog_strobe
+*.ipin sense_en
+*.iopin bl
+*.iopin sbl
+*.iopin vdd33
+*.iopin vprog
+*.iopin vss
+XMppa npg col_sel vdd33 vdd33 pfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMppb npg prog_strobe vdd33 vdd33 pfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMnpa npg col_sel mp vss nfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMnpb mp prog_strobe vss vss nfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+Xls npg pg vdd33 vprog vss efuse_ls
+XMdrv0 mdd0 pg mds0 pb0 pfet_06v0 L=0.55u W=100u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMdrv1 mdd1 pg mds1 pb1 pfet_06v0 L=0.55u W=100u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMdrv2 mdd2 pg mds2 pb2 pfet_06v0 L=0.55u W=100u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMpra nrd col_sel vdd33 vdd33 pfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMprb nrd sense_en vdd33 vdd33 pfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMnra nrd col_sel mr vss nfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMnrb mr sense_en vss vss nfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMpr rd nrd vdd33 vdd33 pfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMnr rd nrd vss vss nfet_03v3 L=0.28u W=1u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMrs bl rd sbl vss nfet_06v0 L=0.7u W=4u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+.ends
+
+.subckt efuse_ls in out vdd33 vprog vss
+*.ipin in
+*.opin out
+*.iopin vdd33
+*.iopin vprog
+*.iopin vss
+XMpi inb in vdd33 vdd33 pfet_03v3 L=0.28u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMni inb in vss vss nfet_03v3 L=0.28u W=1u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMn1 x1 in vss vss nfet_06v0 L=0.7u W=4u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMn2 out inb vss vss nfet_06v0 L=0.7u W=4u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMp1 x1 out vprog vprog pfet_06v0 L=0.55u W=1u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMp2 out x1 vprog vprog pfet_06v0 L=0.55u W=1u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+.ends
+
+.subckt a_r0c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 2953.4531
+Rpath1 cdvss rdvss 486.088302
+Rpath2 fi mdd0 13.795083
+Rpath3 fi mdd1 19.632903
+Rpath4 fi mdd2 24.321236
+Rpath5 fo sd 4.128114
+Rpath6 mdd0 mdd1 4.58031
+Rpath7 mdd0 mdd2 5.637056
+Rpath8 mdd1 mdd2 4.380706
+Rpath9 mds0 cdvprog 70.105769
+Rpath10 mds0 mds1 4.581746
+Rpath11 mds0 mds2 6.718305
+Rpath12 mds0 rdvprog 130.648996
+Rpath13 mds1 cdvprog 95.116244
+Rpath14 mds1 mds2 4.580828
+Rpath15 mds1 rdvprog 111.841476
+Rpath16 mds2 cdvprog 130.165868
+Rpath17 mds2 rdvprog 166.167499
+Rpath18 ss cdvss 19.302172
+Rpath19 ss rdvss 74.842911
+Rpath20 vprog cdvprog 348.498591
+Rpath21 vprog mds0 15.416189
+Rpath22 vprog mds1 13.196958
+Rpath23 vprog mds2 19.607266
+Rpath24 vprog rdvprog 34.781441
+Rpath25 0 cdvss 29.279297
+Rpath26 0 rdvss 26.285816
+Rpath27 0 ss 4.50779
+.ends
+X_r0c3 n_r0c3 a_r0c3
+Rn_r0c3 n_r0c3 0 1G
+
+.subckt a_r1c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3103.20327
+Rpath1 cdvss rdvss 496.768023
+Rpath2 fi mdd0 13.994583
+Rpath3 fi mdd1 19.916829
+Rpath4 fi mdd2 24.672962
+Rpath5 fo sd 4.120576
+Rpath6 mdd0 mdd1 4.573609
+Rpath7 mdd0 mdd2 5.628863
+Rpath8 mdd1 mdd2 4.377227
+Rpath9 mds0 cdvprog 70.093883
+Rpath10 mds0 mds1 4.580405
+Rpath11 mds0 mds2 6.716366
+Rpath12 mds0 rdvprog 137.273346
+Rpath13 mds1 cdvprog 95.090687
+Rpath14 mds1 mds2 4.579774
+Rpath15 mds1 rdvprog 117.512221
+Rpath16 mds2 cdvprog 130.133653
+Rpath17 mds2 rdvprog 174.592759
+Rpath18 ss cdvss 19.822124
+Rpath19 ss rdvss 79.835721
+Rpath20 vprog cdvprog 347.398589
+Rpath21 vprog mds0 15.367529
+Rpath22 vprog mds1 13.155303
+Rpath23 vprog mds2 19.545377
+Rpath24 vprog rdvprog 36.544979
+Rpath25 0 cdvss 28.401566
+Rpath26 0 rdvss 27.545093
+Rpath27 0 ss 4.563918
+.ends
+X_r1c3 n_r1c3 a_r1c3
+Rn_r1c3 n_r1c3 0 1G
+
+.subckt a_r2c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3252.80561
+Rpath1 cdvss rdvss 511.871284
+Rpath2 fi mdd0 14.15397
+Rpath3 fi mdd1 20.143664
+Rpath4 fi mdd2 24.953967
+Rpath5 fo sd 4.116022
+Rpath6 mdd0 mdd1 4.568404
+Rpath7 mdd0 mdd2 5.622499
+Rpath8 mdd1 mdd2 4.374522
+Rpath9 mds0 cdvprog 70.083105
+Rpath10 mds0 mds1 4.57919
+Rpath11 mds0 mds2 6.714607
+Rpath12 mds0 rdvprog 143.891158
+Rpath13 mds1 cdvprog 95.067517
+Rpath14 mds1 mds2 4.578819
+Rpath15 mds1 rdvprog 123.177368
+Rpath16 mds2 cdvprog 130.104446
+Rpath17 mds2 rdvprog 183.009702
+Rpath18 ss cdvss 20.17277
+Rpath19 ss rdvss 84.236801
+Rpath20 vprog cdvprog 346.406794
+Rpath21 vprog mds0 15.323656
+Rpath22 vprog mds1 13.117746
+Rpath23 vprog mds2 19.489577
+Rpath24 vprog rdvprog 38.306776
+Rpath25 0 cdvss 27.858491
+Rpath26 0 rdvss 28.849413
+Rpath27 0 ss 4.583904
+.ends
+X_r2c3 n_r2c3 a_r2c3
+Rn_r2c3 n_r2c3 0 1G
+
+.subckt a_r3c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3397.60923
+Rpath1 cdvss rdvss 527.03574
+Rpath2 fi mdd0 14.353875
+Rpath3 fi mdd1 20.428166
+Rpath4 fi mdd2 25.306407
+Rpath5 fo sd 4.122535
+Rpath6 mdd0 mdd1 4.562056
+Rpath7 mdd0 mdd2 5.614737
+Rpath8 mdd1 mdd2 4.371218
+Rpath9 mds0 cdvprog 70.073579
+Rpath10 mds0 mds1 4.578116
+Rpath11 mds0 mds2 6.713053
+Rpath12 mds0 rdvprog 150.296693
+Rpath13 mds1 cdvprog 95.047043
+Rpath14 mds1 mds2 4.577975
+Rpath15 mds1 rdvprog 128.660797
+Rpath16 mds2 cdvprog 130.078636
+Rpath17 mds2 rdvprog 191.15666
+Rpath18 ss cdvss 20.499727
+Rpath19 ss rdvss 88.576877
+Rpath20 vprog cdvprog 345.534699
+Rpath21 vprog mds0 15.285078
+Rpath22 vprog mds1 13.084721
+Rpath23 vprog mds2 19.440511
+Rpath24 vprog rdvprog 40.012061
+Rpath25 0 cdvss 27.384249
+Rpath26 0 rdvss 30.138539
+Rpath27 0 ss 4.601544
+.ends
+X_r3c3 n_r3c3 a_r3c3
+Rn_r3c3 n_r3c3 0 1G
+
+.subckt a_r4c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3550.52335
+Rpath1 cdvss rdvss 543.360449
+Rpath2 fi mdd0 14.53494
+Rpath3 fi mdd1 20.685854
+Rpath4 fi mdd2 25.625631
+Rpath5 fo sd 4.104568
+Rpath6 mdd0 mdd1 4.556472
+Rpath7 mdd0 mdd2 5.607909
+Rpath8 mdd1 mdd2 4.368308
+Rpath9 mds0 cdvprog 70.064366
+Rpath10 mds0 mds1 4.577078
+Rpath11 mds0 mds2 6.71155
+Rpath12 mds0 rdvprog 157.061005
+Rpath13 mds1 cdvprog 95.027244
+Rpath14 mds1 mds2 4.577158
+Rpath15 mds1 rdvprog 134.451355
+Rpath16 mds2 cdvprog 130.053676
+Rpath17 mds2 rdvprog 199.75993
+Rpath18 ss cdvss 20.809528
+Rpath19 ss rdvss 93.098392
+Rpath20 vprog cdvprog 344.69515
+Rpath21 vprog mds0 15.24794
+Rpath22 vprog mds1 13.052929
+Rpath23 vprog mds2 19.393276
+Rpath24 vprog rdvprog 41.812859
+Rpath25 0 cdvss 26.957985
+Rpath26 0 rdvss 31.484175
+Rpath27 0 ss 4.617962
+.ends
+X_r4c3 n_r4c3 a_r4c3
+Rn_r4c3 n_r4c3 0 1G
+
+.subckt a_r5c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3700.14973
+Rpath1 cdvss rdvss 559.581073
+Rpath2 fi mdd0 14.680834
+Rpath3 fi mdd1 20.893488
+Rpath4 fi mdd2 25.882847
+Rpath5 fo sd 4.018108
+Rpath6 mdd0 mdd1 4.552082
+Rpath7 mdd0 mdd2 5.602541
+Rpath8 mdd1 mdd2 4.366019
+Rpath9 mds0 cdvprog 70.05609
+Rpath10 mds0 mds1 4.576145
+Rpath11 mds0 mds2 6.7102
+Rpath12 mds0 rdvprog 163.679879
+Rpath13 mds1 cdvprog 95.009461
+Rpath14 mds1 mds2 4.576425
+Rpath15 mds1 rdvprog 140.117412
+Rpath16 mds2 cdvprog 130.031257
+Rpath17 mds2 rdvprog 208.178226
+Rpath18 ss cdvss 21.108578
+Rpath19 ss rdvss 97.635933
+Rpath20 vprog cdvprog 343.944293
+Rpath21 vprog mds0 15.214725
+Rpath22 vprog mds1 13.024496
+Rpath23 vprog mds2 19.351031
+Rpath24 vprog rdvprog 43.574939
+Rpath25 0 cdvss 26.568644
+Rpath26 0 rdvss 32.82121
+Rpath27 0 ss 4.634594
+.ends
+X_r5c3 n_r5c3 a_r5c3
+Rn_r5c3 n_r5c3 0 1G
+
+.subckt a_r6c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3849.75618
+Rpath1 cdvss rdvss 576.263724
+Rpath2 fi mdd0 14.974919
+Rpath3 fi mdd1 21.312023
+Rpath4 fi mdd2 26.401329
+Rpath5 fo sd 4.113762
+Rpath6 mdd0 mdd1 4.543517
+Rpath7 mdd0 mdd2 5.592068
+Rpath8 mdd1 mdd2 4.361546
+Rpath9 mds0 cdvprog 70.04846
+Rpath10 mds0 mds1 4.575286
+Rpath11 mds0 mds2 6.708956
+Rpath12 mds0 rdvprog 170.297873
+Rpath13 mds1 cdvprog 94.993069
+Rpath14 mds1 mds2 4.575749
+Rpath15 mds1 rdvprog 145.782715
+Rpath16 mds2 cdvprog 130.010591
+Rpath17 mds2 rdvprog 216.5954
+Rpath18 ss cdvss 21.397228
+Rpath19 ss rdvss 102.290754
+Rpath20 vprog cdvprog 343.254784
+Rpath21 vprog mds0 15.184224
+Rpath22 vprog mds1 12.998385
+Rpath23 vprog mds2 19.312238
+Rpath24 vprog rdvprog 45.336785
+Rpath25 0 cdvss 26.21069
+Rpath26 0 rdvss 34.182978
+Rpath27 0 ss 4.651325
+.ends
+X_r6c3 n_r6c3 a_r6c3
+Rn_r6c3 n_r6c3 0 1G
+
+.subckt a_r7c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 3999.30562
+Rpath1 cdvss rdvss 592.579077
+Rpath2 fi mdd0 15.174392
+Rpath3 fi mdd1 21.595911
+Rpath4 fi mdd2 26.753009
+Rpath5 fo sd 4.119842
+Rpath6 mdd0 mdd1 4.537915
+Rpath7 mdd0 mdd2 5.585217
+Rpath8 mdd1 mdd2 4.358616
+Rpath9 mds0 cdvprog 70.041405
+Rpath10 mds0 mds1 4.574491
+Rpath11 mds0 mds2 6.707806
+Rpath12 mds0 rdvprog 176.913344
+Rpath13 mds1 cdvprog 94.977914
+Rpath14 mds1 mds2 4.575124
+Rpath15 mds1 rdvprog 151.445859
+Rpath16 mds2 cdvprog 129.991483
+Rpath17 mds2 rdvprog 225.009367
+Rpath18 ss cdvss 21.681528
+Rpath19 ss rdvss 106.970597
+Rpath20 vprog cdvprog 342.61955
+Rpath21 vprog mds0 15.156124
+Rpath22 vprog mds1 12.97433
+Rpath23 vprog mds2 19.276498
+Rpath24 vprog rdvprog 47.097959
+Rpath25 0 cdvss 25.875311
+Rpath26 0 rdvss 35.526522
+Rpath27 0 ss 4.669549
+.ends
+X_r7c3 n_r7c3 a_r7c3
+Rn_r7c3 n_r7c3 0 1G
+
+.subckt a_r8c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 4148.79512
+Rpath1 cdvss rdvss 613.137603
+Rpath2 fi mdd0 15.367724
+Rpath3 fi mdd1 21.871056
+Rpath4 fi mdd2 27.093859
+Rpath5 fo sd 4.125824
+Rpath6 mdd0 mdd1 4.532636
+Rpath7 mdd0 mdd2 5.578762
+Rpath8 mdd1 mdd2 4.355852
+Rpath9 mds0 cdvprog 70.034863
+Rpath10 mds0 mds1 4.573754
+Rpath11 mds0 mds2 6.70674
+Rpath12 mds0 rdvprog 183.526163
+Rpath13 mds1 cdvprog 94.963861
+Rpath14 mds1 mds2 4.574544
+Rpath15 mds1 rdvprog 157.106733
+Rpath16 mds2 cdvprog 129.973766
+Rpath17 mds2 rdvprog 233.419961
+Rpath18 ss cdvss 21.793064
+Rpath19 ss rdvss 110.866031
+Rpath20 vprog cdvprog 342.032438
+Rpath21 vprog mds0 15.130152
+Rpath22 vprog mds1 12.952098
+Rpath23 vprog mds2 19.243466
+Rpath24 vprog rdvprog 48.858427
+Rpath25 0 cdvss 25.744244
+Rpath26 0 rdvss 36.93847
+Rpath27 0 ss 4.6535
+.ends
+X_r8c3 n_r8c3 a_r8c3
+Rn_r8c3 n_r8c3 0 1G
+
+.subckt a_r9c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 4298.31265
+Rpath1 cdvss rdvss 635.210736
+Rpath2 fi mdd0 15.512586
+Rpath3 fi mdd1 22.077221
+Rpath4 fi mdd2 27.349256
+Rpath5 fo sd 4.096181
+Rpath6 mdd0 mdd1 4.528775
+Rpath7 mdd0 mdd2 5.57404
+Rpath8 mdd1 mdd2 4.353829
+Rpath9 mds0 cdvprog 70.028775
+Rpath10 mds0 mds1 4.573069
+Rpath11 mds0 mds2 6.705747
+Rpath12 mds0 rdvprog 190.140223
+Rpath13 mds1 cdvprog 94.950787
+Rpath14 mds1 mds2 4.574005
+Rpath15 mds1 rdvprog 162.768669
+Rpath16 mds2 cdvprog 129.957281
+Rpath17 mds2 rdvprog 241.832133
+Rpath18 ss cdvss 21.842495
+Rpath19 ss rdvss 114.458885
+Rpath20 vprog cdvprog 341.48787
+Rpath21 vprog mds0 15.106063
+Rpath22 vprog mds1 12.931476
+Rpath23 vprog mds2 19.212828
+Rpath24 vprog rdvprog 50.619225
+Rpath25 0 cdvss 25.684274
+Rpath26 0 rdvss 38.37778
+Rpath27 0 ss 4.626427
+.ends
+X_r9c3 n_r9c3 a_r9c3
+Rn_r9c3 n_r9c3 0 1G
+
+.subckt a_r10c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 4447.83556
+Rpath1 cdvss rdvss 648.527789
+Rpath2 fi mdd0 15.727332
+Rpath3 fi mdd1 22.382844
+Rpath4 fi mdd2 27.727862
+Rpath5 fo sd 4.105622
+Rpath6 mdd0 mdd1 4.523193
+Rpath7 mdd0 mdd2 5.567215
+Rpath8 mdd1 mdd2 4.350901
+Rpath9 mds0 cdvprog 70.023097
+Rpath10 mds0 mds1 4.572429
+Rpath11 mds0 mds2 6.704822
+Rpath12 mds0 rdvprog 196.754521
+Rpath13 mds1 cdvprog 94.938595
+Rpath14 mds1 mds2 4.573502
+Rpath15 mds1 rdvprog 168.430808
+Rpath16 mds2 cdvprog 129.941909
+Rpath17 mds2 rdvprog 250.244607
+Rpath18 ss cdvss 22.208278
+Rpath19 ss rdvss 119.783918
+Rpath20 vprog cdvprog 340.981457
+Rpath21 vprog mds0 15.083661
+Rpath22 vprog mds1 12.912299
+Rpath23 vprog mds2 19.184336
+Rpath24 vprog rdvprog 52.380087
+Rpath25 0 cdvss 25.287158
+Rpath26 0 rdvss 39.662767
+Rpath27 0 ss 4.668821
+.ends
+X_r10c3 n_r10c3 a_r10c3
+Rn_r10c3 n_r10c3 0 1G
+
+.subckt a_r11c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 4596.81873
+Rpath1 cdvss rdvss 665.476071
+Rpath2 fi mdd0 15.923875
+Rpath3 fi mdd1 22.66256
+Rpath4 fi mdd2 28.074374
+Rpath5 fo sd 4.141782
+Rpath6 mdd0 mdd1 4.518228
+Rpath7 mdd0 mdd2 5.561143
+Rpath8 mdd1 mdd2 4.348294
+Rpath9 mds0 cdvprog 70.017809
+Rpath10 mds0 mds1 4.571834
+Rpath11 mds0 mds2 6.70396
+Rpath12 mds0 rdvprog 203.344943
+Rpath13 mds1 cdvprog 94.927238
+Rpath14 mds1 mds2 4.573034
+Rpath15 mds1 rdvprog 174.072509
+Rpath16 mds2 cdvprog 129.927589
+Rpath17 mds2 rdvprog 258.626714
+Rpath18 ss cdvss 22.430757
+Rpath19 ss rdvss 124.433602
+Rpath20 vprog cdvprog 340.510989
+Rpath21 vprog mds0 15.062849
+Rpath22 vprog mds1 12.894483
+Rpath23 vprog mds2 19.157866
+Rpath24 vprog rdvprog 54.134592
+Rpath25 0 cdvss 25.054514
+Rpath26 0 rdvss 41.007352
+Rpath27 0 ss 4.682941
+.ends
+X_r11c3 n_r11c3 a_r11c3
+Rn_r11c3 n_r11c3 0 1G
+
+.subckt a_r12c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 4748.38906
+Rpath1 cdvss rdvss 684.874469
+Rpath2 fi mdd0 16.154074
+Rpath3 fi mdd1 22.990176
+Rpath4 fi mdd2 28.480224
+Rpath5 fo sd 4.129842
+Rpath6 mdd0 mdd1 4.51258
+Rpath7 mdd0 mdd2 5.554236
+Rpath8 mdd1 mdd2 4.345326
+Rpath9 mds0 cdvprog 70.012769
+Rpath10 mds0 mds1 4.571266
+Rpath11 mds0 mds2 6.703139
+Rpath12 mds0 rdvprog 210.04981
+Rpath13 mds1 cdvprog 94.916418
+Rpath14 mds1 mds2 4.572587
+Rpath15 mds1 rdvprog 179.81218
+Rpath16 mds2 cdvprog 129.913946
+Rpath17 mds2 rdvprog 267.154381
+Rpath18 ss cdvss 22.548169
+Rpath19 ss rdvss 128.550027
+Rpath20 vprog cdvprog 340.063853
+Rpath21 vprog mds0 15.04307
+Rpath22 vprog mds1 12.877551
+Rpath23 vprog mds2 19.132709
+Rpath24 vprog rdvprog 55.919565
+Rpath25 0 cdvss 24.931838
+Rpath26 0 rdvss 42.387161
+Rpath27 0 ss 4.677709
+.ends
+X_r12c3 n_r12c3 a_r12c3
+Rn_r12c3 n_r12c3 0 1G
+
+.subckt a_r13c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 4898.26357
+Rpath1 cdvss rdvss 696.373454
+Rpath2 fi mdd0 16.337135
+Rpath3 fi mdd1 23.250704
+Rpath4 fi mdd2 28.802966
+Rpath5 fo sd 4.106813
+Rpath6 mdd0 mdd1 4.508212
+Rpath7 mdd0 mdd2 5.548894
+Rpath8 mdd1 mdd2 4.343027
+Rpath9 mds0 cdvprog 70.008094
+Rpath10 mds0 mds1 4.57074
+Rpath11 mds0 mds2 6.702378
+Rpath12 mds0 rdvprog 216.679661
+Rpath13 mds1 cdvprog 94.90638
+Rpath14 mds1 mds2 4.572173
+Rpath15 mds1 rdvprog 185.487634
+Rpath16 mds2 cdvprog 129.901289
+Rpath17 mds2 rdvprog 275.586637
+Rpath18 ss cdvss 22.938715
+Rpath19 ss rdvss 134.199715
+Rpath20 vprog cdvprog 339.649978
+Rpath21 vprog mds0 15.024762
+Rpath22 vprog mds1 12.861878
+Rpath23 vprog mds2 19.109424
+Rpath24 vprog rdvprog 57.684568
+Rpath25 0 cdvss 24.554664
+Rpath26 0 rdvss 43.599553
+Rpath27 0 ss 4.729916
+.ends
+X_r13c3 n_r13c3 a_r13c3
+Rn_r13c3 n_r13c3 0 1G
+
+.subckt a_r14c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5047.94048
+Rpath1 cdvss rdvss 711.813216
+Rpath2 fi mdd0 16.546187
+Rpath3 fi mdd1 23.548223
+Rpath4 fi mdd2 29.171533
+Rpath5 fo sd 4.117498
+Rpath6 mdd0 mdd1 4.503352
+Rpath7 mdd0 mdd2 5.54295
+Rpath8 mdd1 mdd2 4.340467
+Rpath9 mds0 cdvprog 70.003702
+Rpath10 mds0 mds1 4.570246
+Rpath11 mds0 mds2 6.701662
+Rpath12 mds0 rdvprog 223.300771
+Rpath13 mds1 cdvprog 94.896952
+Rpath14 mds1 mds2 4.571784
+Rpath15 mds1 rdvprog 191.155605
+Rpath16 mds2 cdvprog 129.889401
+Rpath17 mds2 rdvprog 284.007776
+Rpath18 ss cdvss 23.173398
+Rpath19 ss rdvss 139.05291
+Rpath20 vprog cdvprog 339.262093
+Rpath21 vprog mds0 15.007603
+Rpath22 vprog mds1 12.84719
+Rpath23 vprog mds2 19.087601
+Rpath24 vprog rdvprog 59.447243
+Rpath25 0 cdvss 24.336105
+Rpath26 0 rdvss 44.879282
+Rpath27 0 ss 4.751899
+.ends
+X_r14c3 n_r14c3 a_r14c3
+Rn_r14c3 n_r14c3 0 1G
+
+.subckt a_r15c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5197.41435
+Rpath1 cdvss rdvss 727.044609
+Rpath2 fi mdd0 16.706882
+Rpath3 fi mdd1 23.776922
+Rpath4 fi mdd2 29.454845
+Rpath5 fo sd 4.123283
+Rpath6 mdd0 mdd1 4.499705
+Rpath7 mdd0 mdd2 5.538491
+Rpath8 mdd1 mdd2 4.338545
+Rpath9 mds0 cdvprog 69.999569
+Rpath10 mds0 mds1 4.569781
+Rpath11 mds0 mds2 6.700989
+Rpath12 mds0 rdvprog 229.9129
+Rpath13 mds1 cdvprog 94.88808
+Rpath14 mds1 mds2 4.571418
+Rpath15 mds1 rdvprog 196.815887
+Rpath16 mds2 cdvprog 129.878214
+Rpath17 mds2 rdvprog 292.417491
+Rpath18 ss cdvss 23.404308
+Rpath19 ss rdvss 143.942103
+Rpath20 vprog cdvprog 338.897838
+Rpath21 vprog mds0 14.99149
+Rpath22 vprog mds1 12.833396
+Rpath23 vprog mds2 19.067107
+Rpath24 vprog rdvprog 61.207527
+Rpath25 0 cdvss 24.12824
+Rpath26 0 rdvss 46.145273
+Rpath27 0 ss 4.774712
+.ends
+X_r15c3 n_r15c3 a_r15c3
+Rn_r15c3 n_r15c3 0 1G
+
+.subckt a_r16c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5345.33114
+Rpath1 cdvss rdvss 743.104365
+Rpath2 fi mdd0 16.900673
+Rpath3 fi mdd1 24.052721
+Rpath4 fi mdd2 29.796505
+Rpath5 fo sd 4.119586
+Rpath6 mdd0 mdd1 4.495407
+Rpath7 mdd0 mdd2 5.533235
+Rpath8 mdd1 mdd2 4.336278
+Rpath9 mds0 cdvprog 69.995707
+Rpath10 mds0 mds1 4.569346
+Rpath11 mds0 mds2 6.70036
+Rpath12 mds0 rdvprog 236.456149
+Rpath13 mds1 cdvprog 94.879791
+Rpath14 mds1 mds2 4.571076
+Rpath15 mds1 rdvprog 202.417205
+Rpath16 mds2 cdvprog 129.867761
+Rpath17 mds2 rdvprog 300.739601
+Rpath18 ss cdvss 23.598661
+Rpath19 ss rdvss 148.698297
+Rpath20 vprog cdvprog 338.558139
+Rpath21 vprog mds0 14.976463
+Rpath22 vprog mds1 12.820533
+Rpath23 vprog mds2 19.047995
+Rpath24 vprog rdvprog 62.949474
+Rpath25 0 cdvss 23.957451
+Rpath26 0 rdvss 47.426175
+Rpath27 0 ss 4.791643
+.ends
+X_r16c3 n_r16c3 a_r16c3
+Rn_r16c3 n_r16c3 0 1G
+
+.subckt a_r17c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5495.34784
+Rpath1 cdvss rdvss 758.231524
+Rpath2 fi mdd0 17.076109
+Rpath3 fi mdd1 24.302398
+Rpath4 fi mdd2 30.105805
+Rpath5 fo sd 4.070994
+Rpath6 mdd0 mdd1 4.491608
+Rpath7 mdd0 mdd2 5.528588
+Rpath8 mdd1 mdd2 4.334272
+Rpath9 mds0 cdvprog 69.992003
+Rpath10 mds0 mds1 4.568929
+Rpath11 mds0 mds2 6.699757
+Rpath12 mds0 rdvprog 243.09229
+Rpath13 mds1 cdvprog 94.871841
+Rpath14 mds1 mds2 4.570748
+Rpath15 mds1 rdvprog 208.098044
+Rpath16 mds2 cdvprog 129.857736
+Rpath17 mds2 rdvprog 309.179857
+Rpath18 ss cdvss 23.835297
+Rpath19 ss rdvss 153.869315
+Rpath20 vprog cdvprog 338.232934
+Rpath21 vprog mds0 14.962077
+Rpath22 vprog mds1 12.808218
+Rpath23 vprog mds2 19.029698
+Rpath24 vprog rdvprog 64.716151
+Rpath25 0 cdvss 23.756758
+Rpath26 0 rdvss 48.698902
+Rpath27 0 ss 4.818578
+.ends
+X_r17c3 n_r17c3 a_r17c3
+Rn_r17c3 n_r17c3 0 1G
+
+.subckt a_r18c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5644.96895
+Rpath1 cdvss rdvss 774.257723
+Rpath2 fi mdd0 17.322467
+Rpath3 fi mdd1 24.65301
+Rpath4 fi mdd2 30.540143
+Rpath5 fo sd 4.067775
+Rpath6 mdd0 mdd1 4.486413
+Rpath7 mdd0 mdd2 5.522234
+Rpath8 mdd1 mdd2 4.331527
+Rpath9 mds0 cdvprog 69.988505
+Rpath10 mds0 mds1 4.568535
+Rpath11 mds0 mds2 6.699187
+Rpath12 mds0 rdvprog 249.710932
+Rpath13 mds1 cdvprog 94.864334
+Rpath14 mds1 mds2 4.570439
+Rpath15 mds1 rdvprog 213.763902
+Rpath16 mds2 cdvprog 129.84827
+Rpath17 mds2 rdvprog 317.597856
+Rpath18 ss cdvss 24.057313
+Rpath19 ss rdvss 159.175993
+Rpath20 vprog cdvprog 337.926377
+Rpath21 vprog mds0 14.948516
+Rpath22 vprog mds1 12.796609
+Rpath23 vprog mds2 19.012451
+Rpath24 vprog rdvprog 66.478169
+Rpath25 0 cdvss 23.573419
+Rpath26 0 rdvss 50.016172
+Rpath27 0 ss 4.843847
+.ends
+X_r18c3 n_r18c3 a_r18c3
+Rn_r18c3 n_r18c3 0 1G
+
+.subckt a_r19c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5794.55154
+Rpath1 cdvss rdvss 789.535888
+Rpath2 fi mdd0 17.526176
+Rpath3 fi mdd1 24.942925
+Rpath4 fi mdd2 30.899289
+Rpath5 fo sd 4.116018
+Rpath6 mdd0 mdd1 4.482236
+Rpath7 mdd0 mdd2 5.517126
+Rpath8 mdd1 mdd2 4.329317
+Rpath9 mds0 cdvprog 69.985189
+Rpath10 mds0 mds1 4.568162
+Rpath11 mds0 mds2 6.698647
+Rpath12 mds0 rdvprog 256.327869
+Rpath13 mds1 cdvprog 94.857217
+Rpath14 mds1 mds2 4.570145
+Rpath15 mds1 rdvprog 219.428301
+Rpath16 mds2 cdvprog 129.839296
+Rpath17 mds2 rdvprog 326.013688
+Rpath18 ss cdvss 24.291821
+Rpath19 ss rdvss 164.601294
+Rpath20 vprog cdvprog 337.636236
+Rpath21 vprog mds0 14.935682
+Rpath22 vprog mds1 12.785622
+Rpath23 vprog mds2 18.996127
+Rpath24 vprog rdvprog 68.239733
+Rpath25 0 cdvss 23.386421
+Rpath26 0 rdvss 51.301915
+Rpath27 0 ss 4.872994
+.ends
+X_r19c3 n_r19c3 a_r19c3
+Rn_r19c3 n_r19c3 0 1G
+
+.subckt a_r20c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 5944.07292
+Rpath1 cdvss rdvss 805.144408
+Rpath2 fi mdd0 17.723472
+Rpath3 fi mdd1 25.223712
+Rpath4 fi mdd2 31.247129
+Rpath5 fo sd 4.124005
+Rpath6 mdd0 mdd1 4.478289
+Rpath7 mdd0 mdd2 5.512299
+Rpath8 mdd1 mdd2 4.327228
+Rpath9 mds0 cdvprog 69.982042
+Rpath10 mds0 mds1 4.567808
+Rpath11 mds0 mds2 6.698135
+Rpath12 mds0 rdvprog 262.942099
+Rpath13 mds1 cdvprog 94.850463
+Rpath14 mds1 mds2 4.569866
+Rpath15 mds1 rdvprog 225.090382
+Rpath16 mds2 cdvprog 129.830778
+Rpath17 mds2 rdvprog 334.426076
+Rpath18 ss cdvss 24.507284
+Rpath19 ss rdvss 169.991124
+Rpath20 vprog cdvprog 337.361269
+Rpath21 vprog mds0 14.923518
+Rpath22 vprog mds1 12.77521
+Rpath23 vprog mds2 18.980656
+Rpath24 vprog rdvprog 70.000577
+Rpath25 0 cdvss 23.219174
+Rpath26 0 rdvss 52.59025
+Rpath27 0 ss 4.899652
+.ends
+X_r20c3 n_r20c3 a_r20c3
+Rn_r20c3 n_r20c3 0 1G
+
+.subckt a_r21c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6093.55894
+Rpath1 cdvss rdvss 827.809582
+Rpath2 fi mdd0 17.824049
+Rpath3 fi mdd1 25.366852
+Rpath4 fi mdd2 31.424451
+Rpath5 fo sd 4.050274
+Rpath6 mdd0 mdd1 4.476313
+Rpath7 mdd0 mdd2 5.509882
+Rpath8 mdd1 mdd2 4.326182
+Rpath9 mds0 cdvprog 69.97905
+Rpath10 mds0 mds1 4.567472
+Rpath11 mds0 mds2 6.697647
+Rpath12 mds0 rdvprog 269.554765
+Rpath13 mds1 cdvprog 94.844042
+Rpath14 mds1 mds2 4.569602
+Rpath15 mds1 rdvprog 230.751124
+Rpath16 mds2 cdvprog 129.822681
+Rpath17 mds2 rdvprog 342.836474
+Rpath18 ss cdvss 24.442608
+Rpath19 ss rdvss 173.497439
+Rpath20 vprog cdvprog 337.100271
+Rpath21 vprog mds0 14.911973
+Rpath22 vprog mds1 12.765326
+Rpath23 vprog mds2 18.965972
+Rpath24 vprog rdvprog 71.761004
+Rpath25 0 cdvss 23.25901
+Rpath26 0 rdvss 54.02554
+Rpath27 0 ss 4.872073
+.ends
+X_r21c3 n_r21c3 a_r21c3
+Rn_r21c3 n_r21c3 0 1G
+
+.subckt a_r22c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6243.09115
+Rpath1 cdvss rdvss 841.725064
+Rpath2 fi mdd0 18.067819
+Rpath3 fi mdd1 25.71378
+Rpath4 fi mdd2 31.854225
+Rpath5 fo sd 4.033411
+Rpath6 mdd0 mdd1 4.471623
+Rpath7 mdd0 mdd2 5.504146
+Rpath8 mdd1 mdd2 4.323696
+Rpath9 mds0 cdvprog 69.9762
+Rpath10 mds0 mds1 4.567151
+Rpath11 mds0 mds2 6.697184
+Rpath12 mds0 rdvprog 276.169474
+Rpath13 mds1 cdvprog 94.837928
+Rpath14 mds1 mds2 4.569349
+Rpath15 mds1 rdvprog 236.413616
+Rpath16 mds2 cdvprog 129.814971
+Rpath17 mds2 rdvprog 351.249472
+Rpath18 ss cdvss 24.711408
+Rpath19 ss rdvss 179.409634
+Rpath20 vprog cdvprog 336.852072
+Rpath21 vprog mds0 14.900993
+Rpath22 vprog mds1 12.755927
+Rpath23 vprog mds2 18.952008
+Rpath24 vprog rdvprog 73.521975
+Rpath25 0 cdvss 23.057089
+Rpath26 0 rdvss 55.272235
+Rpath27 0 ss 4.911755
+.ends
+X_r22c3 n_r22c3 a_r22c3
+Rn_r22c3 n_r22c3 0 1G
+
+.subckt a_r23c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6392.56926
+Rpath1 cdvss rdvss 855.522705
+Rpath2 fi mdd0 18.27763
+Rpath3 fi mdd1 26.012381
+Rpath4 fi mdd2 32.224131
+Rpath5 fo sd 4.140835
+Rpath6 mdd0 mdd1 4.467694
+Rpath7 mdd0 mdd2 5.49934
+Rpath8 mdd1 mdd2 4.321611
+Rpath9 mds0 cdvprog 69.973485
+Rpath10 mds0 mds1 4.566846
+Rpath11 mds0 mds2 6.696742
+Rpath12 mds0 rdvprog 282.78179
+Rpath13 mds1 cdvprog 94.832103
+Rpath14 mds1 mds2 4.569109
+Rpath15 mds1 rdvprog 242.074059
+Rpath16 mds2 cdvprog 129.807625
+Rpath17 mds2 rdvprog 359.659426
+Rpath18 ss cdvss 24.980431
+Rpath19 ss rdvss 185.450049
+Rpath20 vprog cdvprog 336.615908
+Rpath21 vprog mds0 14.890546
+Rpath22 vprog mds1 12.746984
+Rpath23 vprog mds2 18.938721
+Rpath24 vprog rdvprog 75.282309
+Rpath25 0 cdvss 22.86196
+Rpath26 0 rdvss 56.510644
+Rpath27 0 ss 4.952938
+.ends
+X_r23c3 n_r23c3 a_r23c3
+Rn_r23c3 n_r23c3 0 1G
+
+.subckt a_r24c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6538.44766
+Rpath1 cdvss rdvss 870.219231
+Rpath2 fi mdd0 18.468186
+Rpath3 fi mdd1 26.283575
+Rpath4 fi mdd2 32.560087
+Rpath5 fo sd 4.136018
+Rpath6 mdd0 mdd1 4.464209
+Rpath7 mdd0 mdd2 5.495077
+Rpath8 mdd1 mdd2 4.319761
+Rpath9 mds0 cdvprog 69.970955
+Rpath10 mds0 mds1 4.566561
+Rpath11 mds0 mds2 6.69633
+Rpath12 mds0 rdvprog 289.234869
+Rpath13 mds1 cdvprog 94.826675
+Rpath14 mds1 mds2 4.568885
+Rpath15 mds1 rdvprog 247.598188
+Rpath16 mds2 cdvprog 129.80078
+Rpath17 mds2 rdvprog 367.866852
+Rpath18 ss cdvss 25.208627
+Rpath19 ss rdvss 191.292592
+Rpath20 vprog cdvprog 336.39614
+Rpath21 vprog mds0 14.880825
+Rpath22 vprog mds1 12.738662
+Rpath23 vprog mds2 18.926356
+Rpath24 vprog rdvprog 77.000251
+Rpath25 0 cdvss 22.700577
+Rpath26 0 rdvss 57.762678
+Rpath27 0 ss 4.987214
+.ends
+X_r24c3 n_r24c3 a_r24c3
+Rn_r24c3 n_r24c3 0 1G
+
+.subckt a_r25c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6693.28173
+Rpath1 cdvss rdvss 886.611269
+Rpath2 fi mdd0 18.701935
+Rpath3 fi mdd1 26.616243
+Rpath4 fi mdd2 32.972195
+Rpath5 fo sd 4.128114
+Rpath6 mdd0 mdd1 4.460037
+Rpath7 mdd0 mdd2 5.489976
+Rpath8 mdd1 mdd2 4.317545
+Rpath9 mds0 cdvprog 69.968391
+Rpath10 mds0 mds1 4.566273
+Rpath11 mds0 mds2 6.695912
+Rpath12 mds0 rdvprog 296.084112
+Rpath13 mds1 cdvprog 94.821174
+Rpath14 mds1 mds2 4.568658
+Rpath15 mds1 rdvprog 253.46145
+Rpath16 mds2 cdvprog 129.793842
+Rpath17 mds2 rdvprog 376.578143
+Rpath18 ss cdvss 25.354818
+Rpath19 ss rdvss 196.556816
+Rpath20 vprog cdvprog 336.173653
+Rpath21 vprog mds0 14.870983
+Rpath22 vprog mds1 12.730237
+Rpath23 vprog mds2 18.913839
+Rpath24 vprog rdvprog 78.82366
+Rpath25 0 cdvss 22.59682
+Rpath26 0 rdvss 59.036338
+Rpath27 0 ss 5.006699
+.ends
+X_r25c3 n_r25c3 a_r25c3
+Rn_r25c3 n_r25c3 0 1G
+
+.subckt a_r26c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6843.0319
+Rpath1 cdvss rdvss 894.657401
+Rpath2 fi mdd0 18.896594
+Rpath3 fi mdd1 26.893277
+Rpath4 fi mdd2 33.315386
+Rpath5 fo sd 4.120576
+Rpath6 mdd0 mdd1 4.456648
+Rpath7 mdd0 mdd2 5.48583
+Rpath8 mdd1 mdd2 4.315743
+Rpath9 mds0 cdvprog 69.966022
+Rpath10 mds0 mds1 4.566006
+Rpath11 mds0 mds2 6.695527
+Rpath12 mds0 rdvprog 302.708462
+Rpath13 mds1 cdvprog 94.81609
+Rpath14 mds1 mds2 4.568448
+Rpath15 mds1 rdvprog 259.132195
+Rpath16 mds2 cdvprog 129.787431
+Rpath17 mds2 rdvprog 385.003404
+Rpath18 ss cdvss 25.819763
+Rpath19 ss rdvss 204.350841
+Rpath20 vprog cdvprog 335.96831
+Rpath21 vprog mds0 14.861899
+Rpath22 vprog mds1 12.722461
+Rpath23 vprog mds2 18.902286
+Rpath24 vprog rdvprog 80.587198
+Rpath25 0 cdvss 22.296491
+Rpath26 0 rdvss 60.105865
+Rpath27 0 ss 5.089858
+.ends
+X_r26c3 n_r26c3 a_r26c3
+Rn_r26c3 n_r26c3 0 1G
+
+.subckt a_r27c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 6992.63424
+Rpath1 cdvss rdvss 906.27442
+Rpath2 fi mdd0 19.055974
+Rpath3 fi mdd1 27.120105
+Rpath4 fi mdd2 33.59638
+Rpath5 fo sd 4.116022
+Rpath6 mdd0 mdd1 4.453929
+Rpath7 mdd0 mdd2 5.482504
+Rpath8 mdd1 mdd2 4.314296
+Rpath9 mds0 cdvprog 69.963756
+Rpath10 mds0 mds1 4.565751
+Rpath11 mds0 mds2 6.695158
+Rpath12 mds0 rdvprog 309.326274
+Rpath13 mds1 cdvprog 94.81123
+Rpath14 mds1 mds2 4.568248
+Rpath15 mds1 rdvprog 264.797343
+Rpath16 mds2 cdvprog 129.781302
+Rpath17 mds2 rdvprog 393.420347
+Rpath18 ss cdvss 26.136356
+Rpath19 ss rdvss 211.113315
+Rpath20 vprog cdvprog 335.772187
+Rpath21 vprog mds0 14.853224
+Rpath22 vprog mds1 12.715034
+Rpath23 vprog mds2 18.891251
+Rpath24 vprog rdvprog 82.348995
+Rpath25 0 cdvss 22.099484
+Rpath26 0 rdvss 61.24406
+Rpath27 0 ss 5.145021
+.ends
+X_r27c3 n_r27c3 a_r27c3
+Rn_r27c3 n_r27c3 0 1G
+
+.subckt a_r28c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 7137.43787
+Rpath1 cdvss rdvss 917.230069
+Rpath2 fi mdd0 19.25588
+Rpath3 fi mdd1 27.404607
+Rpath4 fi mdd2 33.94882
+Rpath5 fo sd 4.122535
+Rpath6 mdd0 mdd1 4.450586
+Rpath7 mdd0 mdd2 5.478415
+Rpath8 mdd1 mdd2 4.312516
+Rpath9 mds0 cdvprog 69.961654
+Rpath10 mds0 mds1 4.565515
+Rpath11 mds0 mds2 6.694816
+Rpath12 mds0 rdvprog 315.731809
+Rpath13 mds1 cdvprog 94.80672
+Rpath14 mds1 mds2 4.568062
+Rpath15 mds1 rdvprog 270.280772
+Rpath16 mds2 cdvprog 129.775614
+Rpath17 mds2 rdvprog 401.567304
+Rpath18 ss cdvss 26.469483
+Rpath19 ss rdvss 218.09961
+Rpath20 vprog cdvprog 335.590389
+Rpath21 vprog mds0 14.845182
+Rpath22 vprog mds1 12.70815
+Rpath23 vprog mds2 18.881023
+Rpath24 vprog rdvprog 84.05428
+Rpath25 0 cdvss 21.900803
+Rpath26 0 rdvss 62.350712
+Rpath27 0 ss 5.204584
+.ends
+X_r28c3 n_r28c3 a_r28c3
+Rn_r28c3 n_r28c3 0 1G
+
+.subckt a_r29c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 7290.35199
+Rpath1 cdvss rdvss 928.343944
+Rpath2 fi mdd0 19.436945
+Rpath3 fi mdd1 27.662295
+Rpath4 fi mdd2 34.268044
+Rpath5 fo sd 4.104568
+Rpath6 mdd0 mdd1 4.447621
+Rpath7 mdd0 mdd2 5.474789
+Rpath8 mdd1 mdd2 4.310937
+Rpath9 mds0 cdvprog 69.959524
+Rpath10 mds0 mds1 4.565276
+Rpath11 mds0 mds2 6.694469
+Rpath12 mds0 rdvprog 322.49612
+Rpath13 mds1 cdvprog 94.802152
+Rpath14 mds1 mds2 4.567873
+Rpath15 mds1 rdvprog 276.07133
+Rpath16 mds2 cdvprog 129.769853
+Rpath17 mds2 rdvprog 410.170575
+Rpath18 ss cdvss 26.830243
+Rpath19 ss rdvss 225.668667
+Rpath20 vprog cdvprog 335.40645
+Rpath21 vprog mds0 14.837045
+Rpath22 vprog mds1 12.701184
+Rpath23 vprog mds2 18.870674
+Rpath24 vprog rdvprog 85.855078
+Rpath25 0 cdvss 21.694672
+Rpath26 0 rdvss 63.491688
+Rpath27 0 ss 5.270669
+.ends
+X_r29c3 n_r29c3 a_r29c3
+Rn_r29c3 n_r29c3 0 1G
+
+.subckt a_r30c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 7439.97836
+Rpath1 cdvss rdvss 938.5413
+Rpath2 fi mdd0 19.582838
+Rpath3 fi mdd1 27.869928
+Rpath4 fi mdd2 34.52526
+Rpath5 fo sd 4.018108
+Rpath6 mdd0 mdd1 4.445275
+Rpath7 mdd0 mdd2 5.47192
+Rpath8 mdd1 mdd2 4.309686
+Rpath9 mds0 cdvprog 69.957526
+Rpath10 mds0 mds1 4.565051
+Rpath11 mds0 mds2 6.694144
+Rpath12 mds0 rdvprog 329.114995
+Rpath13 mds1 cdvprog 94.797865
+Rpath14 mds1 mds2 4.567696
+Rpath15 mds1 rdvprog 281.737387
+Rpath16 mds2 cdvprog 129.764446
+Rpath17 mds2 rdvprog 418.58887
+Rpath18 ss cdvss 27.228389
+Rpath19 ss rdvss 233.706194
+Rpath20 vprog cdvprog 335.233967
+Rpath21 vprog mds0 14.829415
+Rpath22 vprog mds1 12.694653
+Rpath23 vprog mds2 18.86097
+Rpath24 vprog rdvprog 87.617158
+Rpath25 0 cdvss 21.478097
+Rpath26 0 rdvss 64.60119
+Rpath27 0 ss 5.345206
+.ends
+X_r30c3 n_r30c3 a_r30c3
+Rn_r30c3 n_r30c3 0 1G
+
+.subckt a_r31c3 p
+Rdmy_p p 0 1G
+Vdd33 vdd33 0 DC 2.97
+Vprog vprog 0 DC 4.5
+Rrow row_sel vdd33 1
+Rcol col_sel vdd33 1
+Rstb prog_strobe vdd33 1
+Rsen sense_en 0 1
+Rsbl sbl 0 1G
+Xrd row_sel wl vdd33 rdvprog rdvss efuse_rowdrv
+Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 cdvprog cdvss mds0 mds1 mds2 mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv
+Xcell fi fo sd wl ss ss efuse_bitcell params: rf=260 w=60u
+Rpath0 cdvprog rdvprog 7589.829
+Rpath1 cdvss rdvss 948.129069
+Rpath2 fi mdd0 19.882728
+Rpath3 fi mdd1 28.296725
+Rpath4 fi mdd2 35.053976
+Rpath5 fo sd 4.113762
+Rpath6 mdd0 mdd1 4.440569
+Rpath7 mdd0 mdd2 5.466163
+Rpath8 mdd1 mdd2 4.307176
+Rpath9 mds0 cdvprog 69.955603
+Rpath10 mds0 mds1 4.564835
+Rpath11 mds0 mds2 6.693831
+Rpath12 mds0 rdvprog 335.74379
+Rpath13 mds1 cdvprog 94.793741
+Rpath14 mds1 mds2 4.567526
+Rpath15 mds1 rdvprog 287.411937
+Rpath16 mds2 cdvprog 129.759245
+Rpath17 mds2 rdvprog 427.019783
+Rpath18 ss cdvss 27.675903
+Rpath19 ss rdvss 242.469367
+Rpath20 vprog cdvprog 335.068209
+Rpath21 vprog mds0 14.822082
+Rpath22 vprog mds1 12.688376
+Rpath23 vprog mds2 18.851644
+Rpath24 vprog rdvprog 89.381879
+Rpath25 0 cdvss 21.247177
+Rpath26 0 rdvss 65.708345
+Rpath27 0 ss 5.43056
+.ends
+X_r31c3 n_r31c3 a_r31c3
+Rn_r31c3 n_r31c3 0 1G
+
+
+.dc Vdmy 0 1 1
+.meas dc i_r0c3 find par('(v(x_r0c3.fi)-v(x_r0c3.fo))/260') at=0
+.meas dc v_fi_r0c3 find v(x_r0c3.fi) at=0
+.meas dc v_fo_r0c3 find v(x_r0c3.fo) at=0
+.meas dc v_wl_r0c3 find v(x_r0c3.wl) at=0
+.meas dc v_col_sel_r0c3 find v(x_r0c3.col_sel) at=0
+.meas dc v_rdvprog_r0c3 find v(x_r0c3.rdvprog) at=0
+.meas dc v_rdvs_r0c3 find v(x_r0c3.rdvss) at=0
+.meas dc v_cdvprog_r0c3 find v(x_r0c3.cdvprog) at=0
+.meas dc v_cdvs_r0c3 find v(x_r0c3.cdvss) at=0
+.meas dc i_r1c3 find par('(v(x_r1c3.fi)-v(x_r1c3.fo))/260') at=0
+.meas dc v_fi_r1c3 find v(x_r1c3.fi) at=0
+.meas dc v_fo_r1c3 find v(x_r1c3.fo) at=0
+.meas dc v_wl_r1c3 find v(x_r1c3.wl) at=0
+.meas dc v_col_sel_r1c3 find v(x_r1c3.col_sel) at=0
+.meas dc v_rdvprog_r1c3 find v(x_r1c3.rdvprog) at=0
+.meas dc v_rdvs_r1c3 find v(x_r1c3.rdvss) at=0
+.meas dc v_cdvprog_r1c3 find v(x_r1c3.cdvprog) at=0
+.meas dc v_cdvs_r1c3 find v(x_r1c3.cdvss) at=0
+.meas dc i_r2c3 find par('(v(x_r2c3.fi)-v(x_r2c3.fo))/260') at=0
+.meas dc v_fi_r2c3 find v(x_r2c3.fi) at=0
+.meas dc v_fo_r2c3 find v(x_r2c3.fo) at=0
+.meas dc v_wl_r2c3 find v(x_r2c3.wl) at=0
+.meas dc v_col_sel_r2c3 find v(x_r2c3.col_sel) at=0
+.meas dc v_rdvprog_r2c3 find v(x_r2c3.rdvprog) at=0
+.meas dc v_rdvs_r2c3 find v(x_r2c3.rdvss) at=0
+.meas dc v_cdvprog_r2c3 find v(x_r2c3.cdvprog) at=0
+.meas dc v_cdvs_r2c3 find v(x_r2c3.cdvss) at=0
+.meas dc i_r3c3 find par('(v(x_r3c3.fi)-v(x_r3c3.fo))/260') at=0
+.meas dc v_fi_r3c3 find v(x_r3c3.fi) at=0
+.meas dc v_fo_r3c3 find v(x_r3c3.fo) at=0
+.meas dc v_wl_r3c3 find v(x_r3c3.wl) at=0
+.meas dc v_col_sel_r3c3 find v(x_r3c3.col_sel) at=0
+.meas dc v_rdvprog_r3c3 find v(x_r3c3.rdvprog) at=0
+.meas dc v_rdvs_r3c3 find v(x_r3c3.rdvss) at=0
+.meas dc v_cdvprog_r3c3 find v(x_r3c3.cdvprog) at=0
+.meas dc v_cdvs_r3c3 find v(x_r3c3.cdvss) at=0
+.meas dc i_r4c3 find par('(v(x_r4c3.fi)-v(x_r4c3.fo))/260') at=0
+.meas dc v_fi_r4c3 find v(x_r4c3.fi) at=0
+.meas dc v_fo_r4c3 find v(x_r4c3.fo) at=0
+.meas dc v_wl_r4c3 find v(x_r4c3.wl) at=0
+.meas dc v_col_sel_r4c3 find v(x_r4c3.col_sel) at=0
+.meas dc v_rdvprog_r4c3 find v(x_r4c3.rdvprog) at=0
+.meas dc v_rdvs_r4c3 find v(x_r4c3.rdvss) at=0
+.meas dc v_cdvprog_r4c3 find v(x_r4c3.cdvprog) at=0
+.meas dc v_cdvs_r4c3 find v(x_r4c3.cdvss) at=0
+.meas dc i_r5c3 find par('(v(x_r5c3.fi)-v(x_r5c3.fo))/260') at=0
+.meas dc v_fi_r5c3 find v(x_r5c3.fi) at=0
+.meas dc v_fo_r5c3 find v(x_r5c3.fo) at=0
+.meas dc v_wl_r5c3 find v(x_r5c3.wl) at=0
+.meas dc v_col_sel_r5c3 find v(x_r5c3.col_sel) at=0
+.meas dc v_rdvprog_r5c3 find v(x_r5c3.rdvprog) at=0
+.meas dc v_rdvs_r5c3 find v(x_r5c3.rdvss) at=0
+.meas dc v_cdvprog_r5c3 find v(x_r5c3.cdvprog) at=0
+.meas dc v_cdvs_r5c3 find v(x_r5c3.cdvss) at=0
+.meas dc i_r6c3 find par('(v(x_r6c3.fi)-v(x_r6c3.fo))/260') at=0
+.meas dc v_fi_r6c3 find v(x_r6c3.fi) at=0
+.meas dc v_fo_r6c3 find v(x_r6c3.fo) at=0
+.meas dc v_wl_r6c3 find v(x_r6c3.wl) at=0
+.meas dc v_col_sel_r6c3 find v(x_r6c3.col_sel) at=0
+.meas dc v_rdvprog_r6c3 find v(x_r6c3.rdvprog) at=0
+.meas dc v_rdvs_r6c3 find v(x_r6c3.rdvss) at=0
+.meas dc v_cdvprog_r6c3 find v(x_r6c3.cdvprog) at=0
+.meas dc v_cdvs_r6c3 find v(x_r6c3.cdvss) at=0
+.meas dc i_r7c3 find par('(v(x_r7c3.fi)-v(x_r7c3.fo))/260') at=0
+.meas dc v_fi_r7c3 find v(x_r7c3.fi) at=0
+.meas dc v_fo_r7c3 find v(x_r7c3.fo) at=0
+.meas dc v_wl_r7c3 find v(x_r7c3.wl) at=0
+.meas dc v_col_sel_r7c3 find v(x_r7c3.col_sel) at=0
+.meas dc v_rdvprog_r7c3 find v(x_r7c3.rdvprog) at=0
+.meas dc v_rdvs_r7c3 find v(x_r7c3.rdvss) at=0
+.meas dc v_cdvprog_r7c3 find v(x_r7c3.cdvprog) at=0
+.meas dc v_cdvs_r7c3 find v(x_r7c3.cdvss) at=0
+.meas dc i_r8c3 find par('(v(x_r8c3.fi)-v(x_r8c3.fo))/260') at=0
+.meas dc v_fi_r8c3 find v(x_r8c3.fi) at=0
+.meas dc v_fo_r8c3 find v(x_r8c3.fo) at=0
+.meas dc v_wl_r8c3 find v(x_r8c3.wl) at=0
+.meas dc v_col_sel_r8c3 find v(x_r8c3.col_sel) at=0
+.meas dc v_rdvprog_r8c3 find v(x_r8c3.rdvprog) at=0
+.meas dc v_rdvs_r8c3 find v(x_r8c3.rdvss) at=0
+.meas dc v_cdvprog_r8c3 find v(x_r8c3.cdvprog) at=0
+.meas dc v_cdvs_r8c3 find v(x_r8c3.cdvss) at=0
+.meas dc i_r9c3 find par('(v(x_r9c3.fi)-v(x_r9c3.fo))/260') at=0
+.meas dc v_fi_r9c3 find v(x_r9c3.fi) at=0
+.meas dc v_fo_r9c3 find v(x_r9c3.fo) at=0
+.meas dc v_wl_r9c3 find v(x_r9c3.wl) at=0
+.meas dc v_col_sel_r9c3 find v(x_r9c3.col_sel) at=0
+.meas dc v_rdvprog_r9c3 find v(x_r9c3.rdvprog) at=0
+.meas dc v_rdvs_r9c3 find v(x_r9c3.rdvss) at=0
+.meas dc v_cdvprog_r9c3 find v(x_r9c3.cdvprog) at=0
+.meas dc v_cdvs_r9c3 find v(x_r9c3.cdvss) at=0
+.meas dc i_r10c3 find par('(v(x_r10c3.fi)-v(x_r10c3.fo))/260') at=0
+.meas dc v_fi_r10c3 find v(x_r10c3.fi) at=0
+.meas dc v_fo_r10c3 find v(x_r10c3.fo) at=0
+.meas dc v_wl_r10c3 find v(x_r10c3.wl) at=0
+.meas dc v_col_sel_r10c3 find v(x_r10c3.col_sel) at=0
+.meas dc v_rdvprog_r10c3 find v(x_r10c3.rdvprog) at=0
+.meas dc v_rdvs_r10c3 find v(x_r10c3.rdvss) at=0
+.meas dc v_cdvprog_r10c3 find v(x_r10c3.cdvprog) at=0
+.meas dc v_cdvs_r10c3 find v(x_r10c3.cdvss) at=0
+.meas dc i_r11c3 find par('(v(x_r11c3.fi)-v(x_r11c3.fo))/260') at=0
+.meas dc v_fi_r11c3 find v(x_r11c3.fi) at=0
+.meas dc v_fo_r11c3 find v(x_r11c3.fo) at=0
+.meas dc v_wl_r11c3 find v(x_r11c3.wl) at=0
+.meas dc v_col_sel_r11c3 find v(x_r11c3.col_sel) at=0
+.meas dc v_rdvprog_r11c3 find v(x_r11c3.rdvprog) at=0
+.meas dc v_rdvs_r11c3 find v(x_r11c3.rdvss) at=0
+.meas dc v_cdvprog_r11c3 find v(x_r11c3.cdvprog) at=0
+.meas dc v_cdvs_r11c3 find v(x_r11c3.cdvss) at=0
+.meas dc i_r12c3 find par('(v(x_r12c3.fi)-v(x_r12c3.fo))/260') at=0
+.meas dc v_fi_r12c3 find v(x_r12c3.fi) at=0
+.meas dc v_fo_r12c3 find v(x_r12c3.fo) at=0
+.meas dc v_wl_r12c3 find v(x_r12c3.wl) at=0
+.meas dc v_col_sel_r12c3 find v(x_r12c3.col_sel) at=0
+.meas dc v_rdvprog_r12c3 find v(x_r12c3.rdvprog) at=0
+.meas dc v_rdvs_r12c3 find v(x_r12c3.rdvss) at=0
+.meas dc v_cdvprog_r12c3 find v(x_r12c3.cdvprog) at=0
+.meas dc v_cdvs_r12c3 find v(x_r12c3.cdvss) at=0
+.meas dc i_r13c3 find par('(v(x_r13c3.fi)-v(x_r13c3.fo))/260') at=0
+.meas dc v_fi_r13c3 find v(x_r13c3.fi) at=0
+.meas dc v_fo_r13c3 find v(x_r13c3.fo) at=0
+.meas dc v_wl_r13c3 find v(x_r13c3.wl) at=0
+.meas dc v_col_sel_r13c3 find v(x_r13c3.col_sel) at=0
+.meas dc v_rdvprog_r13c3 find v(x_r13c3.rdvprog) at=0
+.meas dc v_rdvs_r13c3 find v(x_r13c3.rdvss) at=0
+.meas dc v_cdvprog_r13c3 find v(x_r13c3.cdvprog) at=0
+.meas dc v_cdvs_r13c3 find v(x_r13c3.cdvss) at=0
+.meas dc i_r14c3 find par('(v(x_r14c3.fi)-v(x_r14c3.fo))/260') at=0
+.meas dc v_fi_r14c3 find v(x_r14c3.fi) at=0
+.meas dc v_fo_r14c3 find v(x_r14c3.fo) at=0
+.meas dc v_wl_r14c3 find v(x_r14c3.wl) at=0
+.meas dc v_col_sel_r14c3 find v(x_r14c3.col_sel) at=0
+.meas dc v_rdvprog_r14c3 find v(x_r14c3.rdvprog) at=0
+.meas dc v_rdvs_r14c3 find v(x_r14c3.rdvss) at=0
+.meas dc v_cdvprog_r14c3 find v(x_r14c3.cdvprog) at=0
+.meas dc v_cdvs_r14c3 find v(x_r14c3.cdvss) at=0
+.meas dc i_r15c3 find par('(v(x_r15c3.fi)-v(x_r15c3.fo))/260') at=0
+.meas dc v_fi_r15c3 find v(x_r15c3.fi) at=0
+.meas dc v_fo_r15c3 find v(x_r15c3.fo) at=0
+.meas dc v_wl_r15c3 find v(x_r15c3.wl) at=0
+.meas dc v_col_sel_r15c3 find v(x_r15c3.col_sel) at=0
+.meas dc v_rdvprog_r15c3 find v(x_r15c3.rdvprog) at=0
+.meas dc v_rdvs_r15c3 find v(x_r15c3.rdvss) at=0
+.meas dc v_cdvprog_r15c3 find v(x_r15c3.cdvprog) at=0
+.meas dc v_cdvs_r15c3 find v(x_r15c3.cdvss) at=0
+.meas dc i_r16c3 find par('(v(x_r16c3.fi)-v(x_r16c3.fo))/260') at=0
+.meas dc v_fi_r16c3 find v(x_r16c3.fi) at=0
+.meas dc v_fo_r16c3 find v(x_r16c3.fo) at=0
+.meas dc v_wl_r16c3 find v(x_r16c3.wl) at=0
+.meas dc v_col_sel_r16c3 find v(x_r16c3.col_sel) at=0
+.meas dc v_rdvprog_r16c3 find v(x_r16c3.rdvprog) at=0
+.meas dc v_rdvs_r16c3 find v(x_r16c3.rdvss) at=0
+.meas dc v_cdvprog_r16c3 find v(x_r16c3.cdvprog) at=0
+.meas dc v_cdvs_r16c3 find v(x_r16c3.cdvss) at=0
+.meas dc i_r17c3 find par('(v(x_r17c3.fi)-v(x_r17c3.fo))/260') at=0
+.meas dc v_fi_r17c3 find v(x_r17c3.fi) at=0
+.meas dc v_fo_r17c3 find v(x_r17c3.fo) at=0
+.meas dc v_wl_r17c3 find v(x_r17c3.wl) at=0
+.meas dc v_col_sel_r17c3 find v(x_r17c3.col_sel) at=0
+.meas dc v_rdvprog_r17c3 find v(x_r17c3.rdvprog) at=0
+.meas dc v_rdvs_r17c3 find v(x_r17c3.rdvss) at=0
+.meas dc v_cdvprog_r17c3 find v(x_r17c3.cdvprog) at=0
+.meas dc v_cdvs_r17c3 find v(x_r17c3.cdvss) at=0
+.meas dc i_r18c3 find par('(v(x_r18c3.fi)-v(x_r18c3.fo))/260') at=0
+.meas dc v_fi_r18c3 find v(x_r18c3.fi) at=0
+.meas dc v_fo_r18c3 find v(x_r18c3.fo) at=0
+.meas dc v_wl_r18c3 find v(x_r18c3.wl) at=0
+.meas dc v_col_sel_r18c3 find v(x_r18c3.col_sel) at=0
+.meas dc v_rdvprog_r18c3 find v(x_r18c3.rdvprog) at=0
+.meas dc v_rdvs_r18c3 find v(x_r18c3.rdvss) at=0
+.meas dc v_cdvprog_r18c3 find v(x_r18c3.cdvprog) at=0
+.meas dc v_cdvs_r18c3 find v(x_r18c3.cdvss) at=0
+.meas dc i_r19c3 find par('(v(x_r19c3.fi)-v(x_r19c3.fo))/260') at=0
+.meas dc v_fi_r19c3 find v(x_r19c3.fi) at=0
+.meas dc v_fo_r19c3 find v(x_r19c3.fo) at=0
+.meas dc v_wl_r19c3 find v(x_r19c3.wl) at=0
+.meas dc v_col_sel_r19c3 find v(x_r19c3.col_sel) at=0
+.meas dc v_rdvprog_r19c3 find v(x_r19c3.rdvprog) at=0
+.meas dc v_rdvs_r19c3 find v(x_r19c3.rdvss) at=0
+.meas dc v_cdvprog_r19c3 find v(x_r19c3.cdvprog) at=0
+.meas dc v_cdvs_r19c3 find v(x_r19c3.cdvss) at=0
+.meas dc i_r20c3 find par('(v(x_r20c3.fi)-v(x_r20c3.fo))/260') at=0
+.meas dc v_fi_r20c3 find v(x_r20c3.fi) at=0
+.meas dc v_fo_r20c3 find v(x_r20c3.fo) at=0
+.meas dc v_wl_r20c3 find v(x_r20c3.wl) at=0
+.meas dc v_col_sel_r20c3 find v(x_r20c3.col_sel) at=0
+.meas dc v_rdvprog_r20c3 find v(x_r20c3.rdvprog) at=0
+.meas dc v_rdvs_r20c3 find v(x_r20c3.rdvss) at=0
+.meas dc v_cdvprog_r20c3 find v(x_r20c3.cdvprog) at=0
+.meas dc v_cdvs_r20c3 find v(x_r20c3.cdvss) at=0
+.meas dc i_r21c3 find par('(v(x_r21c3.fi)-v(x_r21c3.fo))/260') at=0
+.meas dc v_fi_r21c3 find v(x_r21c3.fi) at=0
+.meas dc v_fo_r21c3 find v(x_r21c3.fo) at=0
+.meas dc v_wl_r21c3 find v(x_r21c3.wl) at=0
+.meas dc v_col_sel_r21c3 find v(x_r21c3.col_sel) at=0
+.meas dc v_rdvprog_r21c3 find v(x_r21c3.rdvprog) at=0
+.meas dc v_rdvs_r21c3 find v(x_r21c3.rdvss) at=0
+.meas dc v_cdvprog_r21c3 find v(x_r21c3.cdvprog) at=0
+.meas dc v_cdvs_r21c3 find v(x_r21c3.cdvss) at=0
+.meas dc i_r22c3 find par('(v(x_r22c3.fi)-v(x_r22c3.fo))/260') at=0
+.meas dc v_fi_r22c3 find v(x_r22c3.fi) at=0
+.meas dc v_fo_r22c3 find v(x_r22c3.fo) at=0
+.meas dc v_wl_r22c3 find v(x_r22c3.wl) at=0
+.meas dc v_col_sel_r22c3 find v(x_r22c3.col_sel) at=0
+.meas dc v_rdvprog_r22c3 find v(x_r22c3.rdvprog) at=0
+.meas dc v_rdvs_r22c3 find v(x_r22c3.rdvss) at=0
+.meas dc v_cdvprog_r22c3 find v(x_r22c3.cdvprog) at=0
+.meas dc v_cdvs_r22c3 find v(x_r22c3.cdvss) at=0
+.meas dc i_r23c3 find par('(v(x_r23c3.fi)-v(x_r23c3.fo))/260') at=0
+.meas dc v_fi_r23c3 find v(x_r23c3.fi) at=0
+.meas dc v_fo_r23c3 find v(x_r23c3.fo) at=0
+.meas dc v_wl_r23c3 find v(x_r23c3.wl) at=0
+.meas dc v_col_sel_r23c3 find v(x_r23c3.col_sel) at=0
+.meas dc v_rdvprog_r23c3 find v(x_r23c3.rdvprog) at=0
+.meas dc v_rdvs_r23c3 find v(x_r23c3.rdvss) at=0
+.meas dc v_cdvprog_r23c3 find v(x_r23c3.cdvprog) at=0
+.meas dc v_cdvs_r23c3 find v(x_r23c3.cdvss) at=0
+.meas dc i_r24c3 find par('(v(x_r24c3.fi)-v(x_r24c3.fo))/260') at=0
+.meas dc v_fi_r24c3 find v(x_r24c3.fi) at=0
+.meas dc v_fo_r24c3 find v(x_r24c3.fo) at=0
+.meas dc v_wl_r24c3 find v(x_r24c3.wl) at=0
+.meas dc v_col_sel_r24c3 find v(x_r24c3.col_sel) at=0
+.meas dc v_rdvprog_r24c3 find v(x_r24c3.rdvprog) at=0
+.meas dc v_rdvs_r24c3 find v(x_r24c3.rdvss) at=0
+.meas dc v_cdvprog_r24c3 find v(x_r24c3.cdvprog) at=0
+.meas dc v_cdvs_r24c3 find v(x_r24c3.cdvss) at=0
+.meas dc i_r25c3 find par('(v(x_r25c3.fi)-v(x_r25c3.fo))/260') at=0
+.meas dc v_fi_r25c3 find v(x_r25c3.fi) at=0
+.meas dc v_fo_r25c3 find v(x_r25c3.fo) at=0
+.meas dc v_wl_r25c3 find v(x_r25c3.wl) at=0
+.meas dc v_col_sel_r25c3 find v(x_r25c3.col_sel) at=0
+.meas dc v_rdvprog_r25c3 find v(x_r25c3.rdvprog) at=0
+.meas dc v_rdvs_r25c3 find v(x_r25c3.rdvss) at=0
+.meas dc v_cdvprog_r25c3 find v(x_r25c3.cdvprog) at=0
+.meas dc v_cdvs_r25c3 find v(x_r25c3.cdvss) at=0
+.meas dc i_r26c3 find par('(v(x_r26c3.fi)-v(x_r26c3.fo))/260') at=0
+.meas dc v_fi_r26c3 find v(x_r26c3.fi) at=0
+.meas dc v_fo_r26c3 find v(x_r26c3.fo) at=0
+.meas dc v_wl_r26c3 find v(x_r26c3.wl) at=0
+.meas dc v_col_sel_r26c3 find v(x_r26c3.col_sel) at=0
+.meas dc v_rdvprog_r26c3 find v(x_r26c3.rdvprog) at=0
+.meas dc v_rdvs_r26c3 find v(x_r26c3.rdvss) at=0
+.meas dc v_cdvprog_r26c3 find v(x_r26c3.cdvprog) at=0
+.meas dc v_cdvs_r26c3 find v(x_r26c3.cdvss) at=0
+.meas dc i_r27c3 find par('(v(x_r27c3.fi)-v(x_r27c3.fo))/260') at=0
+.meas dc v_fi_r27c3 find v(x_r27c3.fi) at=0
+.meas dc v_fo_r27c3 find v(x_r27c3.fo) at=0
+.meas dc v_wl_r27c3 find v(x_r27c3.wl) at=0
+.meas dc v_col_sel_r27c3 find v(x_r27c3.col_sel) at=0
+.meas dc v_rdvprog_r27c3 find v(x_r27c3.rdvprog) at=0
+.meas dc v_rdvs_r27c3 find v(x_r27c3.rdvss) at=0
+.meas dc v_cdvprog_r27c3 find v(x_r27c3.cdvprog) at=0
+.meas dc v_cdvs_r27c3 find v(x_r27c3.cdvss) at=0
+.meas dc i_r28c3 find par('(v(x_r28c3.fi)-v(x_r28c3.fo))/260') at=0
+.meas dc v_fi_r28c3 find v(x_r28c3.fi) at=0
+.meas dc v_fo_r28c3 find v(x_r28c3.fo) at=0
+.meas dc v_wl_r28c3 find v(x_r28c3.wl) at=0
+.meas dc v_col_sel_r28c3 find v(x_r28c3.col_sel) at=0
+.meas dc v_rdvprog_r28c3 find v(x_r28c3.rdvprog) at=0
+.meas dc v_rdvs_r28c3 find v(x_r28c3.rdvss) at=0
+.meas dc v_cdvprog_r28c3 find v(x_r28c3.cdvprog) at=0
+.meas dc v_cdvs_r28c3 find v(x_r28c3.cdvss) at=0
+.meas dc i_r29c3 find par('(v(x_r29c3.fi)-v(x_r29c3.fo))/260') at=0
+.meas dc v_fi_r29c3 find v(x_r29c3.fi) at=0
+.meas dc v_fo_r29c3 find v(x_r29c3.fo) at=0
+.meas dc v_wl_r29c3 find v(x_r29c3.wl) at=0
+.meas dc v_col_sel_r29c3 find v(x_r29c3.col_sel) at=0
+.meas dc v_rdvprog_r29c3 find v(x_r29c3.rdvprog) at=0
+.meas dc v_rdvs_r29c3 find v(x_r29c3.rdvss) at=0
+.meas dc v_cdvprog_r29c3 find v(x_r29c3.cdvprog) at=0
+.meas dc v_cdvs_r29c3 find v(x_r29c3.cdvss) at=0
+.meas dc i_r30c3 find par('(v(x_r30c3.fi)-v(x_r30c3.fo))/260') at=0
+.meas dc v_fi_r30c3 find v(x_r30c3.fi) at=0
+.meas dc v_fo_r30c3 find v(x_r30c3.fo) at=0
+.meas dc v_wl_r30c3 find v(x_r30c3.wl) at=0
+.meas dc v_col_sel_r30c3 find v(x_r30c3.col_sel) at=0
+.meas dc v_rdvprog_r30c3 find v(x_r30c3.rdvprog) at=0
+.meas dc v_rdvs_r30c3 find v(x_r30c3.rdvss) at=0
+.meas dc v_cdvprog_r30c3 find v(x_r30c3.cdvprog) at=0
+.meas dc v_cdvs_r30c3 find v(x_r30c3.cdvss) at=0
+.meas dc i_r31c3 find par('(v(x_r31c3.fi)-v(x_r31c3.fo))/260') at=0
+.meas dc v_fi_r31c3 find v(x_r31c3.fi) at=0
+.meas dc v_fo_r31c3 find v(x_r31c3.fo) at=0
+.meas dc v_wl_r31c3 find v(x_r31c3.wl) at=0
+.meas dc v_col_sel_r31c3 find v(x_r31c3.col_sel) at=0
+.meas dc v_rdvprog_r31c3 find v(x_r31c3.rdvprog) at=0
+.meas dc v_rdvs_r31c3 find v(x_r31c3.rdvss) at=0
+.meas dc v_cdvprog_r31c3 find v(x_r31c3.cdvprog) at=0
+.meas dc v_cdvs_r31c3 find v(x_r31c3.cdvss) at=0
+.end

@@ -38,6 +38,7 @@ run "netlist comparison self-test" python3 -I rtl/test_cmp_netlist.py
 run "bench_record load_reports self-test" python3 -I sim/lib/test_bench_record.py
 run "shared sense decision definitions" python3 -I sim/lib/test_sense_decision.py
 run "program-select summarize self-test" python3 -I sim/program-select/test_summarize.py
+run "routed program-current replay self-test" python3 -I sim/program-current-routed/test_summarize.py
 run "sense-margin summarize self-test" python3 -I sim/sense-margin/test_summarize.py
 run "sense-breakeven summarize self-test" python3 -I sim/sense-breakeven/test_summarize.py
 run "corner-verification summarize self-test" python3 -I sim/corner-verification/test_summarize.py

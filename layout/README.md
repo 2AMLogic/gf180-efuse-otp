@@ -776,54 +776,51 @@ are 0.20 µm square. Fuse and transistor fingers use the actual contact
 footprints with ideal contact-to-device resistance. [Original address and
 corner sweep](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185144585) · [Executable extraction and bench](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185048631)
 
-The repaired stream includes fifteen contacts along each 10 µm program-MOS
-finger. **Ideal-supply control:** with the row and column gate drivers
-(`Xrd`, `Xcd`) taking VPROG and VSS directly from the external pins, and
-counting finite contact resistance on both the MOS and fuse, all 256
-addresses clear 10 mA at the binding stimulus under both interconnect
-corners, and all 135 PVT/fuse points at row 31, bit 0 pass per corner. The
-refined minimum at that address is 10.6532 mA nominal and 10.0955 mA high
-with each selected program PMOS and the select NMOS body tied to its own
-source, and 10.0296 mA with the PMOS bodies at VPROG and the NMOS body at VSS.
-These are controls, not the binding result.
+**Historical results on `40f7f4cd…`.** The repaired stream with fifteen
+contacts per 10 µm program-MOS finger had SHA-256
+`40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`.
+The [historical report](program-current.40f7f4cd.json) records 256 addresses
+and 135 PVT/fuse points at row 31, bit 0 with external driver supplies. With
+the drivers on their local taps at high interconnect, the #422 review measured
+10.0433 mA with source-tied bodies and 9.97635 mA with rail-tied bodies,
+23.65 µA below A2. The corrected replay on that stream gave 10.0494 and
+9.98294 mA. The [replay notes](../sim/program-current-routed/README.md)
+compare the meshes and document the superseded run.
 
-**Historical since #581.** Everything in this section from here on was
-measured on the array stream sha256
-`40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`, routed
-against `klt gen` 0.9.2. The committed stream was re-routed at the signoff pin
-(#581, column pitch 135.14 µm): its column drivers, and so its program path,
-moved by up to 0.57 µm, and **no routed current has been measured on it**.
-The record is kept unchanged as
-[`program-current.40f7f4cd.json`](program-current.40f7f4cd.json), named for
-the stream it measured, and is not a result for the committed stream; #407
-owns measuring that one.
+**Delivered stream after #581.** The column pitch changed to 135.14 µm and
+the routing moved with the devices. [program-current.json](program-current.json)
+records a new fixed-address diagnostic on SHA-256
+`1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
+The [record](../sim/program-current-routed/records/20261226T091555Z-f6eeac7/record.json)
+includes the freshly extracted network, decks, ngspice 47 output and
+execution provenance. The
+[earlier archive](../sim/program-current-routed/records/20261226T044339Z-f6eeac7/record.json)
+contains the prepared survey extraction and decks. At row 31, logical bit 0 (physical column 7),
+SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V and 260 Ω, the selected fuse draws
 
-**Binding result on that stream: shortfall.** The gate drivers' level shifters tap rails that
-also carry program current. With the local supply voltages from the coupled
-solve (row driver 4.44026 V / 0.0332891 V, column driver 4.38195 V /
-0.0596957 V), the word line and column PMOS gate see less drive. The Judge's
-replay on the delivered GDS at SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V, 260 Ω,
-high interconnect gives **10.0433 mA** with source-tied bodies and
-**9.97635 mA** with PMOS bodies at VPROG and NMOS body at VSS, a
-**23.65 µA shortfall** against 10 mA. This is the reviewer's measurement; the
-repository has not yet reproduced it, and the 256-address, 135-point PVT and
-nominal-interconnect sweeps have **not** been rerun with local driver supplies.
-Those claims are open against #407 and no pass is asserted for them.
-CI (`scripts/ci/check_report_inputs.py`) requires a
-`layout/program-current.json` to name the delivered array and to record this
-local-tap case, and rejects a pass label while it is below 10 mA.
-On the ideal-supply control the original geometry measured 9.27576 mA nominal and 7.11335 mA high with
-the same contact model. The 4 µm select negative control gives 1.04492 mA.
-The model adds contacts on both sides of the 260 Ω fuse and uses the
-archived static transistor bench. Fuse-aware LVS now matches (`lvs-array.report.json`); qualified PEX
-(#61) remains necessary to resolve the physical well and substrate paths.
-CI binds the current diagnostic to the delivered array GDS by its raw
-SHA-256. If the array changes before a new sweep is available, retain and
-cite the previous result as historical with its measured GDS digest, which
-is what #581 did above: there is no `program-current.json` until a sweep of
-the committed stream exists.
-[Historical result and multiport resistances](program-current.40f7f4cd.json) ·
-[Extraction source and replay](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185378755)
+| Interconnect | Driver supplies | Source-tied bodies | PMOS at VPROG, NMOS at VSS |
+| --- | --- | ---: | ---: |
+| Nominal | Local taps | 10.6347 mA | 10.5927 mA |
+| Nominal | External pins (control) | 10.6602 mA | 10.6184 mA |
+| High | Local taps | 10.0509 mA | **9.98459 mA** |
+| High | External pins (control) | 10.1030 mA | 10.0378 mA |
+
+The high-interconnect, rail-tied case is **15.41 µA below A2**. The row
+driver sees 4.44030 V / 0.0332783 V and the column driver sees 4.38216 V /
+0.0595345 V at their VPROG/VSS taps. The 4 µm select control draws
+1.04143 mA at this corner. The schematic control with a 20 Ω route
+reproduces the archived 10.8722 mA. Every selected column measures 2.97 V.
+
+Run `bash sim/program-current-routed/run.sh --controls-only --probe-controls` for the
+standalone controls or omit both options for the batch campaign. The
+256-address survey and 135-point grid with local supplies remain open under
+#407. The survey determines which address to refine for each interconnect
+corner and body connection. The batch requests require the pinned worker
+PDK. CI checks the stream and probe hashes, passing counts, reported minima
+and any retained shortfall from another run. The generator's
+`program_path.simulated` text predates this diagnostic. Updating it requires
+a new item 8 attestation. Qualified PEX (#61) remains necessary to resolve
+the well and substrate paths.
 
 ## Array supply ties and physical fault controls
 

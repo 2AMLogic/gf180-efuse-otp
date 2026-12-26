@@ -104,6 +104,11 @@ jobs:
           . signoff/klt.sh
           klt_python -I -m unittest discover -s layout -p 'test_*.py' -v
 
+      - name: Routed program-current extraction tests
+        run: >-
+          uv run --no-project --with klayout==0.30.14 --with shapely==2.2.0 --with scipy==1.18.1
+          python -I sim/program-current-routed/test_extract.py
+
       - name: Sim records append-only
         env:
           EVENT: ${{ github.event_name }}
