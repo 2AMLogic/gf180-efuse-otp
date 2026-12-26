@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Build the routed program-current SPICE decks from extracted networks (#407).
+
+    python3 -I layout/program-current/bench.py --networks <net.json> [--worst <net.json>] \
+        --out <dir> [--local]
+
+The archived selected-state bench
+(sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir) is
+rewired exactly as the published replay: the three parallel Mdrv units become
+three devices on their own extracted contact groups, the lumped 20 ohm route
+resistor is removed in favour of the extracted multiport network, and the
+cell's fuse and select terminals are the extracted contact groups. Each
+address is one isolated subcircuit, so a deck holds many addresses, both body
+connections and both driver-supply models at once:
+
+  body    source: each program PMOS and the select NMOS body on its own source
+         rail:   PMOS bodies on the external VPROG pin, select body on ground
+  supply  local: Xrd and Xcd take VPROG/VSS from their solved rail taps
+                (rdvprog/rdvss/cdvprog/cdvss ports of the network)
+         ideal: Xrd and Xcd take them from the external pins (a control that
+                bypasses the shared rails; the taps are left open)
+
+Decks are for `klt sim` deck-list requests: `.include`/`.lib` name the
+runner's PDK through $PDK_ROOT (gf180mcuD, byte-identical device files to the
+pinned C variant per sim/pdk.json). --local rewrites them to the pinned
+variant on this host for a single debugging operating point. stdlib only.
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+ARCHIVE = Path("sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir")
+PDK = "gf180mcuD"
+DESIGN = f"$PDK_ROOT/{PDK}/libs.tech/ngspice/design.ngspice"
+LIB = f"$PDK_ROOT/{PDK}/libs.tech/ngspice/sm141064.ngspice"
+BODIES = ("source", "rail")
+SUPPLIES = ("local", "ideal")
+NETS = (("vprog", "mds0", "mds1", "mds2", "cdvprog", "rdvprog"),
+        ("fi", "mdd0", "mdd1", "mdd2"), ("fo", "sd"), ("vss", "ss", "cdvss", "rdvss"))
+PVT_PROCESS = ("typical", "ff", "ss", "fs", "sf")
+PVT_TEMP_C = (-40, 25, 125)
+PVT_SUPPLY = ((2.97, 4.5), (3.30, 5.0), (3.63, 5.5))  # vdd33, vprog step together
+FUSE_OHM = (140, 200, 260)
+BINDING = dict(process="ss", temp_c=125, vdd33=2.97, vprog=4.5, fuse_ohm=260)
+W_SELECT = "60u"
+W_CONTROL = "4u"
+
+
+def cells():
+    """The four cell definitions of the archived bench, rewired for the replay.
+
+    Body nodes and the fuse resistance are subcircuit parameters so one
+    definition serves every body connection and fuse value in a deck."""
+    bench = ARCHIVE.read_text()
+    m = re.search(r"^XMdrv bl pg vprog vprog (.*\n\+ .*?m=3)$", bench, re.M)
+    assert m, "archived bench: XMdrv card not found"
+    cards = "\n".join(f"XMdrv{i} mdd{i} pg mds{i} pb{i} " + m[1].replace("m=3", "m=1")
+                      for i in range(3))
+    bench = bench.replace(m[0], cards)
+    bench = bench.replace(
+        "Xcd col_sel prog_strobe sense_en bl sbl vdd33 vprog 0 efuse_coldrv",
+        "").replace(
+        ".subckt efuse_coldrv col_sel prog_strobe sense_en bl sbl vdd33 vprog vss",
+        ".subckt efuse_coldrv col_sel prog_strobe sense_en bl sbl vdd33 vprog vss "
+        "pb0 pb1 pb2 mds0 mds1 mds2 mdd0 mdd1 mdd2").replace(
+        "Xcell blc wl 0 efuse_bitcell", "").replace(
+        ".subckt efuse_bitcell bl wl vss",
+        ".subckt efuse_bitcell bl n sd wl vss sb params: rf=260 w=" + W_SELECT).replace(
+        "RXf bl n 260", "RXf bl n {rf}").replace(
+        "XXsel n wl vss vss nfet_06v0 L=0.7u W=60u", "XXsel sd wl vss sb nfet_06v0 L=0.7u W={w}")
+    blocks = re.findall(r"^\.subckt .*?^\.ends[^\n]*", bench, re.M | re.S)
+    names = [re.match(r"\.subckt (\S+)", b).group(1) for b in blocks]
+    assert names == ["efuse_bitcell", "efuse_rowdrv", "efuse_coldrv", "efuse_ls"], names
+    assert "Rroute" not in "".join(blocks), blocks
+    return "\n\n".join(blocks)
+
+
+def resistors(edges):
+    lines = []
+    for i, (pair, value) in enumerate(sorted(edges.items())):
+        a, b = pair.split()
+        lines.append(f"Rpath{i} {'0' if a == 'vss' else a} {'0' if b == 'vss' else b} {value:.9g}")
+    return "\n".join(lines)
+
+
+def address(name, edges, body, supply, vdd33, vprog, fuse, select_w, control=None):
+    """One isolated selected-state instance of one address.
+
+    control="route20" restores the archived lumped 20 ohm route instead of the
+    extracted network (the schematic control)."""
+    rd_v, rd_g = ("rdvprog", "rdvss") if supply == "local" else ("vprog", "0")
+    cd_v, cd_g = ("cdvprog", "cdvss") if supply == "local" else ("vprog", "0")
+    pb = [f"mds{i}" for i in range(3)] if body == "source" else ["vprog"] * 3
+    sb = "ss" if body == "source" else "0"
+    lines = [f".subckt a_{name} p", "Rdmy_p p 0 1G",
+             f"Vdd33 vdd33 0 DC {vdd33}", f"Vprog vprog 0 DC {vprog}",
+             "Rrow row_sel vdd33 1", "Rstb prog_strobe vdd33 1", "Rsen sense_en 0 1",
+             f"Xrd row_sel wl vdd33 {rd_v} {rd_g} efuse_rowdrv"]
+    if control == "route20":
+        # Archived topology: three driver units on one node per side, the
+        # lumped route into the fuse, the select on ground.
+        lines += ["Xcd col_sel prog_strobe sense_en bl sbl vdd33 vprog 0 vprog vprog vprog "
+                  "vprog vprog vprog bl bl bl efuse_coldrv",
+                  "Rroute bl fi 20",
+                  f"Xcell fi fo fo wl 0 0 efuse_bitcell params: rf={fuse} w={select_w}"]
+    else:
+        lines += ["Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 "
+                  f"{cd_v} {cd_g} {' '.join(pb)} mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv",
+                  "Rsbl sbl 0 1G",
+                  f"Xcell fi fo sd wl ss {sb} efuse_bitcell params: rf={fuse} w={select_w}",
+                  resistors(edges)]
+    lines.append(".ends")
+    return "\n".join(lines)
+
+
+def measurements(name, fuse, prefix="x"):
+    """Per-instance measurements, addressed through the hierarchy: the fuse
+    current from the voltage across the extracted fuse element, the solved
+    local supply taps, and the word-line drive."""
+    n = f"v({prefix}."
+    return "\n".join([
+        f".meas dc i_{name} find par('({n}fi)-{n}fo))/{fuse}') at=0",
+        f".meas dc v_fi_{name} find {n}fi) at=0", f".meas dc v_fo_{name} find {n}fo) at=0",
+        f".meas dc v_rdvprog_{name} find {n}rdvprog) at=0",
+        f".meas dc v_rdvs_{name} find {n}rdvss) at=0",
+        f".meas dc v_cdvprog_{name} find {n}cdvprog) at=0",
+        f".meas dc v_cdvs_{name} find {n}cdvss) at=0",
+        f".meas dc v_wl_{name} find {n}wl) at=0",
+    ])
+
+
+def deck(title, process, temp_c, instances, local=False):
+    """A complete ngspice batch deck: cell definitions, every instance, the
+    measurements. instances: list of (name, subckt text)."""
+    design, lib = DESIGN, LIB
+    if local:
+        import os
+        root = Path(os.environ.get("CIEL_ROOT", Path.home() / ".ciel"))
+        pin = json.loads(Path("sim/pdk.json").read_text())["open_pdks_revision"]
+        design = f"{root}/ciel/gf180mcu/versions/{pin}/{PDK}/libs.tech/ngspice/design.ngspice"
+        lib = f"{root}/ciel/gf180mcu/versions/{pin}/{PDK}/libs.tech/ngspice/sm141064.ngspice"
+    out = [f"* {title}", f".include {design}", f".lib {lib} {process}", f".temp {temp_c}",
+           "Vdmy dmy 0 0", "Rdmy dmy 0 1k", "", cells(), ""]
+    for name, text in instances:
+        out += [text, f"X_{name} n_{name} a_{name}", f"Rn_{name} n_{name} 0 1G", ""]
+    out += ["", ".dc Vdmy 0 1 1"]
+    for name, inst in instances:
+        fuse = re.search(r"rf=(\d+)", inst).group(1)
+        out.append(measurements(name, fuse, f"x_{name}"))
+    out += [".end", ""]
+    return "\n".join(out)
+
+
+def local_name(term):
+    """An all-address extraction names a shared terminal by its address
+    (mds0.c7, ss.r31c7, rdvprog.r31); a deck uses one name per address."""
+    return re.sub(r"\.[rc]\d.*$", "", term)
+
+
+def net_of(network, addr, corner):
+    per = network["networks"][corner][addr]
+    return {" ".join(local_name(t) for t in pair.split()): value
+            for pair, value in per["reduced_edge_ohm"].items()}
+
+
+def build_all(network, local):
+    """256 addresses, both interconnect corners, both body connections, local
+    supplies, binding stimulus: one deck per (corner, body, physical column)."""
+    decks = []
+    for corner in ("nom", "high"):
+        for body in BODIES:
+            for col in range(8):
+                inst = []
+                for row in range(32):
+                    addr = f"{row},{col}"
+                    name = f"r{row}c{col}"
+                    inst.append((name, address(
+                        name, net_of(network, addr, corner), body, "local", BINDING["vdd33"],
+                        BINDING["vprog"], BINDING["fuse_ohm"], W_SELECT)))
+                decks.append((f"all_{corner}_{body}_c{col}",
+                              deck(f"all addresses column {col}, {corner}, {body}-tied bodies",
+                                   "ss", 125, inst, local)))
+    return decks
+
+
+def build_pvt(network, addr, local):
+    """The worst address over the 135-point PVT/fuse grid, per interconnect
+    corner and body connection, local supplies: one deck per (corner, body,
+    process, temperature) holding the nine supply x fuse points."""
+    decks = []
+    for corner in ("nom", "high"):
+        for body in BODIES:
+            for process in PVT_PROCESS:
+                for temp in PVT_TEMP_C:
+                    inst = []
+                    for vdd, vprog in PVT_SUPPLY:
+                        for fuse in FUSE_OHM:
+                            name = f"v{str(vprog).replace('.', 'p')}_r{fuse}"
+                            inst.append((name, address(
+                                name, net_of(network, addr, corner), body, "local",
+                                vdd, vprog, fuse, W_SELECT)))
+                    decks.append((f"pvt_{corner}_{body}_{process}_{temp}",
+                                  deck(f"PVT grid {addr}, {corner}, {body}", process, temp, inst, local)))
+    return decks
+
+
+def build_controls(network, addr, local):
+    """At the worst address and binding stimulus: the ideal-supply control next
+    to the local-tap case for every corner and body connection, and the 4 um
+    select negative control."""
+    inst = []
+    for corner in ("nom", "high"):
+        for body in BODIES:
+            for supply in SUPPLIES:
+                name = f"{corner}_{body}_{supply}"
+                inst.append((name, address(name, net_of(network, addr, corner), body,
+                                          supply, BINDING["vdd33"], BINDING["vprog"], BINDING["fuse_ohm"],
+                                          W_SELECT)))
+            name = f"{corner}_{body}_local_w4"
+            inst.append((name, address(name, net_of(network, addr, corner), body, "local",
+                                       BINDING["vdd33"], BINDING["vprog"], BINDING["fuse_ohm"], W_CONTROL)))
+    return [("controls", deck(f"driver-supply and select-width controls at {addr}", "ss", 125, inst, local))]
+
+
+def build_schematic(local):
+    """The November 23 schematic control through the same bench: the archived
+    circuit with its lumped 20 ohm route and ideal driver supplies."""
+    name = "route20"
+    inst = [(name, address(name, {}, "source", "ideal", BINDING["vdd33"], BINDING["vprog"],
+                           BINDING["fuse_ohm"], W_SELECT, control="route20"))]
+    return [("schematic20", deck("schematic control: 20 ohm lumped route", "ss", 125, inst, local))]
+
+
+MEMBER_DECKS = 4      # decks per batch member: small jobs fit the fleet's
+DECK_TIMEOUT_S = 300  # shared vCPU budget (#407); a 32-address deck takes ~1 min
+
+
+def write_request(decks, out, stem):
+    """Write the decks and one deck-list request per MEMBER_DECKS decks beside
+    them (<stem>.partNN.request.json): returns the member request paths."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for deck_id, text in decks:
+        path = out / f"{deck_id}.spice"
+        path.write_text(text)
+        entries.append({"id": deck_id, "deck": path.name, "timeout_s": DECK_TIMEOUT_S})
+    members = []
+    for n, start in enumerate(range(0, len(entries), MEMBER_DECKS)):
+        request = {"backend": "batch", "models": {"pdk": PDK}, "decks": entries[start:start + MEMBER_DECKS],
+                   "options": {"timeout_s": DECK_TIMEOUT_S, "max_workers": 2},
+                   "batch": {"capacity_wait_s": 600}}
+        member = out / f"{stem}.part{n:02d}.request.json"
+        member.write_text(json.dumps(request, indent=1) + "\n")
+        members.append(member)
+    return members
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--networks", required=True, help="all-address extraction (mode all)")
+    ap.add_argument("--worst", help="refined single-address extraction (mode address)")
+    ap.add_argument("--worst-address", default="31,7")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--local", action="store_true", help="absolute PDK paths on this host")
+    ap.add_argument("--only", choices=["all", "pvt", "controls", "schematic"], action="append")
+    args = ap.parse_args(argv)
+    network = json.loads(Path(args.networks).read_text())
+    worst = json.loads(Path(args.worst or args.networks).read_text())
+    groups = {
+        "all": lambda: build_all(network, args.local),
+        "pvt": lambda: build_pvt(worst, args.worst_address, args.local),
+        "controls": lambda: build_controls(worst, args.worst_address, args.local) + build_schematic(args.local),
+    }
+    for key in args.only or groups:
+        decks = groups[key]()
+        members = write_request(decks, Path(args.out) / key, f"{key}.decks")
+        print(f"{key}: {len(decks)} decks in {len(members)} batch members -> {members[0].parent}")
+
+
+if __name__ == "__main__":
+    main()
