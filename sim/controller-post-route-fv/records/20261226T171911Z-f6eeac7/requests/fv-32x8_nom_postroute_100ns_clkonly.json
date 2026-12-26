@@ -1,0 +1,30 @@
+{
+  "engine": "icarus",
+  "sources": [
+    "$REPO_ROOT/layout/efuse_otp_ctrl.asbuilt.v"
+  ],
+  "hdl_toplevel": "efuse_otp_ctrl",
+  "testbench": {
+    "module": "test_efuse_otp_ctrl_100ns_clkonly",
+    "search_path": "$REPO_ROOT/sim/controller-post-route-fv/records/20261226T171911Z-f6eeac7/diag"
+  },
+  "pdk": {
+    "variant": "gf180mcuD",
+    "cell_library": "gf180mcu_fd_sc_mcu7t5v0"
+  },
+  "options": {
+    "timescale": [
+      "1ns",
+      "1ps"
+    ],
+    "build_args": [
+      "-g2001"
+    ],
+    "random_seed": 1,
+    "sdf": {
+      "file": "$REPO_ROOT/layout/efuse_otp_ctrl.sdf",
+      "corner": "typ",
+      "entries": "all"
+    }
+  }
+}

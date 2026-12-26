@@ -43,21 +43,37 @@ done
 [ "$mode" = check ] || [ "$rerun" = 0 ] || usage
 req="$dir/pnr-request.json" report="$dir/pnr-report.json"
 gds="$dir/efuse_otp_ctrl.gds"
-sdf=0
-if grep -q '"post_route_spef": true' "$req"; then sdf=1; fi
+# Read the timing-output flags as JSON, so the request's formatting cannot
+# switch their checks off.
+flags=$(python3 -I - "$req" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+flags = [d.get(k, False) for k in ("post_route_spef", "post_route_sdf")]
+if not all(isinstance(f, bool) for f in flags):
+    sys.exit("post_route_spef / post_route_sdf must be JSON booleans")
+print(*map(int, flags))
+PY
+)
+read -r spef sdf <<<"$flags"
+timing=()
+[ "$spef" = 0 ] || timing+=(efuse_otp_ctrl.spef)
+[ "$sdf" = 0 ] || timing+=(efuse_otp_ctrl.sdf)
 if [ "$mode" = check ]; then
   check_args=("$report")
   [ "$rerun" = 0 ] || check_args+=(--rerun)
   klt place-and-route --check "${check_args[@]}" "$req"
   (cd "$dir" && sha256sum -c efuse_otp_ctrl.gds.sha256)
   klt_python -I layout/dbu_export.py --assert-dbu "$gds"
-  [ "$sdf" = 0 ] || (cd "$dir" && sha256sum -c efuse_otp_ctrl.spef.sha256 efuse_otp_ctrl.sdf.sha256)
+  # Per file: the sidecar must name the requested output and match it.
+  for f in "${timing[@]}"; do
+    (cd "$dir" && grep -q " [ *]$f\$" "$f.sha256" && sha256sum -c "$f.sha256")
+  done
   exit 0
 fi
 out=$(mktemp -d "$dir/.pnr.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 klt place-and-route "$req" --format json > "$out/pnr-report.json" || { cat "$out/pnr-report.json" >&2; exit 1; }
-python3 -I - "$out/pnr-report.json" "$out" "$sdf" <<'PY'
+python3 -I - "$out/pnr-report.json" "$out" "$spef" "$sdf" <<'PY'
 import json, shutil, sys
 d = json.load(open(sys.argv[1]))
 assert d["status"] == "ok", d["status"]
@@ -70,14 +86,17 @@ def src(v):
 shutil.copyfile(src(d["def_path"]), f"{sys.argv[2]}/efuse_otp_ctrl.def")
 shutil.copyfile(src(d["gds_path"]), f"{sys.argv[2]}/intermediate.gds")
 shutil.copyfile(src(d["verilog_path"]), f"{sys.argv[2]}/efuse_otp_ctrl.asbuilt.v")
-if sys.argv[3] == "1":
+spef, sdf = (a == "1" for a in sys.argv[3:5])
+if spef or sdf:
     sta = d["spef_sta"]
     assert isinstance(sta, dict), "spef_sta is null: the post-route SPEF pass did not run"
     assert sta["annotation_complete"] is True, sta["annotation_warning"]
     assert sta["design_nets_annotated"] == sta["design_nets_total"] != 0, sta
     assert sta["timing_status"] == "constrained", sta["timing_status"]
-    assert sta["sdf_path"] is not None, "spef_sta.sdf_path is null: post_route_sdf not requested"
+if spef:
     shutil.copyfile(src(sta["spef_path"]), f"{sys.argv[2]}/efuse_otp_ctrl.spef")
+if sdf:
+    assert sta["sdf_path"] is not None, "spef_sta.sdf_path is null: the SDF was not written"
     shutil.copyfile(src(sta["sdf_path"]), f"{sys.argv[2]}/efuse_otp_ctrl.sdf")
 PY
 # Checked final export at the foundry database unit: klt 0.9.2 emits 0.0005 um
@@ -92,11 +111,10 @@ klt_python -I layout/fill_partitions.py --input "$out/routed.gds" --output "$out
 (cd "$out" && sha256sum efuse_otp_ctrl.gds > efuse_otp_ctrl.gds.sha256)
 published=("$out/pnr-report.json" "$out/efuse_otp_ctrl.def" "$out/efuse_otp_ctrl.asbuilt.v" "$out/efuse_otp_ctrl.gds" \
   "$out/efuse_otp_ctrl.gds.sha256" "$out/fill-ctrl.report.json")
-if [ "$sdf" = 1 ]; then
-  (cd "$out" && sha256sum efuse_otp_ctrl.spef > efuse_otp_ctrl.spef.sha256)
-  (cd "$out" && sha256sum efuse_otp_ctrl.sdf > efuse_otp_ctrl.sdf.sha256)
-  published+=("$out/efuse_otp_ctrl.spef" "$out/efuse_otp_ctrl.spef.sha256" "$out/efuse_otp_ctrl.sdf" "$out/efuse_otp_ctrl.sdf.sha256")
-fi
+for f in "${timing[@]}"; do
+  (cd "$out" && sha256sum "$f" > "$f.sha256")
+  published+=("$out/$f" "$out/$f.sha256")
+done
 
 # All producer checks passed. Each staged file is on the destination filesystem.
 mv "${published[@]}" "$dir"/

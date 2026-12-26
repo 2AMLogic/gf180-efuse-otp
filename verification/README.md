@@ -64,7 +64,10 @@ testbench module for these runs only. Requests name `$REPO_ROOT/...`, which
 
 The committed result and why it is uncited:
 [`../sim/controller-post-route-fv/`](../sim/controller-post-route-fv/README.md).
-Every post-route run exits 1 today.
+A post-route run exits 0 only if every `@cocotb.test()` of the committed bench
+is reported as passed (a filtered run is not a verdict) and, with the SDF,
+`environment.sdf.annotated` is `true`. `--post-route-sdf` and
+`--post-route-gl` cannot be combined. Every post-route run exits 1 today.
 
 ## Negative control
 

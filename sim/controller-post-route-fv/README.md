@@ -28,6 +28,7 @@ temporary directory to compare; never overwrite it.
 | `records/20261226T165500Z-f6eeac7/requests/fv-*.json` | The exact request document of each run, as `runner.py` wrote it. klt expands `$REPO_ROOT` in every path field, so each request is byte-identical in any checkout; `provenance.request_sha256` in the matching report is the sha256 of the request's canonical JSON (`sort_keys`, compact separators) and matches these files. |
 | `records/20261226T165500Z-f6eeac7/<run>/results_icarus.xml`, `test_icarus.log`, `sim_build_icarus/cmds.f` | The raw evidence each report was derived from: the cocotb results, the simulator transcript with every SDF diagnostic, and the `+timescale+1ns/1ps` build default. `environment.results_xml` / `test_log` in each report carry `{path: null, scope: external, sha256}`; those sha256 values match the committed files beside the report. `environment.build_log.sha256` pins the build transcript, which is not committed: it is 2046 identical `sorry: ifnone with an edge-sensitive path is not supported` notices from Icarus on the gf180mcu models' specify blocks (one per arc), with the host's PDK path on every line, and carries nothing about the run. |
 | `records/20261226T165500Z-f6eeac7/diag/test_efuse_otp_ctrl_100ns.py` | Diagnostic bench copy for the ratified-period run (below). Not part of the RTL flow. |
+| `records/20261226T171911Z-f6eeac7/` | A fifth run, separating the clock period from the reset probes (row 3 below): its `record.json`, report, request, results, transcript and diagnostic bench, on the same netlist and SDF. It also corrects the `result` text of the first record's `record.json`, which is left as written. |
 
 ## The chain, and what is tied to the same routing run
 
@@ -83,24 +84,25 @@ delay at the SDF's resolution. The parasitics reach the timing through the
 `IOPATH` cell delays (the extracted wire capacitance is each driver's load).
 That matters for the entry mode, below.
 
-## The four runs
+## The five runs
 
 Every run is the complete committed suite (12 checks), the fixed `32x8_nom`
 elaboration (`EFUSE_ROWS=32`, `EFUSE_COLS=8`, `EFUSE_PULSE_N=100`,
 `EFUSE_SETTLE_N=4`), no parameter overrides, the matching 7-track cell models
 and `primitives.v` resolved by klt from `PDK_ROOT` at run time, `FUNCTIONAL`
-and `USE_POWER_PINS` undefined on the three SDF runs.
+and `USE_POWER_PINS` undefined on the four SDF runs.
 
 | Report | Clock | `options.sdf` | Result | `annotated` / `partial` |
 |---|---|---|---|---|
 | `32x8_nom_postroute.report.json` | 10 ns (committed bench) | `typ`, `entries: all` | **2 / 12** | `true` / `true` |
-| `32x8_nom_postroute_100ns.report.json` | **100 ns** (diagnostic copy) | `typ`, `entries: all` | **11 / 12** | `true` / `true` |
+| `32x8_nom_postroute_100ns_clkonly.report.json` (second record) | **100 ns**, 1 ns reset probes (diagnostic copy) | `typ`, `entries: all` | 10 / 12 | `true` / `true` |
+| `32x8_nom_postroute_100ns.report.json` | **100 ns**, 10 ns reset probes (diagnostic copy) | `typ`, `entries: all` | **11 / 12** | `true` / `true` |
 | `32x8_nom_postroute_typ_interconnect.report.json` | 10 ns (committed bench) | `typ`, `entries: interconnect` | 10 / 12 | `true` / `true` |
 | `32x8_nom_postroute_zerodelay.report.json` | 10 ns (committed bench) | none (control) | 11 / 12 | — |
 
 `partial` and `dropped`, as disclosed by each report:
 
-- `entries: all` (both periods): `timingcheck` 55 (Icarus implements SDF
+- `entries: all` (all three runs): `timingcheck` 55 (Icarus implements SDF
   delays, not timing checks), `zero_delay_bus_port_source_interconnect` 26 and
   `zero_delay_internal_bus_net_interconnect` 84 (zero-delay entries Icarus
   cannot insert; timing-neutral), and three module-path classes:
@@ -113,27 +115,34 @@ and `USE_POWER_PINS` undefined on the three SDF runs.
 
 ### Why each run reads the way it does
 
-1. **The 10 ns full-SDF run fails on the clock period, not on logic.** The
+1. **The 10 ns full-SDF run is dominated by the clock period.** The
    committed bench clocks the DUT at 10 ns; the SDF is characterised at
    `tt_025C_1v80`, where the route-stage corner sweep puts the worst setup
    slack at 84.26 ns against the 100 ns constraint — a critical path near
-   15.7 ns, longer than the bench's whole period. The ten failures are the
+   15.7 ns, longer than the bench's whole period. The failures are the
    shape a setup-violating design gives (strobe runs of 112, 120 and 104
    cycles instead of 100, `busy` that never falls, settle counts of 1 and 7
-   instead of 4), and all ten vanish at 100 ns on the same SDF (row 2). The
+   instead of 4). Changing only the two clock periods to 100 ns (row 2)
+   clears eight of the ten. The other two,
+   `test_no_program_output_at_power_up` and `test_reset_mid_pulse`, are also
+   sensitive to when the bench samples after `rst`: it probes 1 ns later,
+   which is too soon for the two cell arcs on `rst`→`prog_strobe`, so the
+   first reads `prog_strobe` X and the second reads it still high. The
    ratified period is 100 ns (decision 0006), recorded separately here from
    the P&R constraint (also 100 ns) and from the fixed counter configuration.
    The 1.8 V liberty corner is also slower than the operating supply; an SDF
    at a 3.3 V corner from the same DEF and SPEF (`klt sta` with `sdf: true`)
    was not produced here.
-2. **The 100 ns full-SDF run is the post-route result at the ratified
-   period: 11 of 12.** The diagnostic bench is the committed
-   `verification/test_efuse_otp_ctrl.py` with `Clock(d.clk, 10, …)` → `100`
-   in both places and the two "at once" probes `Timer(1, "ns")` →
-   `Timer(10, "ns")` (rst→`prog_strobe` is two cell arcs, about 1 ns at this
-   corner). Nothing else differs; `diff` the two files to see the four lines.
-   The committed bench itself is untouched.
-3. **The one failure common to every run is not a timing finding.**
+2. **The 100 ns full-SDF run with longer reset probes is 11 of 12 (row
+   3).** It changes two independent conditions from the committed
+   `verification/test_efuse_otp_ctrl.py`: `Clock(d.clk, 10, …)` → `100` in
+   both places (the ratified period), and the two "at once" probes
+   `Timer(1, "ns")` → `Timer(10, "ns")` (reset sampling; rst→`prog_strobe` is
+   about 1 ns at this corner). With the longer probes `test_reset_mid_pulse`
+   passes and the power-up check gets as far as its `dout` assertion (item
+   3). Nothing else differs; `diff` the two files to see the four lines. The
+   committed bench itself is untouched.
+3. **The one check that fails in every run has a cause that is not timing.**
    `test_no_program_output_at_power_up` drives X on `prog_en`, `rd_en`,
    `sense_in` and `addr`, holds `rst`, and requires every sampled output to be
    resolved; `sample()` reads `dout`. At gate level `dout` is X after the
@@ -149,7 +158,7 @@ and `USE_POWER_PINS` undefined on the three SDF runs.
    The program-side outputs the check asserts on (`prog_strobe`, `row_sel`,
    `col_sel`) are 0 before the first edge wherever the probe is longer than
    the two cell arcs on the `rst`→`prog_strobe` path: the zero-delay control
-   and the 100 ns run.
+   and the 100 ns run with 10 ns probes.
 4. **`entries: "interconnect"` is not a net-delay-only run here, and the
    earlier plan's mode cannot be the evidence.** With every `INTERCONNECT`
    delay at 0.000 it annotates no delay at all; and because the `IOPATH`
@@ -168,8 +177,8 @@ and `USE_POWER_PINS` undefined on the three SDF runs.
 - Claimed: a post-route SPEF-backed SDF exists for the committed route, tied
   to the byte-identical GDS, DEF and as-built netlist; the complete suite runs
   on the as-built netlist with it annotated (`environment.sdf.annotated` is
-  the literal `true` in all three SDF reports); at the ratified period the
-  full-SDF verdict matches the zero-delay verdict on 11 of 12 checks, and the
+  the literal `true` in all four SDF reports); at the ratified period, with
+  10 ns reset probes, the full-SDF verdict matches the zero-delay verdict on 11 of 12 checks, and the
   twelfth is independent of the SDF.
 - Not claimed: that the controller meets any clock. Passing at 100 ns and
   failing at 10 ns under this SDF is consistent with the STA record and adds
@@ -180,7 +189,7 @@ and `USE_POWER_PINS` undefined on the three SDF runs.
 
 ## Checkout independence
 
-Every evidence path in the four reports is checkout-independent:
+Every evidence path in the five reports is checkout-independent:
 `environment.sdf.file` is `layout/efuse_otp_ctrl.sdf` (`scope: repo`) with its
 sha256, the as-built source is `layout/efuse_otp_ctrl.asbuilt.v` (`scope:
 repo`), and the log, results and the two PDK model sources are `{path: null,
@@ -188,7 +197,8 @@ scope: external}` with their sha256. The requests name `$REPO_ROOT/...`. Two
 host-specific strings remain and are left as produced: the two 10 ns SDF reports
 (`32x8_nom_postroute`, `32x8_nom_postroute_typ_interconnect`) carry the
 producing worktree's path inside cocotb's failure message (its `LogicObject`
-repr names the elaborated file), and the committed transcripts print host
+repr names the elaborated file), the fifth report carries the replay's
+temporary reports directory the same way, and the committed transcripts print host
 paths in their banners. Neither is an evidence path; a replay reproduces every
 verdict field with its own paths.
 
@@ -198,7 +208,9 @@ Needs the tools of `sim/README.md` (pinned klt through `uvx`, Icarus 13.0,
 cocotb 2.1.0, the gf180mcuD PDK under `PDK_ROOT`, default `~/.ciel`) plus
 OpenROAD only for the first command. Run from the repository root; the reports
 directory must be given as an absolute path because `run.sh` changes into
-`verification/`.
+`verification/`. The diagnostic `--search-path` values are single-quoted on
+purpose: klt expands the literal `$REPO_ROOT`, so the request (and its hash)
+matches the archived one in any checkout.
 
 ```sh
 layout/pnr.sh --check                                   # netlist + deck hashes, GDS, SDF and SPEF sidecars, dbu
@@ -208,8 +220,11 @@ verification/run.sh --post-route-sdf --reports "$out"                        # f
 verification/run.sh --post-route-sdf --sdf-entries interconnect --reports "$out"
 verification/run.sh --post-route-gl --reports "$out"                          # zero-delay control
 verification/run.sh --post-route-sdf --module test_efuse_otp_ctrl_100ns \
-  --search-path "$PWD/sim/controller-post-route-fv/records/20261226T165500Z-f6eeac7/diag" \
-  --reports "$out"                                                           # full SDF at the ratified 100 ns
+  --search-path '$REPO_ROOT/sim/controller-post-route-fv/records/20261226T165500Z-f6eeac7/diag' \
+  --reports "$out"                                                           # 100 ns clock, 10 ns reset probes
+verification/run.sh --post-route-sdf --module test_efuse_otp_ctrl_100ns_clkonly \
+  --search-path '$REPO_ROOT/sim/controller-post-route-fv/records/20261226T171911Z-f6eeac7/diag' \
+  --reports "$out"                                                           # 100 ns clock only
 ```
 
 Each run writes `DIR/<tag>.report.json` and its artifacts under `DIR/<tag>/`;
@@ -224,7 +239,10 @@ sed -e 's/Clock(d\.clk, 10, unit="ns")/Clock(d.clk, 100, unit="ns")/g' \
     -e 's/await Timer(1, "ns")/await Timer(10, "ns")/g' verification/test_efuse_otp_ctrl.py
 ```
 
-plus the docstring that marks it a diagnostic copy. To re-grade the signoff
+plus the docstring that marks it a diagnostic copy (the clock-only copy is the
+first `-e` expression alone, with no docstring change). The runner exits 0
+only if all 12 checks of the committed suite are reported as passed and, on an
+SDF run, `environment.sdf.annotated` is `true`. To re-grade the signoff
 record against this evidence (nothing is cited, so the record is unchanged):
 
 ```sh

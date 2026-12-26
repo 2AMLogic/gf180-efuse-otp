@@ -40,6 +40,7 @@ FUNCTIONAL and USE_POWER_PINS are left undefined, as an SDF-annotated run
 requires.
 """
 import argparse
+import ast
 import json
 import os
 import shutil
@@ -148,6 +149,39 @@ def post_route_request(corner=SDF_CORNER, entries=SDF_ENTRIES, sdf=SDF,
     }
 
 
+def expected_tests(bench=HERE / f"{BENCH}.py"):
+    """The names of every `@cocotb.test()` in the committed bench, read from
+    its source: the suite a post-route run must report as passed."""
+    names = set()
+    for node in ast.parse(bench.read_text()).body:
+        if isinstance(node, ast.AsyncFunctionDef) and any(
+                ast.unparse(d).startswith("cocotb.test") for d in node.decorator_list):
+            names.add(node.name)
+    return names
+
+
+def post_route_problems(report, sdf_run, expected=None):
+    """Why this klt report is not a PASS of the post-route run; empty when it
+    is one. Every expected test must be reported and passed (a filtered or
+    truncated run is not a verdict on the suite), and an SDF run must say the
+    SDF was annotated."""
+    expected = expected_tests() if expected is None else expected
+    tests = report.get("tests") or []
+    passed = {t.get("name") for t in tests if t.get("status") == "passed"}
+    problems = []
+    failed = [t.get("name") for t in tests if t.get("status") != "passed"]
+    if failed:
+        problems.append(f"not passed: {failed}")
+    missing = sorted(expected - passed - set(failed))
+    if not expected or missing:
+        problems.append(f"incomplete suite, not run: {missing}")
+    if sdf_run:
+        sdf = (report.get("environment") or {}).get("sdf") or {}
+        if sdf.get("annotated") is not True:
+            problems.append("SDF not annotated (environment.sdf.annotated is not true)")
+    return problems
+
+
 def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_path=HERE,
             request=None):
     """Run one parameter set through the pinned `klt functional-verification`.
@@ -220,7 +254,8 @@ def main():
     BUILD.mkdir(exist_ok=True)
     reqdir = BUILD / "requests"
     post_route = args.post_route_sdf or args.post_route_gl
-    if sum(map(bool, (args.negative_control, post_route, args.only))) > 1:
+    modes = (args.negative_control, args.post_route_sdf, args.post_route_gl, args.only)
+    if sum(map(bool, modes)) > 1:
         ap.error("--negative-control, --only, --post-route-sdf and --post-route-gl "
                  "are mutually exclusive")
     if (args.module != BENCH or args.search_path != "$REPO_ROOT/verification") and not post_route:
@@ -244,9 +279,13 @@ def main():
         request = post_route_request(corner, entries, module=args.module,
                                      search_path=args.search_path)
         passed, failed = run_cfg(c, ASBUILT, tag, outdir, reqdir, request=request)
-        status = "PASS" if not failed else "FAIL"
+        report = json.loads((outdir / f"{tag}.report.json").read_text())
+        problems = post_route_problems(report, args.post_route_sdf)
+        status = "PASS" if not problems else "FAIL"
         print(f"[{status}] {tag}: {len(passed)} passed, {len(failed)} failed {failed}")
-        return 1 if failed or not passed else 0
+        for problem in problems:
+            print(f"  {problem}")
+        return 1 if problems else 0
 
     if not args.negative_control:
         outdir = Path(args.reports).resolve() if args.reports else BUILD

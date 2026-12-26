@@ -105,9 +105,9 @@ gate-level netlist with back-annotated SDF timing, cited from a
 `true`. **At the pin (klayout-tools 0.10.10) the SDF is produced and
 annotates, but no annotated run passes all 12 checks, so nothing is cited and
 `7.digital` stays `unmet` / `no_evidence` in
-`signoff/block-manifest.signoff.json`.** The complete evidence, the four runs
+`signoff/block-manifest.signoff.json`.** The complete evidence, the five runs
 and their replay commands are in [`controller-post-route-fv/`](controller-post-route-fv/README.md)
-(record `20261226T165500Z-f6eeac7`, #305). Summary, verified 2026-12-26:
+(records `20261226T165500Z-f6eeac7` and `20261226T171911Z-f6eeac7`, #305). Summary, verified 2026-12-26:
 
 1. **Generation works at the pin.** `layout/pnr-request.json` now sets
    `post_route_spef` and `post_route_sdf`; `layout/pnr.sh` re-ran the seed-1
@@ -123,10 +123,12 @@ and their replay commands are in [`controller-post-route-fv/`](controller-post-r
    as one series R into a lumped C with the loads at 0 ohm, so the parasitics
    reach the timing through the 963 `IOPATH` cell delays only.
 2. **The suite on the as-built netlist (`verification/run.sh --post-route-sdf`).**
-   Committed bench, 10 ns clock, full SDF: 2 / 12 — period-limited, since the
-   critical path at that corner is near 15.7 ns and the ratified period is
-   100 ns (decision 0006). Diagnostic bench copy at 100 ns, same SDF: **11 /
-   12**. Zero-delay control (no SDF): 11 / 12.
+   Committed bench, 10 ns clock, full SDF: 2 / 12; the critical path at that
+   corner is near 15.7 ns and the ratified period is 100 ns (decision 0006).
+   Changing only the clock to 100 ns gives 10 / 12: the power-up and
+   mid-pulse reset checks still sample 1 ns after `rst`, too soon for the
+   `rst`→`prog_strobe` path. Also lengthening those two probes to 10 ns gives
+   **11 / 12**. Zero-delay control (no SDF): 11 / 12.
 3. **The remaining failure is not a timing finding.**
    `test_no_program_output_at_power_up` reads `dout` as X after the first
    reset edge at gate level: the foundry functional models do not let `rst`
@@ -168,7 +170,7 @@ current. The campaigns are the batch commands in the table.
 | Program current (A2, decision 0002) | `sim/program-select/run.sh`, `cell.cir.in`, `summarize.py` | `sim/program-select/run.sh --dry-run` | `sim/program-select/run.sh` |
 | Sense margin (A4/A5/A6, decision 0003) | `sim/sense-margin/run.sh`, `sense.cir.in`, `summarize.py` | `sim/sense-margin/run.sh --dry-run` | `sim/sense-margin/run.sh` |
 | Controller behaviour (decision 0004) | `verification/run.sh`, `runner.py`, `test_efuse_otp_ctrl.py` | `verification/run.sh` (runs the bench itself) | `verification/run.sh --negative-control` |
-| Controller post-route (T1 item 7, digital; uncited, see above) | `verification/run.sh --post-route-sdf`, `runner.py`, `test_efuse_otp_ctrl.py`, on `layout/efuse_otp_ctrl.asbuilt.v` under `layout/efuse_otp_ctrl.sdf` | n/a (local: needs the PDK for the cell models, nothing batch) | `verification/run.sh --post-route-sdf --reports DIR` (fails today; 11 / 12 at the ratified period via the diagnostic bench) |
+| Controller post-route (T1 item 7, digital; uncited, see above) | `verification/run.sh --post-route-sdf`, `runner.py`, `test_efuse_otp_ctrl.py`, on `layout/efuse_otp_ctrl.asbuilt.v` under `layout/efuse_otp_ctrl.sdf` | n/a (local: needs the PDK for the cell models, nothing batch) | `verification/run.sh --post-route-sdf --reports DIR` (fails today; 11 / 12 at the ratified period with 10 ns reset probes, via the diagnostic bench) |
 
 This table does not restate the versions: the tool pins are the `pins` block of
 `signoff/attest/item9.json` (checked in CI) and `sim/pdk.json` (PDK revision and variant),
