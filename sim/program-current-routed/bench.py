@@ -110,14 +110,17 @@ def address(name, edges, body, supply, vdd33, vprog, fuse, select_w, control=Non
     return "\n".join(lines)
 
 
+# The reader requires the same observations the deck requests.
+SELECTED_NODES = {"fi": "fi", "fo": "fo", "wl": "wl", "col_sel": "col_sel"}
+TAP_NODES = {"rdvprog": "rdvprog", "rdvs": "rdvss", "cdvprog": "cdvprog", "cdvs": "cdvss"}
+
+
 def measurements(name, fuse, prefix, routed):
     """Per-instance measurements, addressed through the hierarchy: the fuse
     current from the voltage across the extracted fuse element, the solved
     local supply taps, and the word-line drive."""
     n = f"v({prefix}."
-    nodes = {"fi": "fi", "fo": "fo", "wl": "wl", "col_sel": "col_sel"}
-    if routed:
-        nodes.update(rdvprog="rdvprog", rdvs="rdvss", cdvprog="cdvprog", cdvs="cdvss")
+    nodes = SELECTED_NODES | TAP_NODES if routed else SELECTED_NODES
     lines = [f".meas dc i_{name} find par('({n}fi)-{n}fo))/{fuse}') at=0"]
     lines.extend(f".meas dc v_{key}_{name} find {n}{node}) at=0" for key, node in nodes.items())
     return "\n".join(lines)

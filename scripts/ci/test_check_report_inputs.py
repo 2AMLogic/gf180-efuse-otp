@@ -53,6 +53,37 @@ def variant_pnr_report(recorded=None):
                          "verilog_path": {"path": scratch + "x.v", "scope": "repo"}})
 
 
+def passing_current(complete=True):
+    """A routed diagnostic with independent controls and four measured pairs."""
+    coverage, results, effects, widths = {}, {}, {}, {}
+    minima = {"binding_case": 10.01, "all_address_sweep": 10.1 if complete else None,
+              "worst_address_135_point_grid": 10.2 if complete else None}
+    model = {"status": "pass" if complete else "incomplete", "minimum_with_local_supplies_ma": minima}
+    address = {"row": 0, "physical_column": 7, "logical_bit": 0}
+    for corner, field in (("nom", "nominal_corner_ma"), ("high", "high_corner_ma")):
+        model[field] = {"local_tap_driver_supplies": {}, "external_pin_driver_supplies": {}}
+        bodies = {}
+        for body in ("source", "rail"):
+            pair = f"{corner}_{body}"
+            effects[pair] = {"local_tap": 10.01, "external_pin": 10.10}
+            widths[pair] = 1.04
+            model[field]["local_tap_driver_supplies"][body] = 10.01
+            model[field]["external_pin_driver_supplies"][body] = 10.10
+            state = "complete" if complete else "not run"
+            coverage[pair] = {"all_address_sweep": state, "worst_address_135_point_grid": state}
+            if complete:
+                bodies[body] = {"all_address_cases": 256, "all_address_minimum_ma": 10.1,
+                                "all_address_worst": address, "grid_address": address,
+                                "refined_address_is_sweep_worst": True,
+                                "worst_address_program_grid": {
+                                    fuse: {"cases": 45, "minimum_current_ma": 10.2}
+                                    for fuse in ("140", "200", "260")}}
+        results[corner] = {"by_body_connection": bodies}
+    return {"driver_supply_model": model, "complete": complete, "coverage": coverage,
+            "results": results, "missing_units": [], "controls": {"driver_supply_effect_ma": effects,
+                "schematic_20ohm_route_ma": 10.87, "undersized_4um_select_local_supplies_ma": widths}}
+
+
 def clean_tree():
     """The eleven gated layout/ reports -- ten at the root plus the
     variant-2x2 P&R report the recursive glob reaches -- and the two skipped
@@ -249,45 +280,34 @@ class Test(unittest.TestCase):
         # local-tap figure is judged against 10 mA, not only the high corner.
         stream = "layout/efuse_otp_array.gds"
         report_path = "layout/program-current.json"
-        base = {"gds": stream, "sha256": sha(ARRAY), "driver_supply_model": {
-            "status": "pass_against_10_ma_with_local_driver_supplies",
-            "high_corner_ma": {"local_tap_driver_supplies": {"source": 10.05, "rail": 10.01}},
-            "nominal_corner_ma": {"local_tap_driver_supplies": {"source": 10.63, "rail": 10.59}}}}
+        base = {"gds": stream, "sha256": sha(ARRAY), **passing_current()}
+        model = base["driver_supply_model"]
         rc, out = self.run_main({stream: ARRAY, report_path: base})
         self.assertEqual(rc, 0, out)
-        low_nom = {"nominal_corner_ma": {"local_tap_driver_supplies": {"rail": 9.99}}}
-        low_sweep = {"minimum_with_local_supplies_ma": {"all_address_sweep": 9.95}}
-        for change in (low_nom, low_sweep):
-            with self.subTest(change=change):
-                model = {**base["driver_supply_model"], **change}
-                rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": model}})
-                self.assertEqual(rc, 1, out)
-                self.assertIn("below 10 mA", out)
-        # A shortfall label with every recorded local-tap figure at or above
-        # the target is stale, and a corner without its local-tap case is a defect.
-        stale = {**base["driver_supply_model"], "status": "shortfall_against_10_ma"}
-        rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": stale}})
+        base["controls"]["driver_supply_effect_ma"]["nom_rail"]["local_tap"] = 9.99
+        model["nominal_corner_ma"]["local_tap_driver_supplies"]["rail"] = 9.99
+        rc, out = self.run_main({stream: ARRAY, report_path: base})
         self.assertEqual(rc, 1, out)
-        self.assertIn("is 'shortfall_against_10_ma'", out)
-        missing = {**base["driver_supply_model"],
-                   "nominal_corner_ma": {"external_pin_driver_supplies": {"rail": 10.66}}}
-        rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": missing}})
-        self.assertEqual(rc, 1, out)
-        self.assertIn("nominal_corner_ma.local_tap_driver_supplies", out)
+        self.assertIn("below 10 mA", out)
+        base["controls"]["driver_supply_effect_ma"]["nom_rail"]["local_tap"] = 10.01
+        model["nominal_corner_ma"]["local_tap_driver_supplies"]["rail"] = 10.01
+        model["status"] = "shortfall_against_10_ma"
+        self.assertIn("is 'shortfall_against_10_ma'", "\n".join(cri.driver_supply_problems(base)))
+        del model["nominal_corner_ma"]["local_tap_driver_supplies"]
+        self.assertIn("nominal_corner_ma.local_tap_driver_supplies", "\n".join(cri.driver_supply_problems(base)))
 
     def test_program_current_checks_measured_sweeps(self):
-        minima = {"binding_case": 10.01, "all_address_sweep": 10.1, "worst_address_135_point_grid": 10.2}
-        model = {"status": "pass", "high_corner_ma": {"local_tap_driver_supplies": {"rail": 10.01}},
-                 "minimum_with_local_supplies_ma": minima}
-        body = {"all_address_minimum_ma": 9.90,
-                "worst_address_program_grid": {"140": {"minimum_current_ma": 10.3},
-                                               "260": {"minimum_current_ma": 9.80}}}
-        data = {"driver_supply_model": model, "results": {"high": {"by_body_connection": {"rail": body}}}}
+        data = passing_current()
+        model = data["driver_supply_model"]
+        body = data["results"]["high"]["by_body_connection"]["rail"]
+        body["all_address_minimum_ma"] = 9.90
+        body["worst_address_program_grid"]["260"]["minimum_current_ma"] = 9.80
         errors = "\n".join(cri.driver_supply_problems(data))
         self.assertIn("measured minimum in results is 9.9", errors)
         self.assertIn("measured minimum in results is 9.8", errors)
         self.assertIn("below 10 mA", errors)
-        minima.update(binding_case=9.8, all_address_sweep=9.9, worst_address_135_point_grid=9.8)
+        model["minimum_with_local_supplies_ma"].update(
+            binding_case=9.8, all_address_sweep=9.9, worst_address_135_point_grid=9.8)
         model["status"] = "shortfall"
         self.assertEqual(cri.driver_supply_problems(data), [])
         for bad in ("9.95", True, float("inf"), float("nan")):
@@ -297,19 +317,52 @@ class Test(unittest.TestCase):
                               "\n".join(cri.driver_supply_problems(data)))
 
     def test_program_current_allows_only_unrun_sweep_nulls(self):
-        minima = {"binding_case": 10.01, "all_address_sweep": None, "worst_address_135_point_grid": None}
-        model = {"status": "incomplete", "high_corner_ma": {"local_tap_driver_supplies": {"rail": 10.01}},
-                 "minimum_with_local_supplies_ma": minima}
-        data = {"driver_supply_model": model, "complete": False, "results": {}}
+        data = passing_current(complete=False)
+        model = data["driver_supply_model"]
         self.assertEqual(cri.driver_supply_problems(data), [])
         for bad in ("9.95", False, float("nan"), float("inf")):
             with self.subTest(bad=bad):
-                minima["all_address_sweep"] = bad
+                model["minimum_with_local_supplies_ma"]["all_address_sweep"] = bad
                 self.assertIn("all_address_sweep must be a finite current",
                               "\n".join(cri.driver_supply_problems(data)))
-        minima["all_address_sweep"] = None
+        model["minimum_with_local_supplies_ma"]["all_address_sweep"] = None
         model["status"] = "pass"
+        data["complete"] = True
         self.assertIn("incomplete program-current coverage", "\n".join(cri.driver_supply_problems(data)))
+
+    def test_fixed_controls_and_binding_claim_checked_independently(self):
+        data = passing_current()
+        data["controls"]["driver_supply_effect_ma"]["high_rail"]["local_tap"] = 9.98459
+        errors = "\n".join(cri.driver_supply_problems(data))
+        self.assertIn("must match controls.driver_supply_effect_ma.high_rail.local_tap", errors)
+        self.assertIn("9.98459 mA", errors)
+        self.assertIn("below 10 mA", errors)
+        data = passing_current()
+        data["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"] = 9.0
+        data["driver_supply_model"]["status"] = "shortfall"
+        self.assertIn("lowest measured local-tap current (10.01 mA)", "\n".join(cri.driver_supply_problems(data)))
+
+    def test_complete_requires_each_pair_and_its_measured_case_counts(self):
+        for defect in ("coverage", "pair", "survey", "grid", "fuse", "winner", "request"):
+            with self.subTest(defect=defect):
+                data = passing_current()
+                bodies = data["results"]["nom"]["by_body_connection"]
+                entry = bodies["source"]
+                if defect == "coverage":
+                    data["coverage"]["nom_rail"]["all_address_sweep"] = "not run"
+                elif defect == "pair":
+                    del bodies["rail"]
+                elif defect == "survey":
+                    entry["all_address_cases"] = 255
+                elif defect == "grid":
+                    entry["worst_address_program_grid"]["140"]["cases"] = 44
+                elif defect == "fuse":
+                    del entry["worst_address_program_grid"]["260"]
+                elif defect == "winner":
+                    entry["refined_address_is_sweep_worst"] = False
+                else:
+                    data["missing_units"].append("controls")
+                self.assertIn("incomplete program-current coverage", "\n".join(cri.driver_supply_problems(data)))
 
     def test_recorded_hash_mismatch_fails(self):
         files = clean_tree()

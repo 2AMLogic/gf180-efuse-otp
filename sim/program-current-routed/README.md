@@ -13,9 +13,18 @@ Python 3, jq and a fleet-capable klt. The batch dry run was validated with
 | `bash sim/program-current-routed/run.sh --dry-run` | Validate the initial requests without submitting them |
 
 The survey and PVT grids run only on the batch fleet. The standalone probes
-are an explicit diagnostic. A failed submission exits nonzero. Each run
-writes a new record under `records/<stamp>-<pdk>/` and publishes the measured
-result in `layout/program-current.json`. The dry run uses temporary files.
+are an explicit diagnostic. Each measurement run saves its results under
+`records/<stamp>-<pdk>/`. A successful fleet submission can still have
+missing measurements. The runner exits 4 for incomplete requested measurements
+and preserves the fleet exit code when submission fails. A controls-only run
+succeeds when its controls are complete. A completed run can measure an A2
+shortfall. Dry runs use temporary files.
+
+Publication to `layout/program-current.json` requires complete controls.
+For the same stream, the runner keeps the existing diagnostic if the new
+record would lose cases or raise a measured minimum for any interconnect/body
+pair in the controls, survey or grid. Both run records remain available.
+Pass `--replace-diagnostic` to explicitly publish the new record in that case.
 
 ## Selection and coverage
 
@@ -35,12 +44,19 @@ result in `layout/program-current.json`. The dry run uses temporary files.
    the measured minima. The runner refines each distinct winner at 0.5 µm
    and generates the 135-point PVT/fuse grid for each pair. Each deck ID
    includes its physical address.
-4. The summary reads the member reports and stdout under the record's own
-   `sets/` tree. It retains measured minima from completed groups and
-   reports partial or missing coverage separately. An absent sweep has a
-   null minimum. A grid at a different address is marked unverified. A2
-   requires at least 10 mA with local driver supplies and full coverage.
-   The limiting case, voltages and margin come from the same measurement.
+4. For every fleet unit the reader resolves its ID and deck filename in the
+   submitted request, checks the deck bytes against the reported `deck_sha256`,
+   and reads that unit's stdout under the record's own `sets/` tree.
+   Each case requires a finite current and every voltage the bench requested.
+   The selected column must reach the case's VDD33 within 0.1 mV. Routed
+   cases also require all four local driver tap voltages. The record names
+   missing or invalid observations and keeps the other measured cases.
+5. A2 requires at least 10 mA with local driver supplies. A pass requires
+   256 survey addresses and 135 grid points at the verified survey minimum
+   for **each** interconnect/body pair. An absent sweep has a null minimum.
+   The limiting case, tap voltages and margin come from the same measurement.
+   The CI checker independently compares fixed controls and per-body minima
+   with their summaries and checks the coverage counts.
 
 To recompute a saved summary without writing files or needing the PDK, run
 

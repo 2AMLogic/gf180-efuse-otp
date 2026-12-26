@@ -10,12 +10,14 @@ source "$here/../lib/pdk_env.sh"
 dry=0
 controls_only=0
 probe=0
+replace=0
 for option in "$@"; do
   case "$option" in
     --dry-run) dry=1 ;;
     --controls-only) controls_only=1 ;;
     --probe-controls) probe=1 ;;
-    *) echo "usage: run.sh [--dry-run] [--controls-only] [--probe-controls]" >&2; exit 2 ;;
+    --replace-diagnostic) replace=1 ;;
+    *) echo "usage: run.sh [--dry-run] [--controls-only] [--probe-controls] [--replace-diagnostic]" >&2; exit 2 ;;
   esac
 done
 pdk_fleet_check
@@ -29,6 +31,9 @@ export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
 extract=(uv run --script "$here/extract.py" --gds "$GDS")
 bench=(python3 -I "$here/bench.py" --out "$rec")
 summary=(python3 -I "$here/summarize.py" "$rec" --root "$repo" --pdk-rev "$PDK_REVISION" --stamp "$stamp")
+
+if (( controls_only )); then summary+=(--controls-only); fi
+if (( replace )); then summary+=(--replace-diagnostic); fi
 
 # Row 31, column 7 is a fixed comparison point for the controls only.
 "${extract[@]}" --mode address --row 31 --col 7 --cell 0.5 --out "$rec/networks/worst"
@@ -45,15 +50,15 @@ if (( probe )); then
   # Explicit single-stimulus controls, never a retry of a failed submission.
   mkdir "$rec/probes"
   for name in controls schematic20; do
+    probe_rc=0
     sed "s|\\\$PDK_ROOT|$PDK_ROOT|g" "$rec/controls/$name.spice" \
-      | ngspice -b > "$rec/probes/$name.stdout" 2> "$rec/probes/$name.stderr"
-    if grep -Ei 'singular matrix|error|failed' "$rec/probes/$name.stderr"; then
-      exit 1
+      | ngspice -b > "$rec/probes/$name.stdout" 2> "$rec/probes/$name.stderr" || probe_rc=$?
+    if (( probe_rc )); then
+      printf '%s\n' "$probe_rc" > "$rec/probes/$name.exit-code"
     fi
   done
   version="$(ngspice --version | sed -n 's/.*ngspice-\([^ ]*\).*/\1/p')"
-  "${summary[@]}" --probe --ngspice "$version" --write "$repo/layout/program-current.json"
-  exit 0
+  exec "${summary[@]}" --probe --ngspice "$version" --write "$repo/layout/program-current.json"
 fi
 
 submit() {
@@ -88,5 +93,7 @@ if (( ! controls_only && rc == 0 )); then
   fi
 fi
 # Preserve successful groups even if the fleet refused some members.
-"${summary[@]}" --write "$repo/layout/program-current.json"
-exit "$rc"
+summary_rc=0
+"${summary[@]}" --write "$repo/layout/program-current.json" || summary_rc=$?
+if (( rc )); then exit "$rc"; fi
+exit "$summary_rc"

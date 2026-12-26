@@ -5,12 +5,16 @@ groups. Only a complete survey can select a grid address. A partial run keeps
 the measured minima, with coverage explicit for each interconnect/body pair.
 """
 import argparse
+import fcntl
+import hashlib
 import json
 import math
+import os
 import re
 import sys
 from itertools import product
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
@@ -49,65 +53,117 @@ def measure(stdout):
     """Read each ngspice measurement once. A repeated case cannot fill a gap."""
     values = {}
     for name, number in re.findall(r"^([iv]_\w+)\s*=\s*(\S+)", stdout, re.MULTILINE):
-        value = float(number)
-        if name in values or not math.isfinite(value):
-            raise ValueError(f"duplicate or non-finite measurement {name}")
-        values[name] = value
+        if name in values:
+            raise ValueError(f"duplicate measurement {name}")
+        try:
+            values[name] = float(number)
+        except ValueError:
+            values[name] = math.nan
     return values
 
 
+def member_decks(rec, member, env, missing):
+    """Use the request's deck list as the authority for each reported unit."""
+    request = Path(member["request"])
+    group = request.parent.name
+    if group not in ("controls", "all", "pvt") or not request.name.endswith(".request.json"):
+        raise ValueError(f"unexpected member request path {request}")
+    # klt may record absolute paths on the submitter, or repo-relative ones.
+    # All generated requests live immediately under their group in this record.
+    request_dir = rec / group
+    entries = load(request_dir / request.name)["decks"]
+    expected = {entry["id"]: entry["deck"] for entry in entries}
+    if len(expected) != len(entries):
+        raise ValueError(f"duplicate deck ID in {request.name}")
+    if not member.get("report"):
+        missing.extend(expected)
+        return {}
+    path = Path(member["report"])
+    if "sets" not in path.parts or ".." in path.parts or path.name != "report.json":
+        raise ValueError(f"unexpected member report path {path}")
+    # The checkout itself may also live beneath a directory named sets.
+    sets_root = next(parent for parent in path.parents if parent.name == "sets")
+    report_path = rec / "sets" / path.relative_to(sets_root)
+    if member["status"] != "pass":
+        missing.append(str(request))
+    if not report_path.is_file():
+        missing.extend(expected)
+        return {}
+    report = load(report_path)
+    bench_record.collect_env(report, env["backends"], env["jobs"], env["engines"])
+    found = {}
+    for unit in report["units"]:
+        name = unit["id"]
+        if name not in expected:
+            raise ValueError(f"unexpected or duplicate deck {name} in {request.name}")
+        filename = expected.pop(name)
+        if unit["status"] != "pass":
+            missing.append(name)
+            continue
+        if filename != f"{name}.spice" or Path(filename).name != filename or unit.get("deck") != filename:
+            raise ValueError(f"{request.name}/{name}: deck filename disagrees with request")
+        actual = hashlib.sha256((request_dir / filename).read_bytes()).hexdigest()
+        if unit.get("deck_sha256") != actual:
+            raise ValueError(f"{request.name}/{name}: deck_sha256 disagrees with {filename}")
+        stdout = Path(unit["stdout"])
+        if stdout.parent != Path(name):
+            raise ValueError(f"{name}: unexpected stdout path {stdout}")
+        log = report_path.parent / stdout
+        if not log.is_file():
+            missing.append(f"{name}/missing stdout")
+            continue
+        found[name] = measure(log.read_text())
+    missing.extend(expected)
+    return found
+
+
 def units(rec, envelopes):
-    """Resolve fleet output under this record, including after a checkout moves."""
     env = {"backends": set(), "jobs": set(), "engines": set()}
     found, missing = {}, []
     for envelope in envelopes:
         for member in envelope["requests"]:
-            if not member.get("report"):
-                missing.append(member["request"])
-                continue
-            # The envelope stores the submitter's absolute path. Only the
-            # member directory name is portable across checkouts.
-            path = Path(member["report"])
-            parts = path.parts
-            if "sets" not in parts or ".." in parts:
-                raise ValueError(f"unexpected member report path {path}")
-            directory = rec.joinpath(*parts[parts.index("sets"):-1])
-            if member["status"] != "pass":
-                missing.append(member["request"])
-                if not (directory / "report.json").exists():
-                    continue
-            report = load(directory / "report.json")
-            bench_record.collect_env(report, env["backends"], env["jobs"], env["engines"])
-            for unit in report["units"]:
-                name = unit["id"]
-                if unit["status"] != "pass":
-                    missing.append(name)
-                    continue
-                if name in found:
-                    raise ValueError(f"duplicate deck {name}")
-                stdout = (directory / unit["stdout"]).read_text()
-                found[name] = measure(stdout)
+            decks = member_decks(rec, member, env, missing)
+            if found.keys() & decks.keys():
+                raise ValueError(f"duplicate deck across requests: {found.keys() & decks.keys()}")
+            found.update(decks)
     return found, env, missing
 
 
-def cases(meas):
-    """Pair each fuse current with voltages from the same SPICE instance."""
-    for name, value in meas.items():
-        if name.startswith("i_"):
-            key = name[2:]
-            volts = {k: round(meas[f"v_{k}_{key}"], 6)
-                     for k in TAPS.values() if f"v_{k}_{key}" in meas}
-            yield key, dict(current_ma=round(value * 1000, 5), **volts)
+def cases(unit, meas, expected_vdd, missing, *, historical=False):
+    """Only complete instances with the column driven to their VDD33 count."""
+    unexpected = {k[2:] for k in meas if k.startswith("i_")} - expected_vdd.keys()
+    if unexpected:
+        raise ValueError(f"{unit}: unexpected cases {sorted(unexpected)}")
+    nodes = list(bench.SELECTED_NODES)
+    if historical:
+        nodes.remove("col_sel")  # read-only replay of the superseded floating-column controls
+    if unit != "schematic20":
+        nodes.extend(bench.TAP_NODES)
+    for key, vdd in expected_vdd.items():
+        current = f"i_{key}"
+        fields = [current] + [f"v_{node}_{key}" for node in nodes]
+        absent = [field for field in fields if not math.isfinite(meas.get(field, math.nan))]
+        if absent:
+            missing.append(f"{unit}/{key}: missing or invalid {', '.join(absent)}")
+            continue
+        if not historical and not math.isclose(meas[f"v_col_sel_{key}"], vdd, abs_tol=0.0001):
+            missing.append(f"{unit}/{key}: selected column is not at {vdd} V")
+            continue
+        point = {"current_ma": round(meas[current] * 1000, 5)}
+        if unit != "schematic20":
+            point.update({node: round(meas[f"v_{node}_{key}"], 6) for node in bench.TAP_NODES})
+        yield key, point
 
 
-def address_rows(decks):
+def address_rows(decks, missing):
     rows = {pair: {} for pair in PAIRS}
     for unit, meas in decks.items():
         if not unit.startswith("all_"):
             continue
         _, corner, body, column = unit.split("_")
         group = rows[corner, body]
-        for key, point in cases(meas):
+        expected = {f"r{row}{column}": bench.BINDING["vdd33"] for row in range(32)}
+        for key, point in cases(unit, meas, expected, missing):
             row, col = map(int, re.fullmatch(r"r(\d+)c(\d+)", key).groups())
             if (row, col) not in ADDRESSES or column != f"c{col}" or (row, col) in group:
                 raise ValueError(f"unexpected or duplicate address {unit}/{key}")
@@ -115,7 +171,7 @@ def address_rows(decks):
     return rows
 
 
-def grid_rows(decks, control_addr):
+def grid_rows(decks, control_addr, missing):
     rows = {pair: {} for pair in PAIRS}
     addresses = {}
     for unit, meas in decks.items():
@@ -131,7 +187,9 @@ def grid_rows(decks, control_addr):
         if addr not in ADDRESSES or addresses.setdefault(pair, addr) != addr:
             raise ValueError(f"inconsistent PVT address in {unit}")
         group = rows[pair]
-        for key, point in cases(meas):
+        expected = {f"v{str(vprog).replace('.', 'p')}_r{fuse}": vdd
+                    for vdd, vprog in bench.PVT_SUPPLY for fuse in bench.FUSE_OHM}
+        for key, point in cases(unit, meas, expected, missing):
             voltage, fuse = re.fullmatch(r"v(\d+p\d+)_r(\d+)", key).groups()
             vprog = float(voltage.replace("p", "."))
             vdd = VDD_OF_VPROG[vprog]
@@ -163,7 +221,7 @@ def location(point):
 
 
 def voltages(point):
-    return {key: point[node] for key, node in TAPS.items() if node in point}
+    return {key: point[node] for key, node in TAPS.items()}
 
 
 def sweep_summary(group):
@@ -220,24 +278,29 @@ def summarize(rec, envelopes, args):
     if probe:
         if envelopes:
             raise ValueError("local probes and fleet submissions must be recorded separately")
+        probes = rec / "probes"
         for name in ("controls", "schematic20"):
-            decks[name] = measure((rec / "probes" / f"{name}.stdout").read_text())
+            failure = probes / f"{name}.exit-code"
+            if failure.exists():
+                missing.append(f"{name}/ngspice exited {failure.read_text().strip()}")
+                continue
+            decks[name] = measure((probes / f"{name}.stdout").read_text())
+            if re.search(r"singular matrix|error|failed", (probes / f"{name}.stderr").read_text(), re.I):
+                missing.append(f"{name}/ngspice reported a diagnostic on stderr")
         env["engines"].add(args.ngspice)
         env["backends"].add(json.dumps({"mode": "local control probes"}))
-    ctl = dict(cases(decks.get("controls", {})))
-    expected = {f"{c}_{b}_{suffix}" for c, b in PAIRS for suffix in ("local", "ideal", "local_w4")}
-    if ctl.keys() - expected:
-        raise ValueError(f"unexpected controls {sorted(ctl.keys() - expected)}")
-    missing.extend(f"controls/{name}" for name in sorted(expected - ctl.keys()))
-    schematic = None
-    if "i_route20" in decks.get("schematic20", {}):
-        schematic = round(decks["schematic20"]["i_route20"] * 1000, 5)
-    else:
-        missing.append("schematic20")
-    if probe and missing:
-        raise ValueError(f"missing standalone measurements {missing}")
-    survey = address_rows(decks)
-    grids, grid_addresses = grid_rows(decks, control_addr)
+    historical = (getattr(args, "read", False) and control["sha256"] == JUDGE_STREAM
+                  and rec.name == "20261225T222900Z-f6eeac7")
+    if historical:
+        print("Reading superseded controls with a floating selected column.", file=sys.stderr)
+    expected = {f"{c}_{b}_{s}": bench.BINDING["vdd33"]
+                for c, b in PAIRS for s in ("local", "ideal", "local_w4")}
+    ctl = dict(cases("controls", decks.get("controls", {}), expected, missing, historical=historical))
+    schematic_cases = dict(cases("schematic20", decks.get("schematic20", {}),
+                                 {"route20": bench.BINDING["vdd33"]}, missing, historical=historical))
+    schematic = schematic_cases.get("route20", {}).get("current_ma")
+    survey = address_rows(decks, missing)
+    grids, grid_addresses = grid_rows(decks, control_addr, missing)
     results, measured = {}, []
     coverage = {}
     for corner in CORNERS:
@@ -291,10 +354,21 @@ def summarize(rec, envelopes, args):
             coverage[key] = {"all_address_sweep": address_status, "worst_address_135_point_grid": grid_status}
 
     complete = not missing and all(s == "complete" for pair in coverage.values() for s in pair.values())
-    if not measured:
-        raise ValueError(f"no local-tap measurements, missing {missing}")
-    binding, (corner, body), group = min(measured, key=lambda item: item[0]["current_ma"])
-    current = binding["current_ma"]
+    case, description, group, current, margin = None, None, None, None, None
+    taps = {}
+    if measured:
+        binding, (corner, body), group = min(measured, key=lambda item: item[0]["current_ma"])
+        current = binding["current_ma"]
+        margin = round((current - TARGET_MA) * 1000, 2)
+        taps = voltages(binding)
+        case = dict(location(binding), process=binding["process"], temp_c=binding["temp_c"],
+                    vdd33_v=binding["vdd33"], vprog_v=binding["vprog"], fuse_ohm=binding["fuse_ohm"],
+                    interconnect=corner, body_connection=body)
+        description = (f"row {case['row']}, logical bit {case['logical_bit']}, "
+                       f"physical column {case['physical_column']}, {corner} interconnect, "
+                       f"{case['process']}, {case['temp_c']} C, VDD33 {case['vdd33_v']} V, "
+                       f"VPROG {case['vprog_v']} V, {case['fuse_ohm']} ohm, {body}-tied bodies, "
+                       "local driver supplies")
     minima = {"binding_case": current}
     for source, name in (("all_address_sweep", "all_address_sweep"),
                          ("worst_address_program_grid", "worst_address_135_point_grid"),
@@ -302,22 +376,17 @@ def summarize(rec, envelopes, args):
         value = min((r["current_ma"] for r, _, kind in measured if kind == source), default=None)
         if value is not None or name != "unverified_address_grid":
             minima[name] = value
-    case = dict(location(binding), process=binding["process"], temp_c=binding["temp_c"],
-                vdd33_v=binding["vdd33"], vprog_v=binding["vprog"], fuse_ohm=binding["fuse_ohm"],
-                interconnect=corner, body_connection=body)
-    status = "shortfall" if current < TARGET_MA else "pass" if complete else "incomplete"
+    status = "pass" if complete else "incomplete"
+    if current is not None and current < TARGET_MA:
+        status = "shortfall"
     model = {
         "binding": "local_tap_driver_supplies",
         "status": f"{status}_against_10_ma_with_local_driver_supplies",
         "binding_group": group,
-        "binding_case": f"row {case['row']}, logical bit {case['logical_bit']}, "
-                        f"physical column {case['physical_column']}, {corner} interconnect, "
-                        f"{case['process']}, {case['temp_c']} C, VDD33 {case['vdd33_v']} V, "
-                        f"VPROG {case['vprog_v']} V, {case['fuse_ohm']} ohm, {body}-tied bodies, "
-                        "local driver supplies",
-        "local_supply_nodes_v": voltages(binding),
-        "margin_ua_vs_10_ma": round((current - TARGET_MA) * 1000, 2),
-        "shortfall_ua_vs_10_ma": round(max(0, TARGET_MA - current) * 1000, 2),
+        "binding_case": description,
+        "local_supply_nodes_v": taps,
+        "margin_ua_vs_10_ma": margin,
+        "shortfall_ua_vs_10_ma": max(0., -margin) if margin is not None else None,
         "minimum_with_local_supplies_ma": minima,
         "ideal_supply_note": "external_pin_driver_supplies is a control that bypasses the shared rails.",
         "tracking": "https://github.com/2AMLogic/gf180-efuse-otp/issues/407",
@@ -327,7 +396,7 @@ def summarize(rec, envelopes, args):
             f"{supply}_driver_supplies": {b: ctl[f"{c}_{b}_{mode}"]["current_ma"]
                                           for b in BODIES if f"{c}_{b}_{mode}" in ctl}
             for supply, mode in (("external_pin", "ideal"), ("local_tap", "local"))}
-    if ctl.keys() == expected and control["sha256"] == JUDGE_STREAM and control_addr == (31, 7):
+    if ctl.keys() == expected.keys() and control["sha256"] == JUDGE_STREAM and control_addr == (31, 7):
         model["judge_review_of_pr_422_on_this_stream"] = comparison(ctl)
 
     out = {
@@ -364,12 +433,62 @@ def summarize(rec, envelopes, args):
     return out, env
 
 
+def observations(result):
+    """Counts and minima that a subsequent same-stream diagnostic must retain."""
+    groups = {}
+    for pair, control in result["controls"]["driver_supply_effect_ma"].items():
+        groups[pair, "controls"] = (1, control["local_tap"])
+    for corner, body in PAIRS:
+        pair = f"{corner}_{body}"
+        entry = result["results"][corner]["by_body_connection"].get(body, {})
+        if "all_address_cases" in entry:
+            groups[pair, "survey"] = entry["all_address_cases"], entry["all_address_minimum_ma"]
+        for field in ("worst_address_program_grid", "unverified_address_program_grid"):
+            for fuse, point in entry.get(field, {}).items():
+                groups[pair, field, fuse] = point["cases"], point["minimum_current_ma"]
+    return groups
+
+
+def publish(path, result, replace):
+    """Serialize the comparison and atomic rename across concurrent reruns."""
+    directory = os.open(path.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        if path.exists() and not replace:
+            old = load(path)
+            if old["sha256"] == result["sha256"]:
+                if "coverage" not in old:
+                    print(f"Kept {path}: the previous diagnostic predates per-pair coverage. "
+                          "Use --replace-diagnostic to supersede it.", file=sys.stderr)
+                    return
+                new = observations(result)
+                for group, (count, minimum) in observations(old).items():
+                    if group not in new or new[group][0] < count or new[group][1] > minimum:
+                        print(f"Kept {path}: {old['record']} retains more cases or a lower minimum "
+                              f"for {'/'.join(group)}. New record: {result['record']}", file=sys.stderr)
+                        return
+        with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+            try:
+                json.dump(result, tmp, indent=2)
+                tmp.write("\n")
+                tmp.flush()
+                os.chmod(tmp.name, path.stat().st_mode & 0o777 if path.exists() else 0o644)
+                os.replace(tmp.name, path)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
+    finally:
+        os.close(directory)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("record")
     ap.add_argument("--set-report", action="append", help="default: every <record>/set-report*.json")
     ap.add_argument("--select", help="write survey winners for the refined PVT decks and exit")
     ap.add_argument("--write", help="write the result here (layout/program-current.json)")
+    ap.add_argument("--controls-only", action="store_true", help="require only the control cases for success")
+    ap.add_argument("--replace-diagnostic", action="store_true",
+                    help="allow a same-stream diagnostic to supersede more cases or a lower minimum")
     ap.add_argument("--read", action="store_true", help="recompute a saved record on stdout without writing")
     ap.add_argument("--root", default=".", help="repository root, for a repo-relative record path")
     ap.add_argument("--probe", action="store_true", help="read standalone control probes")
@@ -398,8 +517,8 @@ def main(argv=None):
         print(json.dumps(out, indent=2))
         return
     if args.select:
-        decks, _, _ = units(rec, envelopes)
-        selection = select_addresses(address_rows(decks))
+        decks, _, missing = units(rec, envelopes)
+        selection = select_addresses(address_rows(decks, missing))
         Path(args.select).write_text(json.dumps(selection, indent=2) + "\n")
         return
     if not args.pdk_rev or not args.stamp or (not args.probe and not args.klt):
@@ -432,14 +551,21 @@ def main(argv=None):
     if (rec / "record.json").exists():
         ap.error("record.json already exists, use a fresh directory")
     bench_record.write_record(rec, record)
+    missing_controls = any(unit.split("/")[0] in ("controls", "schematic20") for unit in out["missing_units"])
     if args.write:
-        if any(unit.startswith("controls/") or unit == "schematic20" for unit in out["missing_units"]):
-            ap.error("partial controls saved in the record, cannot publish the layout diagnostic")
-        Path(args.write).write_text(json.dumps(out, indent=2) + "\n")
+        if missing_controls:
+            print("Partial controls saved in the record. Keeping the layout diagnostic.", file=sys.stderr)
+        else:
+            publish(Path(args.write), out, args.replace_diagnostic)
     print(json.dumps({"status": out["driver_supply_model"]["status"],
                       "minimum_with_local_supplies_ma": out["driver_supply_model"]["minimum_with_local_supplies_ma"],
                       "coverage": out["coverage"]}, indent=2))
+    requested_complete = not out["missing_units"] if args.controls_only or args.probe else out["complete"]
+    if not requested_complete:
+        print(f"Requested measurements incomplete. See {rec / 'record.json'}.", file=sys.stderr)
+        return 4
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

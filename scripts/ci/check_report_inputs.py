@@ -182,79 +182,161 @@ def measured_minima(results, problems):
     return {key: min(values, default=None) for key, values in minima.items()}
 
 
-def driver_supply_problems(data):
-    """The binding current must be the local-driver-supply case (#407).
+CORNER_FIELDS = {"nom": "nominal_corner_ma", "high": "high_corner_ma"}
+BODY_CONNECTIONS = ("source", "rail")
+PAIRS = [(corner, body) for corner in CORNER_FIELDS for body in BODY_CONNECTIONS]
 
-    A result that taps the gate drivers' VPROG/VSS from the external pins is an
-    ideal-supply control. Every recorded interconnect corner
-    (<name>_corner_ma) must carry its local-tap result, and the record's status
-    must not claim a pass while any recorded local-tap current -- a corner, or
-    a figure under minimum_with_local_supplies_ma -- is below the 10 mA target.
-    A status that says "shortfall" while every recorded local-tap current is
-    at or above the target is a stale label and is rejected too.
-    """
-    model = data.get("driver_supply_model")
-    if not isinstance(model, dict):
-        return [("driver_supply_model is missing: results that take the gate "
-                 "drivers' supplies from the external pins are an ideal-supply "
-                 "control, and the local-tap case must be recorded")]
-    problems, local = [], {}
-    for key, entry in sorted(model.items()):
+
+def object_at(data, *keys):
+    for key in keys:
+        data = data.get(key) if isinstance(data, dict) else None
+    return data if isinstance(data, dict) else {}
+
+
+def fixed_currents(data, model, problems):
+    """Cross-check the fixed-address table against the corner summaries."""
+    effects = object_at(data, "controls", "driver_supply_effect_ma")
+    if {key for key in model if key.endswith("_corner_ma")} != set(CORNER_FIELDS.values()):
+        problems.append("driver_supply_model requires the nominal and high interconnect corners")
+    for field in CORNER_FIELDS.values():
+        for supply in ("local_tap_driver_supplies", "external_pin_driver_supplies"):
+            if set(object_at(model, field, supply)) != set(BODY_CONNECTIONS):
+                problems.append(f"{field}.{supply} requires both body connections")
+    if set(effects) != {f"{c}_{b}" for c, b in PAIRS}:
+        problems.append("controls.driver_supply_effect_ma requires all four interconnect/body pairs")
+    measured = {}
+    for corner, body in PAIRS:
+        key = f"{corner}_{body}"
+        entry = object_at(effects, key)
+        for supply in ("local_tap", "external_pin"):
+            value = entry.get(supply)
+            path = f"controls.driver_supply_effect_ma.{key}.{supply}"
+            if not current_ma(value):
+                problems.append(f"{path} must be a finite current in mA")
+                continue
+            if supply == "local_tap":
+                measured[key] = value
+            field = CORNER_FIELDS[corner]
+            copy = object_at(model, field, f"{supply}_driver_supplies").get(body)
+            if not current_ma(copy) or copy != value:
+                problems.append(f"{field}.{supply}_driver_supplies.{body} must match {path} ({value} mA)")
+    return measured
+
+
+def full_coverage(data):
+    """Require 256 addresses and 45 PVT cases at each fuse for every pair."""
+    coverage = object_at(data, "coverage")
+    pairs = {f"{c}_{b}" for c, b in PAIRS}
+    controls = object_at(data, "controls")
+    widths = object_at(controls, "undersized_4um_select_local_supplies_ma")
+    if (set(coverage) != pairs or data.get("missing_units") != []
+            or not current_ma(controls.get("schematic_20ohm_route_ma"))
+            or set(widths) != pairs or not all(current_ma(v) for v in widths.values())):
+        return False
+    for corner, body in PAIRS:
+        if coverage[f"{corner}_{body}"] != {"all_address_sweep": "complete",
+                                            "worst_address_135_point_grid": "complete"}:
+            return False
+        entry = object_at(data, "results", corner, "by_body_connection", body)
+        if (entry.get("all_address_cases") != 256 or not current_ma(entry.get("all_address_minimum_ma"))
+                or entry.get("refined_address_is_sweep_worst") is not True
+                or not object_at(entry, "all_address_worst")
+                or entry["all_address_worst"] != entry.get("grid_address")):
+            return False
+        grid = object_at(entry, "worst_address_program_grid")
+        if set(grid) != {"140", "200", "260"} or entry.get("unverified_address_program_grid"):
+            return False
+        for fuse in grid:
+            point = object_at(grid, fuse)
+            if point.get("cases") != 45 or not current_ma(point.get("minimum_current_ma")):
+                return False
+    return True
+
+
+def replay_currents(data, model, problems):
+    """Collect observed minima. The binding claim never enters this set."""
+    measured = fixed_currents(data, model, problems)
+    results = data.get("results")
+    if not isinstance(results, dict):
+        problems.append("results must be an object")
+        results = {}
+    sweeps = measured_minima(results, problems)
+    minima = object_at(model, "minimum_with_local_supplies_ma")
+    for key, value in sweeps.items():
+        if value is not None:
+            measured[key] = value
+        if key == "unverified_address_grid" and value is None and key not in minima:
+            continue
+        claimed = minima.get(key)
+        if key not in minima or (claimed is not None and not current_ma(claimed)):
+            problems.append(f"minimum_with_local_supplies_ma.{key} must be a finite current or an explicit null")
+        elif claimed != value:
+            problems.append(f"minimum_with_local_supplies_ma.{key} is {claimed!r}, "
+                            f"measured minimum in results is {value!r}")
+    if set(minima) - (sweeps.keys() | {"binding_case"}):
+        problems.append("minimum_with_local_supplies_ma contains an unknown measurement group")
+    lowest = min(measured.values(), default=None)
+    claimed = minima.get("binding_case")
+    if not current_ma(claimed) or claimed != lowest:
+        problems.append("minimum_with_local_supplies_ma.binding_case must equal the lowest "
+                        f"measured local-tap current ({lowest} mA)")
+    if lowest is not None:
+        margin = round((lowest - TARGET_A2_MA) * 1000, 2)
+        for key, value in (("margin_ua_vs_10_ma", margin), ("shortfall_ua_vs_10_ma", max(0, -margin))):
+            if key in model and (not current_ma(model[key]) or model[key] != value):
+                problems.append(f"driver_supply_model.{key} must be {value} for {lowest} mA")
+    return measured
+
+
+def legacy_currents(model, problems):
+    """Earlier fixed-address diagnostics recorded only corner tables."""
+    measured = {}
+    if "high_corner_ma" not in model:
+        problems.append("driver_supply_model.high_corner_ma.local_tap_driver_supplies is required")
+    for key in model:
         if not key.endswith("_corner_ma"):
             continue
-        taps = entry.get("local_tap_driver_supplies") if isinstance(entry, dict) else None
-        if not isinstance(taps, dict) or not taps or not all(current_ma(v) for v in taps.values()):
+        taps = object_at(model, key, "local_tap_driver_supplies")
+        if not taps or not all(current_ma(v) for v in taps.values()):
             problems.append(f"driver_supply_model.{key}.local_tap_driver_supplies "
-                            "must map each body connection to a current in mA")
-            continue
-        local[key] = taps
-    if "high_corner_ma" not in local:
-        problems.insert(0, "driver_supply_model.high_corner_ma.local_tap_driver_supplies "
-                          "is required: the high interconnect corner bounds A2")
-    minimums = model.get("minimum_with_local_supplies_ma", {})
-    if not isinstance(minimums, dict):
-        problems.append("driver_supply_model.minimum_with_local_supplies_ma must be an "
-                        "object of named currents in mA")
-        minimums = {}
-    local["minimum_with_local_supplies_ma"] = {}
-    for key, value in minimums.items():
-        if value is None and key in ("all_address_sweep", "worst_address_135_point_grid"):
-            continue
-        if current_ma(value):
-            local["minimum_with_local_supplies_ma"][key] = value
+                            "must map each body connection to a finite current in mA")
         else:
-            problems.append(f"minimum_with_local_supplies_ma.{key} must be a finite current in mA")
-    if "results" in data:
-        results = data["results"]
-        if not isinstance(results, dict):
-            problems.append("results must be an object")
-        else:
-            measured = measured_minima(results, problems)
-            local["results"] = {k: v for k, v in measured.items() if v is not None}
-            for key, value in measured.items():
-                if minimums.get(key) != value:
-                    problems.append(f"minimum_with_local_supplies_ma.{key} is {minimums.get(key)!r}, "
-                                    f"measured minimum in results is {value!r}")
+            measured.update({f"{key}.{body}": v for body, v in taps.items()})
+    return measured
+
+
+def driver_supply_problems(data):
+    """Determine A2 from fixed local taps, measured sweep minima and coverage."""
+    model = data.get("driver_supply_model")
+    if not isinstance(model, dict):
+        return ["driver_supply_model is missing: the local-tap case must be recorded"]
+    problems = []
+    replay = ("minimum_with_local_supplies_ma" in model
+              or any(key in data for key in ("coverage", "complete", "controls", "results")))
+    if replay:
+        measured = replay_currents(data, model, problems)
+        complete = full_coverage(data)
+        if data.get("complete") is not complete:
+            problems.append(f"complete must be {complete} for the measured program-current coverage")
+    else:
+        measured = legacy_currents(model, problems)
+        complete = False
     status = model.get("status")
-    if data.get("complete") is False and isinstance(status, str) and status.startswith("pass"):
+    verdict = status.split("_")[0] if isinstance(status, str) else None
+    if verdict == "pass" and not complete:
         problems.append("incomplete program-current coverage cannot claim an A2 pass")
-    shortfall = isinstance(status, str) and "shortfall" in status
-    values = [(k, b, v) for k, taps in local.items() for b, v in taps.items()]
-    if not values:
-        return problems
-    lowest = min(v for _, _, v in values)
-    if "binding_case" in minimums and minimums["binding_case"] != lowest:
-        problems.append(f"minimum_with_local_supplies_ma.binding_case must equal the lowest "
-                        f"measured local-tap current ({lowest} mA)")
-    where = next((k, b) for k, b, v in values if v == lowest)
-    if lowest < TARGET_A2_MA and not shortfall:
-        problems.append(f"local-tap driver-supply current {lowest} mA at "
-                        f"{where[0]}.{where[1]} is below 10 mA but "
-                        f"driver_supply_model.status is {status!r}, not a shortfall")
-    if lowest >= TARGET_A2_MA and shortfall:
-        problems.append(f"every recorded local-tap driver-supply current is at or above "
-                        f"10 mA (lowest {lowest} mA at {where[0]}.{where[1]}) but "
-                        f"driver_supply_model.status is {status!r}")
+    if measured:
+        where = min(measured, key=measured.get)
+        lowest = measured[where]
+        if lowest < TARGET_A2_MA:
+            if verdict != "shortfall":
+                problems.append(f"local-tap driver-supply current {lowest} mA at {where} is below 10 mA "
+                                f"but driver_supply_model.status is {status!r}, not a shortfall")
+        elif verdict == "shortfall":
+            problems.append(f"every measured local-tap current is at or above 10 mA (lowest {lowest} mA "
+                            f"at {where}) but driver_supply_model.status is {status!r}")
+        elif replay and verdict != ("pass" if complete else "incomplete"):
+            problems.append("driver_supply_model.status disagrees with the measured current and coverage")
     return problems
 
 

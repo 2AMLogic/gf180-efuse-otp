@@ -1,8 +1,11 @@
 """Hermetic replay tests. No PDK, ngspice or batch capacity required."""
+import hashlib
 import json
 import shutil
 import sys
 import tempfile
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +16,7 @@ import bench
 import summarize
 
 ARCHIVE = HERE / "records/20261225T222900Z-f6eeac7"
+DELIVERED = HERE / "records/20261226T044339Z-f6eeac7"
 WINNERS = {"nom_source": "1,3", "nom_rail": "8,5", "high_source": "31,7", "high_rail": "0,0"}
 
 
@@ -20,30 +24,52 @@ class Replay(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.rec = Path(tmp.name)
-        self.args = SimpleNamespace(root=self.rec, pdk_rev="test", klt="test")
-        self.envelopes = [summarize.load(ARCHIVE / "set-report.json")]
-        shutil.copytree(ARCHIVE / "sets", self.rec / "sets")
-        shutil.copytree(ARCHIVE / "networks", self.rec / "networks")
-        # The archived measurement exercises relocation. Give the synthetic
-        # survey an independent stream and passing fixed-address controls.
-        for path in (self.rec / "networks").glob("*.json"):
-            net = summarize.load(path)
-            net["sha256"] = "a" * 64
-            path.write_text(json.dumps(net))
-        stdout = self.rec / "sets/controls.decks/controls/stdout.bin"
-        stdout.write_text(stdout.read_text().replace("9.98153e-03", "1.00100e-02"))
+        self.root = Path(tmp.name)
+        self.rec = self.root / "record"
+        self.args = SimpleNamespace(root=self.root, pdk_rev="test", klt="test")
+        self.envelopes = []
+        shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        logs = {name: (DELIVERED / "probes" / f"{name}.stdout").read_text()
+                for name in ("controls", "schematic20")}
+        # Passing controls isolate whether the surveyed or PVT minimum decides A2.
+        logs["controls"] = logs["controls"].replace("9.98459e-03", "1.00100e-02")
+        self.record(logs)
 
     def record(self, units):
-        directory = self.rec / "sets" / f"submission{len(self.envelopes)}"
-        directory.mkdir()
-        reports = []
-        for name, log in units.items():
-            path = directory / f"{name}.stdout"
-            path.write_text(log)
-            reports.append({"id": name, "status": "pass", "stdout": path.name})
-        (directory / "report.json").write_text(json.dumps({"units": reports}))
-        self.envelopes.append({"requests": [{"status": "pass", "report": f"/old/sets/{directory.name}/report.json"}]})
+        first = next(iter(units))
+        group = "controls" if first == "controls" else first.split("_")[0]
+        inputs = self.rec / group
+        decks = []
+        for name in units:
+            source = DELIVERED / group / f"{name}.spice"
+            decks.append((name, source.read_text() if source.exists() else f"* fixture {name}\n.end\n"))
+        requests = bench.write_request(decks, inputs, f"{group}.decks")
+        members = []
+        for request in requests:
+            member = request.name.removesuffix(".request.json")
+            directory = self.rec / "sets" / group / member
+            reports = []
+            for entry in summarize.load(request)["decks"]:
+                name, filename = entry["id"], entry["deck"]
+                stdout = f"{name}/stdout.bin"
+                (directory / name).mkdir(parents=True)
+                (directory / stdout).write_text(units[name])
+                digest = hashlib.sha256((inputs / filename).read_bytes()).hexdigest()
+                reports.append({"id": name, "status": "pass", "stdout": stdout,
+                                "deck": filename, "deck_sha256": digest})
+            (directory / "report.json").write_text(json.dumps({"units": reports}))
+            members.append({"status": "pass", "request": f"/old/{group}/{request.name}",
+                            "report": f"/old/sets/{group}/{member}/report.json"})
+        self.envelopes.append({"requests": members})
+        return members
+
+    @staticmethod
+    def point(key, current_ma, vdd):
+        lines = [f"i_{key} = {current_ma / 1000:.6e}"]
+        volts = {"fi": 3.8, "fo": 1., "wl": 4.4, "col_sel": vdd,
+                 "rdvprog": 4.4, "rdvs": 0.03, "cdvprog": 4.3, "cdvs": 0.06}
+        lines += [f"v_{node}_{key} = {v}" for node, v in volts.items()]
+        return "\n".join(lines)
 
     def survey(self, minimum=9.0):
         units = {}
@@ -54,7 +80,7 @@ class Replay(unittest.TestCase):
                     current = minimum if pair == "high_rail" else 10.1
                     if f"{row},{col}" != winner:
                         current = 10.5
-                    lines.append(f"i_r{row}c{col} = {current / 1000:.6e}")
+                    lines.append(self.point(f"r{row}c{col}", current, bench.BINDING["vdd33"]))
                 units[f"all_{pair}_c{col}"] = "\n".join(lines)
         return units
 
@@ -68,21 +94,40 @@ class Replay(unittest.TestCase):
                     if not fixed:
                         name += f"_r{row}c{col}"
                     lines = []
-                    for _, vprog in bench.PVT_SUPPLY:
+                    for vdd, vprog in bench.PVT_SUPPLY:
                         for fuse in bench.FUSE_OHM:
                             current = 10.6
                             if (pair, process, temp, vprog, fuse) == ("nom_rail", "ff", -40, 5.0, 200):
                                 current = minimum
-                            lines.append(f"i_v{str(vprog).replace('.', 'p')}_r{fuse} = {current / 1000:.6e}")
+                            lines.append(self.point(f"v{str(vprog).replace('.', 'p')}_r{fuse}", current, vdd))
                     units[name] = "\n".join(lines)
         return units
 
     def summary(self):
         return summarize.summarize(self.rec, self.envelopes, self.args)[0]
 
+    def write_summary(self, record=None, *options):
+        record = record or self.rec
+        layout = self.root / "layout"
+        layout.mkdir(exist_ok=True)
+        stream = summarize.load(record / "networks/worst.json")["sha256"]
+        (layout / "efuse_otp_array.gds.sha256").write_text(stream)
+        args = [str(record), "--root", str(self.root), "--pdk-rev", "test", "--klt", "test",
+                "--stamp", "test", "--write", str(layout / "program-current.json"), *options]
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            return summarize.main(args)
+
+    def save_reports(self):
+        for i, envelope in enumerate(self.envelopes):
+            (self.rec / f"set-report-{i}.json").write_text(json.dumps(envelope))
+
     def test_archived_report_is_relocatable(self):
         self.args.root = HERE.parents[1]
-        out, env = summarize.summarize(ARCHIVE, self.envelopes, self.args)
+        self.args.read = True
+        archive = [summarize.load(ARCHIVE / "set-report.json")]
+        with redirect_stderr(StringIO()) as log:
+            out, env = summarize.summarize(ARCHIVE, archive, self.args)
+        self.assertIn("superseded", log.getvalue())
         self.assertEqual(env["engines"], {"47"})
         model = out["driver_supply_model"]
         self.assertEqual(model["minimum_with_local_supplies_ma"]["binding_case"], 9.98153)
@@ -93,7 +138,7 @@ class Replay(unittest.TestCase):
     def test_complete_survey_selects_each_grid(self):
         self.record(self.survey())
         decks, _, _ = summarize.units(self.rec, self.envelopes)
-        winners = summarize.select_addresses(summarize.address_rows(decks))
+        winners = summarize.select_addresses(summarize.address_rows(decks, []))
         self.assertEqual(winners, WINNERS)
         self.record(self.grid())
         out = self.summary()
@@ -116,14 +161,20 @@ class Replay(unittest.TestCase):
                                             "process": "ff", "temp_c": -40, "vdd33_v": 3.3, "vprog_v": 5.0,
                                             "fuse_ohm": 200, "interconnect": "nom", "body_connection": "rail"})
         self.assertEqual(out["driver_supply_model"]["margin_ua_vs_10_ma"], -200)
-        self.assertEqual(out["driver_supply_model"]["local_supply_nodes_v"], {})
+        self.assertEqual(out["driver_supply_model"]["local_supply_nodes_v"],
+                         {"row_driver_vprog": 4.4, "row_driver_vss": 0.03,
+                          "column_driver_vprog": 4.3, "column_driver_vss": 0.06})
 
     def test_missing_grid_keeps_survey(self):
         self.record(self.survey())
-        self.envelopes.append({"requests": [{"status": "error", "request": "pvt", "report": None}]})
+        (self.rec / "pvt").mkdir()
+        request = self.rec / "pvt/pvt.decks.part00.request.json"
+        unit = "pvt_high_rail_ss_125_r0c0"
+        request.write_text(json.dumps({"decks": [{"id": unit, "deck": f"{unit}.spice"}]}))
+        self.envelopes.append({"requests": [{"status": "error", "request": str(request), "report": None}]})
         out = self.summary()
         self.assertFalse(out["complete"])
-        self.assertEqual(out["missing_units"], ["pvt"])
+        self.assertEqual(out["missing_units"], [unit])
         self.assertEqual(out["coverage"]["high_rail"]["worst_address_135_point_grid"], "not run")
         minima = out["driver_supply_model"]["minimum_with_local_supplies_ma"]
         self.assertEqual(minima["all_address_sweep"], 9.0)
@@ -141,7 +192,7 @@ class Replay(unittest.TestCase):
         self.record(self.survey())
         out = self.summary()
         self.assertFalse(out["complete"])
-        self.assertIn("controls/high_rail_local", out["missing_units"])
+        self.assertTrue(any(s.startswith("controls/high_rail_local:") for s in out["missing_units"]))
         self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["all_address_sweep"], 9.0)
 
     def test_fixed_grid_does_not_claim_worst_coverage(self):
@@ -185,6 +236,125 @@ class Replay(unittest.TestCase):
         self.assertEqual(out["coverage"]["nom_rail"]["worst_address_135_point_grid"], "partial")
         minima = out["driver_supply_model"]["minimum_with_local_supplies_ma"]
         self.assertEqual(minima["worst_address_135_point_grid"], 9.8)
+
+    def test_historical_report_cannot_publish_under_delivered_stream(self):
+        # Both units have the expected ID and filename but ran older deck bytes.
+        member = self.envelopes[0]["requests"][0]
+        directory = self.rec / "sets" / "controls" / Path(member["report"]).parent.name
+        shutil.copytree(ARCHIVE / "sets/controls.decks", directory, dirs_exist_ok=True)
+        self.save_reports()
+        with self.assertRaisesRegex(ValueError, "controls: deck_sha256"):
+            self.write_summary()
+        self.assertFalse((self.rec / "record.json").exists())
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_survey_and_grid_decks_are_verified_before_reading_stdout(self):
+        self.record(self.survey())
+        self.record(self.grid())
+        for group, name in (("all", "all_nom_source_c0"), ("pvt", "pvt_high_rail_ss_125_r0c0")):
+            path = self.rec / group / f"{name}.spice"
+            original = path.read_bytes()
+            with self.subTest(name=name):
+                path.write_bytes(original + b"* different network\n")
+                with self.assertRaisesRegex(ValueError, f"{name}: deck_sha256"):
+                    self.summary()
+            path.write_bytes(original)
+
+    def test_unit_must_belong_to_its_submitted_request(self):
+        members = self.record(self.survey())
+        members[0]["request"] = members[1]["request"]
+        with self.assertRaisesRegex(ValueError, "unexpected or duplicate deck"):
+            self.summary()
+
+    def test_missing_reported_unit_is_named(self):
+        member = self.record(self.survey())[0]
+        report = self.rec / Path(member["report"]).relative_to("/old")
+        contents = summarize.load(report)
+        omitted = contents["units"].pop()
+        report.write_text(json.dumps(contents))
+        out = self.summary()
+        self.assertIn(omitted["id"], out["missing_units"])
+        self.assertFalse(out["complete"])
+
+    def test_missing_taps_and_wrong_stimulus_exclude_only_their_cases(self):
+        survey = self.survey()
+        name = "all_high_rail_c3"
+        survey[name] = survey[name].replace("v_rdvprog_r1c3 = 4.4", "v_rdvprog_r1c3 = NaN")
+        self.record(survey)
+        grid = self.grid(minimum=9.8)
+        name = "pvt_nom_rail_ff_-40_r8c5"
+        grid[name] = grid[name].replace("v_col_sel_v5p0_r200 = 3.3", "v_col_sel_v5p0_r200 = 1.705")
+        self.record(grid)
+        out = self.summary()
+        self.assertFalse(out["complete"])
+        self.assertEqual(out["results"]["high"]["by_body_connection"]["rail"]["all_address_cases"], 255)
+        points = out["results"]["nom"]["by_body_connection"]["rail"]["worst_address_program_grid"]["200"]
+        self.assertEqual(points["cases"], 44)
+        self.assertGreater(points["minimum_current_ma"], 9.8)
+        self.assertIn("v_rdvprog_r1c3", " ".join(out["missing_units"]))
+        self.assertIn("selected column is not at 3.3 V", " ".join(out["missing_units"]))
+
+    def test_incomplete_campaign_returns_four_and_keeps_partial_minimum(self):
+        self.record(self.survey())
+        grid = self.grid()
+        name = "pvt_high_rail_ss_125_r0c0"
+        grid[name] = "\n".join(line for line in grid[name].splitlines() if not line.startswith("i_v4p5_r260 ="))
+        self.record(grid)
+        self.save_reports()
+        self.assertEqual(self.write_summary(), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        grid = out["results"]["high"]["by_body_connection"]["rail"]["worst_address_program_grid"]
+        self.assertEqual(sum(entry["cases"] for entry in grid.values()), 134)
+        self.assertEqual(out["coverage"]["high_rail"]["worst_address_135_point_grid"], "partial")
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.0)
+        self.assertEqual(out, summarize.load(self.root / "layout/program-current.json"))
+
+    def test_probe_requires_routed_taps_and_schematic_stimulus(self):
+        shutil.copytree(DELIVERED / "probes", self.rec / "probes")
+        for name, measurement in (("controls", "v_cdvs_high_rail_local"),
+                                  ("schematic20", "v_col_sel_route20")):
+            stdout = self.rec / "probes" / f"{name}.stdout"
+            stdout.write_text("\n".join(line for line in stdout.read_text().splitlines()
+                                        if line.split("=")[0].strip() != measurement))
+        self.assertEqual(self.write_summary(self.rec, "--probe", "--ngspice", "47"), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assertIn("controls/high_rail_local", " ".join(out["missing_units"]))
+        self.assertIn("schematic20/route20", " ".join(out["missing_units"]))
+        self.assertIsNone(out["controls"]["schematic_20ohm_route_ma"])
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_failed_probe_keeps_schematic_without_claiming_a_binding_point(self):
+        shutil.copytree(DELIVERED / "probes", self.rec / "probes")
+        (self.rec / "probes/controls.exit-code").write_text("1\n")
+        self.assertEqual(self.write_summary(self.rec, "--probe", "--ngspice", "47"), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assertIsNone(out["worst_case"])
+        self.assertIsNone(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"])
+        self.assertEqual(out["controls"]["schematic_20ohm_route_ma"], 10.8722)
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_narrower_rerun_keeps_published_sweep_unless_explicitly_replaced(self):
+        def probes(record):
+            shutil.copytree(DELIVERED / "networks", record / "networks")
+            shutil.copytree(DELIVERED / "probes", record / "probes")
+
+        self.record(self.survey())
+        self.record(self.grid())
+        self.save_reports()
+        self.assertEqual(self.write_summary(), 0)
+        layout = self.root / "layout/program-current.json"
+        previous = layout.read_bytes()
+        second = self.root / "controls-only"
+        probes(second)
+        self.assertEqual(self.write_summary(second, "--probe", "--ngspice", "47", "--controls-only"), 0)
+        self.assertEqual(layout.read_bytes(), previous)
+        raw = summarize.load(second / "record.json")["result"]
+        self.assertFalse(raw["complete"])
+        self.assertEqual(raw["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.98459)
+        replacement = self.root / "replacement"
+        probes(replacement)
+        self.assertEqual(self.write_summary(replacement, "--probe", "--ngspice", "47", "--replace-diagnostic"), 0)
+        self.assertEqual(summarize.load(layout), summarize.load(replacement / "record.json")["result"])
 
     def test_decks_drive_column_and_terminate_sense(self):
         network = summarize.load(self.rec / "networks/worst.json")
