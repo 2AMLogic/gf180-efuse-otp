@@ -122,7 +122,7 @@ parameterized generators and stage gates as the 32 × 8 target and 2 × 2 varian
 - **64-bit array (`layout/variant-8x8/efuse_otp_array.gds`)**: raw bbox
   −20.86, −122.00 → 1079.20, 173.36 µm (**1100.06 × 295.36 µm**), curated DRC
   `clean` (0 violations), native `gf180mcu` DRC `clean` (0 violations, 27 `EF.*`
-  rules), 0 unlanded `Via2` (of 3807), and fuse-aware LVS **match** (197 nets,
+  rules), 0 unlanded `Via2` (of 4703), and fuse-aware LVS **match** (197 nets,
   348 devices, 64 eFuses paired; single-fuse Metal1 bridge and
   `SENSE_EN`/`PROG_STROBE` swap negative controls both caught).
 - **64-bit controller (`layout/variant-8x8/efuse_otp_ctrl.gds`)**: `ROWS=8`,
@@ -211,7 +211,16 @@ layout/lvs.sh                 # rewrite the LVS reports (lvs-ctrl needs the PDK;
 layout/attest.sh              # re-attest afterwards (writes ../signoff/item2-analog.attest.json)
 ```
 
-The filled array hashes to `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
+The filled array hashes to `3daff4ff07b9d53c37cdff658369d07d7dd033dbc23575ffe9222bd6d2f583e5`.
+The #407 program-current repair (#407, 2026-12-26) changed it from
+`1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53` without
+moving a cell or a pin: the top-level router widened the bl jumper from 4.0 to
+6.0 µm and the vprog jumper from 1.60 to 2.40 µm, and added via cuts inside
+existing metal (via4 ×96 at the bl jumper, ×144 at each M5-to-M4 supply bus
+tap, ×30 at each vprog feeder-to-jumper landing; 15 via2/via3/via4 at each
+row return tap). The routed selected-cell current at the worst corner rose
+from 9.98459 mA to the value recorded under "Complete selected program-current
+path" below.
 Re-routing the array at the signoff pin (#581) changed the filled stream from
 `40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`: `klt gen` 0.10.x draws the
 6 V Dualgate 0.11 µm wider per side, the 6 V PMOS Nwell 0.01 µm and the short
@@ -630,7 +639,7 @@ A2. The table traces the path inside one selected bitcell.
 | fuse element | PDK primitive compared by `verify_fuse` | — |
 | `n` | PDK output pad to M2, then select drain | 9 and 12 via1 respectively |
 | select device | `nfet_06v0` W = 60 µm (six 10 µm fingers) | — |
-| `vss` exit | select source to the neighboring M5 trunk, in parallel with the ring and M2 row rail | 9 source via1, 8 each via2/via3/via4 to M5, 10 ring via1 |
+| `vss` exit | select source to the neighboring M5 trunk, in parallel with the ring and M2 row rail | 9 source via1, 15 each via2/via3/via4 from each of the two M2 taps (source strap and row return rail) to M5, 10 ring via1 |
 
 At 125 °C the GF180 unidirectional electromigration limits for this stack
 are **0.67 mA/µm** of drawn width on M1–M4, **1.21 mA/µm** on 9 kÅ
@@ -715,10 +724,11 @@ Because every constituent cell uses M1–M3 only, M4 and M5 (MetalTop on 5LM
   2 µm `efuse_rowdrv`-to-`efuse_row` gap (`x = −1.00 µm`, 1.88 µm east of
   `efuse_rowdrv`'s `vss` rail end), connecting each `Xrd[r]` output to
   `Xarr[r]`'s `wl` rail with zero vias.
-- **Bit lines `bl[7..0]` (M4/M5):** per column `k`, a 4.0 µm horizontal M4
+- **Bit lines `bl[7..0]` (M4/M5):** per column `k`, a 6.0 µm horizontal M4
   jumper taps `efuse_coldrv[k]`'s `bl` M2 track beside all three `Mdrv` drains
   (3 × 4 = 12 via2 + M3 + via3 cuts in M3-free windows) and feeds a 10.0 µm
-  vertical M5 trunk (via4 ×15) running north across all 32 rows. At every row
+  vertical M5 trunk (via4 ×96, twelve cuts along the trunk by eight across the
+  jumper) running north across all 32 rows. At every row
   `r`, a 3 × 4 array of via3 + M4 pad + via4 (12 cuts per layer) drops
   directly onto the bitcell's 1.70 µm M3 `bl` lane.
 - **Shared control and sense buses (`prog_strobe`, `sense_en`, `sbl`):** 0.50 µm
@@ -735,15 +745,16 @@ Because every constituent cell uses M1–M3 only, M4 and M5 (MetalTop on 5LM
   - **Column `vss` trunks:** eight 10.0 µm vertical M5 trunks (one per column,
     x = k · 135.14 + 24.0..34.0 µm, directly beside every bitcell's `vss` exit
     at +23.475 µm; row `vss` M2 is extended east under column 7) tap every row's
-    `vss` rail with 8 stacked via2/via3/via4 cuts, every `efuse_coldrv` with 6
+    `vss` rail and select source strap with 15 stacked via2/via3/via4 cuts each, every `efuse_coldrv` with 6
     cuts, `efuse_sense` (col 0) with 4 cuts, and land on the 24.0 µm horizontal
-    M4 `vss` main bus (y = −90..−66 µm) with 6 × 6 = 36 via4 cuts per column.
+    M4 `vss` main bus (y = −90..−66 µm) with 12 × 12 = 144 via4 cuts per column.
   - **Column `vprog` feeders:** eight 10.0 µm vertical M5 feeders rise from the
-    24.0 µm horizontal M4 `vprog` main bus (y = −116..−92 µm, via4 ×36) into a
-    1.60 µm local M4 jumper (via4 ×20) tapping `efuse_coldrv[k]`'s `vprog` M2
+    24.0 µm horizontal M4 `vprog` main bus (y = −116..−92 µm, via4 ×144) into a
+    2.40 µm local M4 jumper (via4 ×30) tapping `efuse_coldrv[k]`'s `vprog` M2
     rail beside all three `Mdrv` units. An additional twelve-cut stack connects
     each driver source strap directly to the M4 bar. Column 0 feeds the
-    external M1 `vprog` label through eleven parallel cuts on each via layer.
+    external M1 `vprog` label through eleven parallel cuts on each via layer
+    and thirty via4 into the feeder.
   - **Column `vdd33` feeders:** eight 1.20 µm vertical M5 feeders connect the
     4.0 µm horizontal M4 `vdd33` main bus (y = −122..−118 µm, via4 ×4) to every
     `efuse_coldrv` (`via2`/`via3`/`via4` ×2) and `efuse_sense` (col 0, ×2).
@@ -753,7 +764,7 @@ Because every constituent cell uses M1–M3 only, M4 and M5 (MetalTop on 5LM
   is labeled on M1 label layer `34/10` at a subcell M1 pad.
 - **Via2 landing gate:** `layout/check_via2_landing.sh` reports **0 / 0** on
   every cell, including `efuse_otp_array` (0 with no M3 above, 0 with no M2
-  below, of 9111 via2 cuts).
+  below, of 12695 via2 cuts).
 
 ### Complete selected program-current path (supply `vprog` to return `vss`, A2)
 
@@ -787,16 +798,16 @@ the drivers on their local taps at high interconnect, the #422 review measured
 9.98294 mA. The [replay notes](../sim/program-current-routed/README.md)
 compare the meshes and document the superseded run.
 
-**Delivered stream after #581.** The column pitch changed to 135.14 µm and
-the routing moved with the devices. [program-current.json](program-current.json)
-records a new fixed-address diagnostic on SHA-256
-`1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
-The [record](../sim/program-current-routed/records/20261226T091555Z-f6eeac7/record.json)
+**Stream after #581, before the #407 repair.** The column pitch changed to
+135.14 µm and the routing moved with the devices. The
+[record](../sim/program-current-routed/records/20261226T091555Z-f6eeac7/record.json)
+on SHA-256 `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`
 includes the freshly extracted network, decks, ngspice 47 output and
-execution provenance. The
+execution provenance; the
 [earlier archive](../sim/program-current-routed/records/20261226T044339Z-f6eeac7/record.json)
-contains the prepared survey extraction and decks. At row 31, logical bit 0 (physical column 7),
-SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V and 260 Ω, the selected fuse draws
+contains the prepared survey extraction and decks. At row 31, logical bit 0
+(physical column 7), SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V and 260 Ω, the
+selected fuse drew
 
 | Interconnect | Driver supplies | Source-tied bodies | PMOS at VPROG, NMOS at VSS |
 | --- | --- | ---: | ---: |
@@ -805,22 +816,60 @@ SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V and 260 Ω, the selected fuse draws
 | High | Local taps | 10.0509 mA | **9.98459 mA** |
 | High | External pins (control) | 10.1030 mA | 10.0378 mA |
 
-The high-interconnect, rail-tied case is **15.41 µA below A2**. The row
-driver sees 4.44030 V / 0.0332783 V and the column driver sees 4.38216 V /
-0.0595345 V at their VPROG/VSS taps. The 4 µm select control draws
-1.04143 mA at this corner. The schematic control with a 20 Ω route
-reproduces the archived 10.8722 mA. Every selected column measures 2.97 V.
+The high-interconnect, rail-tied case was **15.41 µA below A2**. The row
+driver saw 4.44030 V / 0.0332783 V and the column driver 4.38216 V /
+0.0595345 V at their VPROG/VSS taps. The 4 µm select control drew 1.04143 mA
+and the schematic control with a 20 Ω route reproduced the archived
+10.8722 mA.
+
+**Repair stream (#407).** The top-level router (`route_array_top`) widened
+the per-column M4 `bl` jumper from 4.0 to 6.0 µm and the M4 `vprog` jumper
+from 1.60 to 2.40 µm, and added cuts inside existing metal: via4 ×96 at the
+bl jumper into its M5 trunk (was 15), via4 ×144 at every M5-to-M4 supply bus
+tap (was 36), via4 ×30 at each `vprog` feeder-to-jumper landing (was 20) and
+15 via2/via3/via4 at each of the two row return taps from the `vss` rail and
+the select source strap into the column `vss` trunk (was 8). No cell, pin or
+the fuse primitive moved; the bitcell and its keep-outs are unchanged. At
+row 31, column 7 the high-corner effective branch resistances are now
+15.66 Ω (`fi` to the three `Mdrv` drains), 8.42 Ω (fuse out to select drain,
+unchanged), 11.66 Ω (VPROG pin to the `Mdrv` sources) and 10.68 Ω (select
+source to the VSS pin), 46.43 Ω against 50.37 Ω before.
+[program-current.json](program-current.json) records the standalone controls
+on SHA-256
+`3daff4ff07b9d53c37cdff658369d07d7dd033dbc23575ffe9222bd6d2f583e5`
+([record](../sim/program-current-routed/records/20261226T124116Z-f6eeac7/record.json),
+ngspice 47, 0.5 µm extraction) at the same address and stimulus:
+
+| Interconnect | Driver supplies | Source-tied bodies | PMOS at VPROG, NMOS at VSS |
+| --- | --- | ---: | ---: |
+| Nominal | Local taps | 10.6786 mA | 10.6389 mA |
+| Nominal | External pins (control) | 10.7020 mA | 10.6625 mA |
+| High | Local taps | 10.1452 mA | **10.0840 mA** |
+| High | External pins (control) | 10.1937 mA | 10.1334 mA |
+
+Every local-tap case meets A2; the binding case, high interconnect with
+rail-tied bodies, is **84.0 µA above A2**. The row driver sees
+4.44684 V / 0.0336330 V and the column driver 4.39464 V / 0.0589450 V at their
+VPROG/VSS taps. The 4 µm select control draws 1.04232 mA at this corner, the
+schematic control with a 20 Ω route reproduces 10.8722 mA and every selected
+column measures 2.97 V.
 
 Run `bash sim/program-current-routed/run.sh --controls-only --probe-controls` for the
 standalone controls or omit both options for the batch campaign. The
-256-address survey and 135-point grid with local supplies remain open under
-#407. The survey determines which address to refine for each interconnect
-corner and body connection. The batch requests require the pinned worker
-PDK. CI checks the stream and probe hashes, passing counts, reported minima
-and any retained shortfall from another run. The generator's
-`program_path.simulated` text predates this diagnostic. Updating it requires
-a new item 8 attestation. Qualified PEX (#61) remains necessary to resolve
-the well and substrate paths.
+[batch campaign attempt on the repair stream](../sim/program-current-routed/records/20261226T122448Z-f6eeac7/record.json)
+holds the reference and all-address extractions and the survey decks; the
+fleet refused nearly every survey launch (`batch_no_capacity`: the shared
+224 vCPU budget was over-reserved by stale launches) for 45 minutes, and
+the two members collected before the runner was stopped cannot be counted
+without their batch-set envelope. The 256-address survey and the 135-point
+grid at each pair's survey minimum therefore remain open under #407. The
+survey determines which address to
+refine for each interconnect corner and body connection. The batch requests
+require the pinned worker PDK. CI checks the stream and probe hashes, passing
+counts, reported minima and any retained shortfall from another run. The
+generator's `program_path.simulated` text carries this diagnostic; changing
+it requires a new item 8 attestation. Qualified PEX (#61) remains necessary
+to resolve the well and substrate paths.
 
 ## Array supply ties and physical fault controls
 
@@ -1237,17 +1286,17 @@ standalone `klayout -b -r gf180mcu.drc` run.
 | | Array | Controller |
 |---|---|---|
 | Stream / top | `layout/efuse_otp_array.gds` / `efuse_otp_array` | `layout/efuse_otp_ctrl.gds` / `efuse_otp_ctrl` |
-| sha256 | `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53` | `b80bfb50d000e21b7816da70e221111c7a7d0ef67d21d3379e60022fd70cbf5f` |
+| sha256 | `3daff4ff07b9d53c37cdff658369d07d7dd033dbc23575ffe9222bd6d2f583e5` | `b80bfb50d000e21b7816da70e221111c7a7d0ef67d21d3379e60022fd70cbf5f` |
 | Extent (µm) | −20.86, −122.00 → 1079.20, 699.44 (903 633.3 µm²) | 0, 0 → 165.355, 165.355 (27 342 µm²) |
 | PDK variant / deck options | `gf180mcuC`, `decks=all`, `threads=1` | `gf180mcuD`, `decks=all`, `threads=1` |
 | DCF.1b COMP | 0 markers, ratio 45.57 % | 0 markers, ratio 25.27 % |
 | PL.8 Poly2 | 0 markers, ratio 52.06 % | 0 markers, ratio 26.21 % |
 | M1.4 | 0 markers, ratio 59.72 % | 0 markers, ratio 40.38 % |
-| M2.4 | 0 markers, ratio 33.72 % | 0 markers, ratio 35.13 % |
-| M3.4 | 0 markers, ratio 58.52 % | 0 markers, ratio 33.77 % |
-| M4.4 | 0 markers, ratio 59.27 % | 0 markers, ratio 66.94 % |
-| M5.4 | 0 markers, ratio 66.65 % | 0 markers, ratio 73.88 % |
-| MT.3 | 0 markers, ratio 66.65 % | 0 markers, ratio 73.88 % |
+| M2.4 | 0 markers, ratio 33.31 % | 0 markers, ratio 35.13 % |
+| M3.4 | 0 markers, ratio 57.29 % | 0 markers, ratio 33.77 % |
+| M4.4 | 0 markers, ratio 58.23 % | 0 markers, ratio 66.94 % |
+| M5.4 | 0 markers, ratio 66.66 % | 0 markers, ratio 73.88 % |
+| MT.3 | 0 markers, ratio 66.66 % | 0 markers, ratio 73.88 % |
 
 **Third Metal2 pass (#365, before the array placement change in #376).**
 Both streams were the generators' output with the third

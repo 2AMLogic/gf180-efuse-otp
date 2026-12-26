@@ -126,25 +126,61 @@ Historical records that predate pinned startup settings are available through
 
 ## Delivered stream
 
+[20261226T124116Z-f6eeac7](records/20261226T124116Z-f6eeac7/record.json)
+is the standalone controls diagnostic on the #407 repair stream
+`3daff4ff07b9d53c37cdff658369d07d7dd033dbc23575ffe9222bd6d2f583e5`
+(`bash sim/program-current-routed/run.sh --controls-only --probe-controls`),
+holding the prepared 1 µm all-address extraction beside the 0.5 µm reference
+network; its survey decks were not run on the fleet.
+The [execution manifest](records/20261226T124116Z-f6eeac7/probes/provenance.json)
+binds the ngspice 47 controls, which measured **10.084 mA** with local supplies,
+high interconnect and rail-tied bodies at row 31, physical column 7, SS, 125 °C,
+VDD33 2.97 V, VPROG 4.5 V and 260 Ω: 84.0 µA above A2. The other local-supply
+controls measured 10.6786 / 10.6389 mA (nominal, source / rail) and
+10.1452 mA (high, source); the external-pin control at the binding corner
+measured 10.1334 mA and the 4 µm select drew 1.04232 mA. All selected columns
+measured 2.97 V and the 20 Ω circuit reproduced 10.8722 mA. The high-corner
+effective branch resistances fell from 17.06 / 8.42 / 13.02 / 11.86 Ω to
+15.66 / 8.42 / 11.66 / 10.68 Ω (bit line, fuse out to select drain, VPROG to
+driver sources, select source to VSS): 3.9 Ω of the 50.4 Ω path.
+
+The same controls on the stream before the repair,
 [20261226T091555Z-f6eeac7](records/20261226T091555Z-f6eeac7/record.json)
-covers the #581 stream
-`1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
-The fresh 0.5 µm extraction matched the previous network byte for byte.
-The [execution manifest](records/20261226T091555Z-f6eeac7/probes/provenance.json)
-binds the ngspice 47 controls, which measured **9.98459 mA** with local supplies,
-high interconnect and rail-tied bodies, 15.41 µA below A2. The external
-supply control measured 10.0378 mA. The 4 µm select drew 1.04143 mA.
-All selected columns measured 2.97 V and the 20 Ω circuit reproduced
-10.8722 mA. The [previous probe](records/20261226T064100Z-f6eeac7/record.json)
-recorded the same current before startup isolation. The earlier
+(`1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`),
+measured **9.98459 mA** at the binding case, 15.41 µA below A2. Its 0.5 µm
+extraction matched the previous network byte for byte, the external supply
+control measured 10.0378 mA and the 4 µm select drew 1.04143 mA. The
+[previous probe](records/20261226T064100Z-f6eeac7/record.json) recorded the
+same current before startup isolation. The earlier
 [20261226T044339Z-f6eeac7 archive](records/20261226T044339Z-f6eeac7/record.json)
 contains the prepared survey decks and the first standalone measurement.
 It predates the execution manifest and can be replayed read-only against
-the fixed archive identities. The two grids remain open.
+the fixed archive identities.
+
+[20261226T122448Z-f6eeac7](records/20261226T122448Z-f6eeac7/record.json) is the
+batch campaign attempt on the repair stream: its 0.5 µm reference extraction,
+1 µm all-address extraction and 32 survey decks with the controls are
+complete, and the fleet refused nearly every survey launch (`batch_no_capacity`:
+192 vCPU of the 224 vCPU shared budget held by stale launch reservations) for
+45 minutes of `--wait-for-capacity 600` retries. Two survey members
+(`nom_source` and `nom_rail`, columns 0–3 and 4–7) were collected before the
+runner was stopped (exit 143; `klt-survey.err`, `klt-survey.stdout` and
+`klt-survey.exit-code` hold the refusal); without the batch-set envelope their
+worker startup is unverified, so the reader counts none of their 512
+observations and the record is incomplete. Their raw minima, 10.78370 mA at
+row 31 / column 3 and 10.64820 mA at row 31 / column 7, are diagnostics only.
+The survey and the two grids remain open until the fleet admits them; the
+same all-address extraction is archived with the controls record above.
+A second attempt 55 minutes later collected eight of the nine survey
+members in 40 minutes (its fleet controls read the same 10.08400 mA as the
+standalone probe; `nom_rail`, `high_source` and `high_rail` surveyed 256
+addresses each with minima 10.64820, 10.15500 and 10.09420 mA at row 31 /
+column 7 at the 1 µm mesh) but was stopped before the last member launched,
+so it has no batch-set envelope and is not archived.
 
 At row 31, column 7, high interconnect and 1 µm pitch, the all-address
-VSS-to-select section measured 11.757072 Ω. The standalone extraction
-at the same pitch measured 11.757073 Ω.
+VSS-to-select section measured 11.757072 Ω on the previous stream. The
+standalone extraction at the same pitch measured 11.757073 Ω.
 
 ## Historical stream
 

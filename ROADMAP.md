@@ -33,10 +33,12 @@ Causes, each with the issue that owns it. Issue and label state is in
 
 - **What follows the LVS-matched array**: `klt pex` over the analog benches,
   7.analog (#61), and the extracted program-current measurement (#407). The
-  array was re-routed at the signoff pin (#581; column pitch 135.14 µm), and
-  the routed current has no measurement on that stream: the previous
-  stream's is kept as historical
-  (`layout/program-current.40f7f4cd.json`), so #407 measures this one.
+  array was re-routed at the signoff pin (#581; column pitch 135.14 µm) and
+  its top-level jumpers and via banks widened for the program current (#407):
+  the routed controls on that stream pass A2 at the worst corner (10.084 mA,
+  `layout/program-current.json`), the previous stream's shortfall is kept as
+  historical (`layout/program-current.40f7f4cd.json`), and the 256-address
+  survey and 135-point grids still wait for batch fleet capacity (#407).
 
 ## Not planned
 

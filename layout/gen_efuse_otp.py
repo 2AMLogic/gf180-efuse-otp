@@ -230,26 +230,29 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
             "target": ">= 10 mA through the fuse at the worst corner (spec section 2, "
                       "assumption A2 and decision 0002: no PDK source)",
             "simulated": VARIANT_SIMULATED if variant else
-                         "sim/corner-verification record 20261123T205019Z-f6eeac7. "
-                         "All 135 schematic points pass with 20 ohm assumed route resistance. "
-                         "The minimum is 10.8722 mA at ss / 125 C / vdd33 2.97 V / "
-                         "vprog 4.5 V / 260 ohm, a 0.8722 mA margin over A2. "
-                         "This is the schematic record with an assumed 20 ohm route "
-                         "resistance, not the routed result. The routed layout has no "
-                         "measurement on this stream: it was re-routed at the signoff "
-                         "pin (#581, the column pitch moved from 135.71 to 135.14 um). "
-                         "The routed result of record -- a shortfall of 9.97635 mA at "
-                         "the high-interconnect corner with local driver supplies, "
-                         "23.65 uA below the 10 mA target, from a reviewer-measured "
-                         "replay the repository has not yet reproduced -- was "
-                         "extracted from the previous stream, sha256 "
-                         "40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841. "
-                         "It is kept as historical in "
-                         "layout/program-current.40f7f4cd.json and is not a result "
-                         "for this stream; issue #407 owns measuring it again here. "
-                         "The 256-address sweep, the 135-point PVT sweep and the "
-                         "nominal interconnect corner have not been run with local "
-                         "supplies on either stream.",
+                         "sim/corner-verification record 20261123T205019Z-f6eeac7 "
+                         "is the schematic record with an assumed 20 ohm route resistance: "
+                         "all 135 points pass, minimum 10.8722 mA at ss / 125 C / vdd33 2.97 V / "
+                         "vprog 4.5 V / 260 ohm, 0.8722 mA above A2. The routed result of record "
+                         "on this stream is sim/program-current-routed record "
+                         "20261226T124116Z-f6eeac7 (layout/program-current.json): the "
+                         "fixed-address controls on the 0.5 um extracted M1-M5 network with the "
+                         "gate drivers on their solved local supplies. At row 31, logical bit 0 "
+                         "(physical column 7), ss / 125 C / vdd33 2.97 V / vprog 4.5 V / 260 ohm, "
+                         "high interconnect and rail-tied bodies, the selected fuse draws "
+                         "10.084 mA, 84.0 uA above A2; the other three local-supply cases draw "
+                         "10.6786, 10.6389 and 10.1452 mA and every one meets A2. External-pin "
+                         "driver supplies are a control (10.1334 mA at that corner). The "
+                         "previous stream, sha256 "
+                         "1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53, "
+                         "measured 9.98459 mA at this case, 15.41 uA below A2; this stream's "
+                         "top-level router widened the bl jumper from 4.0 to 6.0 um and the "
+                         "vprog jumper from 1.60 to 2.40 um and added via cuts inside existing "
+                         "metal (see top_segments), removing 3.9 ohm of the 50.4 ohm "
+                         "high-corner path. The 256-address survey and the 135-point PVT grid "
+                         "at each pair's survey minimum are recorded with their coverage in "
+                         "layout/program-current.json. No claim is made that the fuse changes "
+                         "state; qualified PEX (#61) remains open.",
             "current_limits": "GF180 design manual section 14.2, tables 14.3-14.4 "
                               "(https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_2.html). "
                               "At 125 C the unidirectional limits are 0.67 mA/um for M1-M4, "
@@ -263,14 +266,15 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
             "top_segments": [
                 {"net": "vprog", "segment": "external M1 to M4 feeder and south bus",
                  "vias": "11 via1/via2/via3 in parallel per layer at M1 access; "
-                         "20 via4 at sense feeder; 36 via4 at each M5-to-M4 main bus tap"},
+                         "30 via4 at sense feeder; 144 via4 at each M5-to-M4 main bus tap"},
                 {"net": "vprog -> bl", "segment": "three physical column-driver devices",
                  "vias": "12 via1/via2/via3 cuts on each Mdrv source and drain, "
                          "in addition to the constituent cell's original paths"},
-                {"net": "bl", "segment": "M4 jumper through 10 um M5 column trunk",
-                 "vias": "15 via4 at jumper; 12 via3 and 12 via4 per bitcell"},
+                {"net": "bl", "segment": "6 um M4 jumper through 10 um M5 column trunk",
+                 "vias": "96 via4 at jumper; 12 via3 and 12 via4 per bitcell"},
                 {"net": "vss", "segment": "select source to adjacent M5 return and M4 bus",
-                 "vias": "9 via1 on the source strap; 8 via2/via3/via4 at its M5 tap; "
+                 "vias": "9 via1 on the source strap; 15 via2/via3/via4 at each of its two M5 taps "
+                         "(source strap and row return rail); 144 via4 at each M5-to-M4 main bus tap; "
                          "14 via1/via2/via3 per layer at the external M1 access"},
             ],
             "bitcell_segments": [
