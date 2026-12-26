@@ -31,6 +31,8 @@ WORKER = {
             "stamp_sha256": bench.pdk_stamp(bench.PDK_REVISION), "stamp_scope": "executed",
             "models_staged": False},
     "pdk_stamp_comparison": {"status": "match", "required": True},
+    "ngspice_init": {"source": "request", "lines": bench.NGSPICE_INIT,
+                     "sha256": "sha256:" + hashlib.sha256(("\n".join(bench.NGSPICE_INIT) + "\n").encode()).hexdigest()},
 }
 
 
@@ -54,7 +56,7 @@ class Replay(unittest.TestCase):
             logs["controls"] = logs["controls"].replace("9.98459e-03", "1.00100e-02")
         return logs
 
-    def record(self, units):
+    def record(self, units, refined_pitches=None):
         first = next(iter(units))
         group = "controls" if first == "controls" else first.split("_")[0]
         inputs = self.rec / group
@@ -76,6 +78,7 @@ class Replay(unittest.TestCase):
                 if address not in refined:
                     path = self.rec / "networks" / f"refined-{address}.json"
                     net = dict(networks.survey.data, mode="address", address=[row, col],
+                               mesh_cell_um=(refined_pitches or {}).get(address, 0.5),
                                networks={c: {address: group[address]}
                                          for c, group in networks.survey.data["networks"].items()})
                     path.write_text(json.dumps(net))
@@ -94,9 +97,11 @@ class Replay(unittest.TestCase):
                 text = (inputs / filename).read_text()
                 title = text.splitlines()[0].lower()
                 temp = float(re.search(r"^\.temp (\S+)$", text, re.MULTILINE)[1])
-                header = f"Circuit: {title}\nDoing analysis at TEMP = {temp:.6f} and TNOM = 27.000000\n"
+                header = f"{bench.INIT_MARKER}\nCircuit: {title}\nDoing analysis at TEMP = {temp:.6f} and TNOM = 27.000000\n"
                 measurements = re.sub(r"^(?:Circuit:|Doing analysis at TEMP =).*?$", "",
                                       units[name], flags=re.MULTILINE)
+                if "Total analysis time (seconds)" not in measurements:
+                    measurements += "\nTotal analysis time (seconds) = 0.01\n"
                 (directory / stdout).write_text(header + measurements)
                 digest = hashlib.sha256(text.encode()).hexdigest()
                 reports.append({"id": name, "status": "pass", "stdout": stdout,
@@ -150,6 +155,12 @@ class Replay(unittest.TestCase):
     def summary(self):
         return summarize.summarize(self.rec, self.envelopes, self.args)[0]
 
+    def assert_unit_missing(self, name, reason, out=None):
+        out = self.summary() if out is None else out
+        self.assertFalse(out["complete"])
+        errors = [msg for msg in out["missing_units"] if msg.startswith(f"{name}/")]
+        self.assertIn(reason, "\n".join(errors))
+
     def write_summary(self, record=None, *options):
         record = record or self.rec
         layout = self.root / "layout"
@@ -183,12 +194,15 @@ class Replay(unittest.TestCase):
             for name in bench.PDK_CONFIG["fleet_checked_model_files"]:
                 (directory / name).write_text("fixture model")
         runs = [subprocess.CompletedProcess(["ngspice", "--version"], 0, "ngspice-47\n", "")]
-        runs.extend(subprocess.CompletedProcess(["ngspice", "-b"], exit_codes.get(name, 0),
-                                                logs[name].encode(), b"") for name in probe.NAMES)
+        for name in probe.NAMES:
+            title = (record / "controls" / f"{name}.spice").read_text().splitlines()[0].lower()
+            stdout = re.sub(r"^Circuit: .*$", f"Circuit: {title}", logs[name], flags=re.MULTILINE)
+            runs.append(subprocess.CompletedProcess(probe.COMMAND, exit_codes.get(name, 0), stdout.encode(), b""))
         with mock.patch.object(probe.subprocess, "run", side_effect=runs) as execute:
             probe.execute(record, gds or HERE.parents[1] / "layout/efuse_otp_array.gds", pdk_root,
                           bench.PDK_REVISION)
         for call, name in zip(execute.call_args_list[1:], probe.NAMES):
+            self.assertEqual(call.args[0], ["ngspice", "-n", "-b"])
             self.assertEqual(call.kwargs["input"], probe.expand(
                 (record / "controls" / f"{name}.spice").read_bytes(), pdk_root))
 
@@ -222,6 +236,7 @@ class Replay(unittest.TestCase):
         for corner, body in summarize.PAIRS:
             info = out["results"][corner]["by_body_connection"][body]
             self.assertEqual(info["all_address_cases"], 256)
+            self.assertEqual(info["refined_mesh_cell_um"], 0.5)
             self.assertEqual(sum(s["cases"] for s in info["worst_address_program_grid"].values()), 135)
 
     def test_grid_can_limit_at_another_corner_and_stimulus(self):
@@ -280,22 +295,68 @@ class Replay(unittest.TestCase):
         units = self.survey()
         units["all_nom_source_c0"] = units["all_nom_source_c0"].replace("i_r0c0", "i_r1c0")
         self.record(units)
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            self.summary()
+        self.assert_unit_missing("all_nom_source_c0", "duplicate measurement")
 
     def test_duplicate_cannot_mask_a_missing_grid_point(self):
         units = self.grid()
         name = "pvt_high_rail_ss_125_r0c0"
         units[name] = units[name].replace("i_v4p5_r140", "i_v4p5_r260")
         self.record(units)
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            self.summary()
+        self.assert_unit_missing(name, "duplicate measurement")
 
     def test_pass_requires_full_coverage(self):
         self.record(self.survey(minimum=10.05))
         self.assertIn("incomplete", self.summary()["driver_supply_model"]["status"])
         self.record(self.grid())
         self.assertIn("pass", self.summary()["driver_supply_model"]["status"])
+
+    def test_coarse_controls_do_not_bind_fleet_or_standalone_results(self):
+        self.rec = self.root / "coarse"
+        self.envelopes = []
+        shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        path = self.rec / "networks/worst.json"
+        path.write_text(json.dumps(dict(summarize.load(path), mesh_cell_um=2)))
+        logs = self.control_logs(passing=True)
+        self.record(logs)
+        self.record(self.survey(minimum=10.05))
+        self.record(self.grid())
+        out = self.summary()
+        self.assert_unit_missing("controls", "mesh pitch 2", out)
+        self.assertIsNone(out["controls"]["schematic_20ohm_route_ma"])
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 10.05)
+        self.assertIn("incomplete", out["driver_supply_model"]["status"])
+        # A standalone run can still save the raw alternate-mesh diagnostics.
+        self.record_probes(self.rec, logs)
+        self.assertEqual(self.write_summary(self.rec, "--controls-only", "--probe"), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assert_unit_missing("controls", "mesh pitch 2", out)
+        self.assertIsNone(out["worst_case"])
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_survey_requires_1um_for_selection_and_binding(self):
+        path = self.rec / "networks/all.json"
+        path.write_text(json.dumps(dict(summarize.load(path), mesh_cell_um=0.5)))
+        self.record(self.survey(minimum=8.0))
+        self.save_reports()
+        out = self.summary()
+        self.assert_unit_missing("all_high_rail_c0", "mesh pitch 0.5", out)
+        self.assertIsNone(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["all_address_sweep"])
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 10.01)
+        selection = self.rec / "selection.json"
+        with self.assertRaisesRegex(ValueError, "0 of 256 addresses"):
+            summarize.main([str(self.rec), "--root", str(self.root), "--select", str(selection)])
+        self.assertFalse(selection.exists())
+
+    def test_unrefined_winner_does_not_bind_even_with_matching_decks_and_logs(self):
+        self.record(self.survey(minimum=10.05))
+        self.record(self.grid(minimum=8.0), refined_pitches={"8,5": 1.0})
+        out = self.summary()
+        self.assert_unit_missing("pvt_nom_rail_ff_-40_r8c5", "mesh pitch 1.0", out)
+        rail = out["results"]["nom"]["by_body_connection"]["rail"]
+        self.assertEqual(rail["refined_mesh_cell_um"], 1.0)
+        self.assertNotIn("worst_address_program_grid", rail)
+        self.assertEqual(out["coverage"]["high_rail"]["worst_address_135_point_grid"], "complete")
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 10.01)
 
     def test_partial_grid_keeps_measured_minimum(self):
         self.record(self.survey(minimum=10.05))
@@ -314,9 +375,10 @@ class Replay(unittest.TestCase):
         directory = self.rec / "sets" / "controls" / Path(member["report"]).parent.name
         shutil.copytree(ARCHIVE / "sets/controls.decks", directory, dirs_exist_ok=True)
         self.save_reports()
-        with self.assertRaisesRegex(ValueError, "controls: deck_sha256"):
-            self.write_summary()
-        self.assertFalse((self.rec / "record.json").exists())
+        self.assertEqual(self.write_summary(), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assert_unit_missing("controls", "deck_sha256", out)
+        self.assertIsNone(out["worst_case"])
         self.assertFalse((self.root / "layout/program-current.json").exists())
 
     def test_fleet_controls_cannot_move_between_extractions(self):
@@ -330,25 +392,26 @@ class Replay(unittest.TestCase):
         # Leave the request, deck, worker digest, stamp and stdout together.
         # Substituting only the source extraction used to relabel these units.
         shutil.copyfile(DELIVERED / "networks/worst.json", directory / "worst.json")
-        with self.assertRaisesRegex(ValueError, "controls/controls: deck source"):
-            self.write_summary(self.rec, "--controls-only")
-        self.assertFalse((self.rec / "record.json").exists())
+        self.assertEqual(self.write_summary(self.rec, "--controls-only"), 4)
+        out = summarize.load(self.rec / "record.json")["result"]
+        self.assert_unit_missing("controls", "deck source", out)
+        self.assertIsNone(out["worst_case"])
         self.assertFalse((self.root / "layout/program-current.json").exists())
 
     def test_survey_and_pvt_require_their_own_extraction_within_one_stream(self):
         self.record(self.survey())
         self.record(self.grid())
         self.save_reports()
-        for name, group in (("all", "all"), ("refined-8,5", "pvt")):
+        for name, unit in (("all", "all_nom_source_c0"), ("refined-8,5", "pvt_nom_rail_ss_125_r8c5")):
             path = self.rec / "networks" / f"{name}.json"
             before = path.read_bytes()
             changed = json.loads(before)
-            changed["mesh_cell_um"] *= 2
+            changed["nodes"] += 1
             path.write_text(json.dumps(changed))
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, f"{group}/.*: deck source"):
-                self.write_summary()
-            if group == "all":
-                with self.assertRaisesRegex(ValueError, "all/.*: deck source"):
+            with self.subTest(name=name):
+                self.assert_unit_missing(unit, "deck source")
+            if name == "all":
+                with self.assertRaisesRegex(ValueError, "0 of 256 addresses"):
                     summarize.main([str(self.rec), "--root", str(self.root),
                                     "--select", str(self.rec / "selection.json")])
             path.write_bytes(before)
@@ -362,8 +425,7 @@ class Replay(unittest.TestCase):
         (self.rec / "all" / unit["deck"]).write_bytes(deck)
         unit["deck_sha256"] = hashlib.sha256(deck).hexdigest()
         report_path.write_text(json.dumps(report))
-        with self.assertRaisesRegex(ValueError, "all/.*: deck source"):
-            self.summary()
+        self.assert_unit_missing(unit["id"], "deck source")
 
     def test_stdout_must_belong_to_the_control_address_and_extraction(self):
         published = self.start_campaign(None, 10.05, 10.2)
@@ -377,8 +439,7 @@ class Replay(unittest.TestCase):
                 title = bench.build_controls(network.survey, addr, False)[0][1].splitlines()[0]
                 path.write_text(re.sub(r"^Circuit: .*$", f"Circuit: {title.lower()}", original,
                                        flags=re.MULTILINE))
-                with self.assertRaisesRegex(ValueError, "simulator circuit title"):
-                    self.summary()
+                self.assert_unit_missing("controls", "simulator circuit title")
                 problems = check_report_inputs.driver_supply_problems(published, root=self.root)
                 self.assertIn("simulator circuit title", " ".join(problems))
 
@@ -392,10 +453,9 @@ class Replay(unittest.TestCase):
                 log = next((self.rec / "sets").rglob(f"{target}/stdout.bin"))
                 original = log.read_bytes()
                 log.write_bytes(next((self.rec / "sets").rglob(f"{other}/stdout.bin")).read_bytes())
-                with self.assertRaisesRegex(ValueError, "simulator circuit title"):
-                    self.summary()
+                self.assert_unit_missing(target, "simulator circuit title")
                 if target.startswith("all_"):
-                    with self.assertRaisesRegex(ValueError, "simulator circuit title"):
+                    with self.assertRaisesRegex(ValueError, "224 of 256 addresses"):
                         summarize.main([str(self.rec), "--root", str(self.root),
                                         "--select", str(self.rec / "selection.json")])
                 log.write_bytes(original)
@@ -417,8 +477,7 @@ class Replay(unittest.TestCase):
                 unit = next(u for u in data["units"] if u["id"] == name)
                 unit["deck_sha256"] = hashlib.sha256(altered).hexdigest()
                 report.write_text(json.dumps(data))
-                with self.assertRaisesRegex(ValueError, "stimulus disagrees with the generated bench"):
-                    self.summary()
+                self.assert_unit_missing(name, "stimulus disagrees with the generated bench")
                 report.write_bytes(saved)
                 deck.write_bytes(original)
 
@@ -431,14 +490,35 @@ class Replay(unittest.TestCase):
         path.write_text(json.dumps(report))
         self.assertEqual(self.summary()["missing_units"], [])
         log.write_bytes(log.read_bytes() + b"\n")
-        with self.assertRaisesRegex(ValueError, "stdout_sha256"):
-            self.summary()
+        self.assert_unit_missing("controls", "stdout_sha256")
+
+    def test_unreadable_or_ambiguous_unit_preserves_the_other_control(self):
+        log = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        path = log.parents[1] / "report.json"
+        original = summarize.load(path)
+        original_log = log.read_text()
+        for change in ("path", "absent", "duplicate", "extra case", "truncated table"):
+            with self.subTest(change=change):
+                report = json.loads(json.dumps(original))
+                unit = next(unit for unit in report["units"] if unit["id"] == "controls")
+                if change == "duplicate":
+                    report["units"].append(unit)
+                elif change == "extra case":
+                    log.write_text(original_log.replace("\nTotal analysis time", "\ni_other = 0.001\nTotal analysis time"))
+                elif change == "truncated table":
+                    log.write_text(original_log.split("i_high_rail_ideal", 1)[0])
+                else:
+                    unit["stdout"] = None if change == "absent" else "schematic20/stdout.bin"
+                path.write_text(json.dumps(report))
+                out = self.summary()
+                self.assertIsNone(out["worst_case"])
+                self.assertFalse(out["complete"])
+                self.assertEqual(out["controls"]["schematic_20ohm_route_ma"], 10.8722)
 
     def test_simulator_temperature_must_match_its_verified_deck(self):
         log = next((self.rec / "sets").rglob("controls/stdout.bin"))
         log.write_text(log.read_text().replace("TEMP = 125.", "TEMP = 25."))
-        with self.assertRaisesRegex(ValueError, "simulator temperature"):
-            self.summary()
+        self.assert_unit_missing("controls", "simulator temperature")
 
     def test_survey_and_grid_decks_are_verified_before_reading_stdout(self):
         self.record(self.survey())
@@ -448,15 +528,16 @@ class Replay(unittest.TestCase):
             original = path.read_bytes()
             with self.subTest(name=name):
                 path.write_bytes(original + b"* different network\n")
-                with self.assertRaisesRegex(ValueError, f"{name}: deck_sha256"):
-                    self.summary()
+                self.assert_unit_missing(name, "deck_sha256")
             path.write_bytes(original)
 
     def test_unit_must_belong_to_its_submitted_request(self):
         members = self.record(self.survey())
         members[0]["request"] = members[1]["request"]
-        with self.assertRaisesRegex(ValueError, "unexpected or duplicate deck"):
-            self.summary()
+        out = self.summary()
+        self.assertFalse(out["complete"])
+        self.assertIn("unexpected deck all_nom_source_c0", "\n".join(out["missing_units"]))
+        self.assertEqual(out["results"]["nom"]["by_body_connection"]["source"]["all_address_cases"], 128)
 
     def test_missing_reported_unit_is_named(self):
         member = self.record(self.survey())[0]
@@ -571,8 +652,7 @@ class Replay(unittest.TestCase):
             self.write_summary(self.rec, "--probe")
         shutil.rmtree(self.rec / "probes")
         self.record_probes(self.rec)
-        for filename in ("networks/worst.json", "controls/controls.spice",
-                         "probes/controls.stdout", "probes/schematic20.stderr"):
+        for filename in ("networks/worst.json", "controls/controls.spice"):
             path = self.rec / filename
             before = path.read_bytes()
             with self.subTest(filename=filename):
@@ -587,9 +667,10 @@ class Replay(unittest.TestCase):
             summarize.main([str(self.rec), "--root", str(self.root), "--read"])
         path = self.rec / "probes/controls.stdout"
         path.write_bytes(path.read_bytes() + b"\n")
-        with self.assertRaisesRegex(ValueError, "stdout_sha256"):
+        with redirect_stdout(StringIO()) as replay:
             summarize.main([str(self.rec), "--root", str(self.root), "--read"])
-        self.assertIn("program-current replay failed", "\n".join(
+        self.assert_unit_missing("controls", "stdout_sha256", json.loads(replay.getvalue()))
+        self.assertIn("recorded result or coverage disagrees with replay", "\n".join(
             check_report_inputs.driver_supply_problems(published, root=self.root)))
         manifest_path = self.rec / probe.MANIFEST
         manifest = summarize.load(manifest_path)
@@ -612,6 +693,59 @@ class Replay(unittest.TestCase):
         path.write_bytes(path.read_bytes() + b"\n")
         with self.assertRaisesRegex(ValueError, "legacy probe archive identity mismatch"):
             summarize.summarize(archive, [], self.args)
+
+    def test_startup_must_be_pinned_at_probe_execution(self):
+        self.record_probes(self.rec)
+        path = self.rec / probe.MANIFEST
+        manifest = summarize.load(path)
+        self.assertEqual(manifest["ngspice_argv"], ["ngspice", "-n", "-b"])
+        for metadata in ({"schema_version": 1}, {"ngspice_argv": ["ngspice", "-b"]}):
+            with self.subTest(metadata=metadata):
+                path.write_text(json.dumps(manifest | metadata))
+                with self.assertRaisesRegex(ValueError, "pinned ngspice startup"):
+                    self.write_summary(self.rec, "--probe")
+        archive = HERE / "records" / probe.PRE_PIN_RECORD
+        args = [str(archive), "--root", str(HERE.parents[1])]
+        with redirect_stdout(StringIO()) as result:
+            summarize.main(args + ["--read"])
+        self.assertEqual(json.loads(result.getvalue())["probe_provenance_sha256"], probe.PRE_PIN_MANIFEST_SHA)
+        with self.assertRaisesRegex(ValueError, "pinned ngspice startup"):
+            summarize.main(args + ["--verify"])
+
+    def test_fleet_requires_requested_and_executed_startup_on_each_shard(self):
+        request, = (self.rec / "controls").glob("*.request.json")
+        submitted = summarize.load(request)
+        self.assertEqual(submitted["options"]["ngspice_init"], bench.NGSPICE_INIT)
+        submitted["options"]["ngspice_init"] = ["option gmin=1e-6", *bench.NGSPICE_INIT]
+        request.write_text(json.dumps(submitted))
+        self.assert_unit_missing("controls", "request does not pin ngspice startup")
+        submitted["options"]["ngspice_init"] = bench.NGSPICE_INIT
+        request.write_text(json.dumps(submitted))
+        path, = (self.rec / "sets").rglob("report.json")
+        report = summarize.load(path)
+        shards = [{"unit_ids": [name], "worker_pdk": WORKER["pdk"],
+                   "pdk_stamp_comparison": WORKER["pdk_stamp_comparison"], "ngspice_init": WORKER["ngspice_init"]}
+                  for name in probe.NAMES]
+        report["environment"]["remote"] = {"shards": shards}
+        changed = ["option gmin=1e-6", *bench.NGSPICE_INIT]
+        altered = {"source": "request", "lines": changed,
+                   "sha256": "sha256:" + hashlib.sha256(("\n".join(changed) + "\n").encode()).hexdigest()}
+        for init in (None, altered, WORKER["ngspice_init"] | {"source": "home"},
+                     WORKER["ngspice_init"] | {"sha256": "0" * 64}):
+            with self.subTest(init=init):
+                shards[0]["ngspice_init"] = init
+                path.write_text(json.dumps(report))
+                out = self.summary()
+                self.assert_unit_missing("controls", "worker ngspice startup", out)
+                self.assertIsNone(out["worst_case"])
+                self.assertEqual(out["controls"]["schematic_20ohm_route_ma"], 10.8722)
+        shards[0]["ngspice_init"] = WORKER["ngspice_init"]
+        path.write_text(json.dumps(report))
+        self.assertEqual(self.summary()["missing_units"], [])
+        # A correct request and worker stamp alone do not identify a substituted run.
+        log = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        log.write_text(log.read_text().replace(bench.INIT_MARKER + "\n", ""))
+        self.assert_unit_missing("controls", "simulator output does not confirm")
 
     def test_requests_and_result_reader_require_worker_stamp(self):
         for request in (self.rec / "controls").glob("*.request.json"):
@@ -645,6 +779,7 @@ class Replay(unittest.TestCase):
         worker = original["environment"]["remote"]["worker_environment"]
         original["environment"]["remote"] = {"shards": [
             {"unit_ids": ["controls"], "worker_pdk": worker["pdk"],
+             "ngspice_init": worker["ngspice_init"],
              "pdk_stamp_comparison": worker["pdk_stamp_comparison"]},
             {"unit_ids": ["schematic20"], "worker_pdk": worker["pdk"],
              "pdk_stamp_comparison": {"status": "mismatch"}}]}
@@ -720,8 +855,8 @@ class Replay(unittest.TestCase):
         raw.write_text(orig.replace("9.800000e-03", "1.020000e-02"))
         wrong = check()
         self.assertEqual(wrong.returncode, 1)
-        self.assertIn("retained shortfall record conflicting: recorded result or coverage disagrees with replay",
-                      wrong.stdout + wrong.stderr)
+        self.assertIn("cannot verify retained shortfall record conflicting", wrong.stdout + wrong.stderr)
+        self.assertIn("recorded result or coverage disagrees with replay", wrong.stdout + wrong.stderr)
 
     def test_partial_control_shortfall_invalidates_an_earlier_pass(self):
         first = self.start_campaign(None, 10.05, 10.2)
@@ -752,10 +887,17 @@ class Replay(unittest.TestCase):
     def test_runner_keeps_survey_and_readable_pvt_members_after_truncation(self):
         self.check_runner_failure("truncated-member", 4)
 
+    def test_runner_publishes_shortfall_after_one_truncated_unit_stdout(self):
+        self.check_runner_failure("truncated-stdout", 4)
+
+    def test_runner_keeps_fleet_exit_code_after_unreadable_unit_stdout(self):
+        self.check_runner_failure("invalid-stdout", 137)
+
     def check_runner_failure(self, stage, expected_rc):
         # The real runner uses cached networks and a simulated batch transport.
         self.record(self.survey())
         self.record(self.grid())
+        fixture = self.rec
         repo = self.root / "runner"
         replay = repo / "sim/program-current-routed"
         replay.mkdir(parents=True)
@@ -771,6 +913,11 @@ class Replay(unittest.TestCase):
         (repo / "layout").mkdir()
         for name in ("efuse_otp_array.gds", "efuse_otp_array.gds.sha256"):
             (repo / "layout" / name).symlink_to(HERE.parents[1] / "layout" / name)
+        if stage == "truncated-stdout":
+            prior = self.start_campaign("previous", 10.05, 10.2)
+            self.assertTrue(prior["driver_supply_model"]["status"].startswith("pass_"))
+            shutil.copytree(self.rec, repo / prior["record"])
+            shutil.copyfile(self.root / "layout/program-current.json", repo / "layout/program-current.json")
         ciel = self.root / "ciel"
         pdk = ciel / "ciel/gf180mcu/versions" / bench.PDK_REVISION
         for variant in (bench.PDK_CONFIG["variant"], bench.PDK):
@@ -831,6 +978,9 @@ for arg in sys.argv:
         status = "running" if failure == "interrupted-survey" else "pass"
         if failure == "truncated-member" and stem == "pvt.decks.part01":
             (directory / "report.json").write_text('{"units": [')
+        if failure in ("truncated-stdout", "invalid-stdout") and stem == "pvt.decks.part01":
+            unit = json.loads((directory / "report.json").read_text())["units"][0]
+            (directory / unit["stdout"]).write_bytes(b"Cir" if failure == "truncated-stdout" else bytes([255]))
     entries.append({"index": len(entries), "request": arg, "dir": str(directory), "status": status})
     aggregate.append({"request": arg, "status": status, "report": str(directory / "report.json")})
 (stage / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": entries}))
@@ -838,6 +988,8 @@ if failure == "interrupted-survey":
     print('{"requests": [')
     sys.exit(137)
 print(json.dumps({"requests": aggregate}))
+if stage.name == "pvt" and failure == "invalid-stdout":
+    sys.exit(137)
 """,
         }
         for name, script in scripts.items():
@@ -845,7 +997,7 @@ print(json.dumps({"requests": aggregate}))
             path.write_text(script)
             path.chmod(0o755)
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CIEL_ROOT": str(ciel),
-               "REPLAY_FLEET_FIXTURE": str(self.rec),
+               "REPLAY_FLEET_FIXTURE": str(fixture),
                "REPLAY_FAIL_STAGE": stage}
         run = subprocess.run(["bash", str(replay / "run.sh")], cwd=repo, env=env, capture_output=True, text=True)
         self.assertEqual(run.returncode, expected_rc, run.stdout + run.stderr)
@@ -859,16 +1011,22 @@ print(json.dumps({"requests": aggregate}))
             self.assertIn("survey/klt exited 137", out["missing_units"])
             self.assertTrue(any(path.endswith("sets/survey/set-manifest.json") for path in saved["submissions"]))
             self.assertEqual(len(out["controls"]["driver_supply_effect_ma"]), 4)
-        elif stage == "truncated-member":
-            self.assertEqual(out["submission_exit_codes"], {"survey": 0, "pvt": 0})
-            self.assertIn("pvt/pvt.decks.part01.request.json: unreadable member report", out["missing_units"])
+        elif stage in ("truncated-member", "truncated-stdout", "invalid-stdout"):
+            self.assertEqual(out["submission_exit_codes"], {"survey": 0, "pvt": 137 if stage == "invalid-stdout" else 0})
+            if stage == "truncated-member":
+                self.assertIn("pvt/pvt.decks.part01.request.json: unreadable member report", out["missing_units"])
+            else:
+                failed = summarize.load(record / "sets/pvt/pvt.decks.part01/report.json")["units"][0]["id"]
+                self.assertTrue(any(msg.startswith(f"{failed}/") for msg in out["missing_units"]))
             count = sum(point["cases"] for c, b in summarize.PAIRS
                         for point in out["results"][c]["by_body_connection"][b]["worst_address_program_grid"].values())
-            self.assertEqual(count, 540 - 4 * 9)
+            self.assertEqual(count, 504 if stage == "truncated-member" else 531)
         elif stage == "submit":
             self.assertTrue((record / "klt-pvt.stdout").exists())
             self.assertEqual(out["submission_exit_codes"], {"pvt": 1, "survey": 0})
             self.assertIn("pvt/klt exited 1", out["missing_units"])
+            for c, b in summarize.PAIRS:
+                self.assertEqual(out["results"][c]["by_body_connection"][b]["refined_mesh_cell_um"], 0.5)
         else:
             self.assertEqual(out["submission_exit_codes"], {"survey": 0})
             self.assertEqual(out["pvt_preparation_exit_code"], expected_rc)
@@ -879,7 +1037,14 @@ print(json.dumps({"requests": aggregate}))
         count = sum(out["results"][c]["by_body_connection"].get(b, {}).get("all_address_cases", 0)
                     for c, b in summarize.PAIRS)
         self.assertEqual(count, 128 if stage == "interrupted-survey" else 1024)
-        self.assertEqual(out, summarize.load(repo / "layout/program-current.json"))
+        published = summarize.load(repo / "layout/program-current.json")
+        if stage == "truncated-stdout":
+            self.assertEqual(published["record"], prior["record"])
+            self.assertEqual(published["retained_shortfall"], {"record": out["record"], "minimum_current_ma": 9.0})
+            self.assertTrue(published["driver_supply_model"]["status"].startswith("shortfall_"))
+            self.assertEqual(check_report_inputs.driver_supply_problems(published, root=repo), [])
+        else:
+            self.assertEqual(out, published)
         replayed = subprocess.run([sys.executable, "-I", str(replay / "summarize.py"), str(record),
                                    "--read", "--root", str(repo)], cwd=repo, capture_output=True, text=True)
         self.assertEqual(replayed.returncode, 0, replayed.stderr)

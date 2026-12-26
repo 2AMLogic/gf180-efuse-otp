@@ -19,8 +19,9 @@ missing measurements. The runner exits 4 for incomplete requested measurements
 and preserves the fleet exit code when submission fails. If a stage fails
 before producing a complete batch-set envelope, the runner saves its raw
 stdout, stderr and exit code. The reader uses `sets/<stage>/set-manifest.json`
-to locate collected member reports. An unreadable member is listed in
-`missing_units`. Verified observations from its siblings and earlier stages
+to locate collected member reports. It lists unreadable reports and individual
+units with missing, malformed or mismatched output in `missing_units`.
+Verified observations from their siblings and earlier stages
 still contribute to coverage and the measured minimum. If refining a
 winner or generating its PVT decks fails, the runner saves the preparation
 logs and exit code, publishes the measured survey, and returns that code.
@@ -48,6 +49,9 @@ supersede the same-stream primary diagnostic and its retained measurement.
    device contact once, and eliminates unused ports at zero current.
    `networks/worst.json` holds the fixed comparison address (31, 7) at
    0.5 µm pitch. `networks/all.json` holds the 256-address survey at 1 µm.
+   The reader checks these pitches and the 0.5 µm refinement before counting
+   a measurement toward A2. Other pitches can be used for mesh studies. Their
+   raw logs stay in the record and their currents are excluded from A2.
 2. `bench.py` uses the selected-state bench from
    `sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir`.
    It drives both selects from VDD33 and terminates the sense node with
@@ -58,7 +62,8 @@ supersede the same-stream primary diagnostic and its retained measurement.
    corner and body connection. It writes `networks/selection.json` from
    the measured minima. The runner refines each distinct winner at 0.5 µm
    and generates the 135-point PVT/fuse grid for each pair. Each deck ID
-   includes its physical address.
+   includes its physical address. The per-body results record the pitch of
+   the refined network in `refined_mesh_cell_um`.
 4. For every fleet unit the reader resolves its ID and deck filename in the
    submitted request. It regenerates the complete portable deck from the
    fixed-address, all-address or selected refined extraction, compares the
@@ -66,14 +71,20 @@ supersede the same-stream primary diagnostic and its retained measurement.
    contains the unit ID and a hash of the deck body, which includes the
    stimulus, GDS hash and extraction hash. Before counting measurements, the
    reader checks the title and temperature printed by ngspice in that unit's
-   stdout. It also verifies the stdout digest when the worker supplies one. Requests
-   enable klt's `options.require_pdk_match` and pin the normalized SOURCES
+   stdout. The timing footer marks the end of the measurement table. The
+   reader also verifies the stdout digest when the worker supplies one.
+   Each request declares a unit-local ngspice startup file containing a single
+   `echo`. The reader verifies the request, the executing worker or shard's
+   reported startup source, lines and digest, and the echoed line in each log.
+   klt may prepend `set num_threads=1` when a worker runs concurrent units.
+   Requests enable klt's `options.require_pdk_match` and pin the normalized SOURCES
    stamp through `models.pdk_expect`. The reader also requires the executing
    worker's matching GF180 D stamp, checking each shard separately in a split
    report. Mismatched or unverified workers supply no binding measurements.
    Standalone probes record the stream and extracted network hashes, the
    portable and expanded input deck hashes, stdout/stderr hashes, exit codes,
-   PDK revision and ngspice version at execution in `probes/provenance.json`.
+   PDK revision, ngspice version and command at execution in `probes/provenance.json`.
+   They use `ngspice -n -b` to skip local and user startup files.
    The summary fixes that manifest's hash in the record and verifies the
    inputs and outputs when reading it.
    Each case requires a finite current and every voltage the bench requested.
@@ -91,20 +102,25 @@ supersede the same-stream primary diagnostic and its retained measurement.
 
 To recompute a saved summary without writing files or needing the PDK, run
 
-    python3 -I sim/program-current-routed/summarize.py sim/program-current-routed/records/20261226T064100Z-f6eeac7 --read
+    python3 -I sim/program-current-routed/summarize.py sim/program-current-routed/records/20261226T091555Z-f6eeac7 --read
+
+CI uses `--verify` for both the primary campaign and a retained shortfall.
+Historical records that predate pinned startup settings are available through
+`--read` at their archived identities.
 
 ## Delivered stream
 
-[20261226T064100Z-f6eeac7](records/20261226T064100Z-f6eeac7/record.json)
+[20261226T091555Z-f6eeac7](records/20261226T091555Z-f6eeac7/record.json)
 covers the #581 stream
 `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
 The fresh 0.5 µm extraction matched the previous network byte for byte.
-The [execution manifest](records/20261226T064100Z-f6eeac7/probes/provenance.json)
+The [execution manifest](records/20261226T091555Z-f6eeac7/probes/provenance.json)
 binds the ngspice 47 controls, which measured **9.98459 mA** with local supplies,
 high interconnect and rail-tied bodies, 15.41 µA below A2. The external
 supply control measured 10.0378 mA. The 4 µm select drew 1.04143 mA.
 All selected columns measured 2.97 V and the 20 Ω circuit reproduced
-10.8722 mA. The earlier
+10.8722 mA. The [previous probe](records/20261226T064100Z-f6eeac7/record.json)
+recorded the same current before startup isolation. The earlier
 [20261226T044339Z-f6eeac7 archive](records/20261226T044339Z-f6eeac7/record.json)
 contains the prepared survey decks and the first standalone measurement.
 It predates the execution manifest and can be replayed read-only against

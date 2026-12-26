@@ -194,6 +194,8 @@ def measured_minima(results, problems):
                 if not isinstance(grid, dict):
                     problems.append(f"{path}.{field} must be an object")
                     continue
+                if grid and entry.get("refined_mesh_cell_um") != 0.5:
+                    problems.append(f"{path}.refined_mesh_cell_um must be 0.5 for measured grid cases")
                 for fuse, point in grid.items():
                     value = point.get("minimum_current_ma") if isinstance(point, dict) else None
                     if current_ma(value):
@@ -238,24 +240,21 @@ BINDING_FIELDS = ("status", "binding_group", "binding_case", "local_supply_nodes
 def read_campaign(root, record):
     """Return observations recomputed from the cited record's execution evidence."""
     file = record_file(root, record)
-    saved = json.loads(file.read_text())
     reader = Path(__file__).resolve().parents[2] / "sim/program-current-routed/summarize.py"
-    proc = subprocess.run([sys.executable, "-I", str(reader), str(file.parent), "--read",
+    proc = subprocess.run([sys.executable, "-I", str(reader), str(file.parent), "--verify",
                            "--root", str(Path(root).resolve())], capture_output=True, text=True, timeout=30)
     if proc.returncode:
         raise ValueError(f"program-current replay failed: {proc.stderr.strip()}")
     replay = json.loads(proc.stdout)
-    if (replay["record"] != record or saved.get("result") != replay
-            or saved.get("complete") is not replay["complete"]):
-        raise ValueError("recorded result or coverage disagrees with replay")
+    if replay["record"] != record:
+        raise ValueError("campaign record path disagrees with replay")
     return replay
 
 
 def campaign_problems(data, root):
     """Check the publication against the records that supply its measurements."""
     record = data.get("record")
-    if ("--probe-controls" in str(data.get("reproduction", "")) and "probe_provenance_sha256" not in data
-            and record != "sim/program-current-routed/records/20261226T044339Z-f6eeac7"):
+    if "--probe-controls" in str(data.get("reproduction", "")) and "probe_provenance_sha256" not in data:
         return ["standalone program-current record requires probe_provenance_sha256"]
     if root is None:
         return []
@@ -378,6 +377,11 @@ def replay_currents(data, model, problems):
         problems.append("results must be an object")
         results = {}
     sweeps = measured_minima(results, problems)
+    if measured and object_at(data, "extraction").get("mesh_cell_um") != 0.5:
+        problems.append("fixed control measurements require a 0.5 µm mesh")
+    survey_pitch = object_at(data, "extraction_all_address").get("mesh_cell_um")
+    if sweeps["all_address_sweep"] is not None and (type(survey_pitch) is bool or survey_pitch != 1.0):
+        problems.append("all-address survey measurements require a 1 µm mesh")
     minima = object_at(model, "minimum_with_local_supplies_ma")
     for key, value in sweeps.items():
         if value is not None:

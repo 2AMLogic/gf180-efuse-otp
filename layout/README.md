@@ -791,7 +791,7 @@ compare the meshes and document the superseded run.
 the routing moved with the devices. [program-current.json](program-current.json)
 records a new fixed-address diagnostic on SHA-256
 `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
-The [record](../sim/program-current-routed/records/20261226T064100Z-f6eeac7/record.json)
+The [record](../sim/program-current-routed/records/20261226T091555Z-f6eeac7/record.json)
 includes the freshly extracted network, decks, ngspice 47 output and
 execution provenance. The
 [earlier archive](../sim/program-current-routed/records/20261226T044339Z-f6eeac7/record.json)

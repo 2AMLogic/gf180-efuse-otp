@@ -13,6 +13,7 @@ import math
 import os
 import re
 import sys
+from collections import defaultdict
 from itertools import product
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -75,26 +76,46 @@ def measure(stdout):
     return values
 
 
-def worker_matches(report, name, revision):
-    """Require a pinned PDK stamp from the worker that executed this deck.
-
-    Split reports retain the worker stamp on each shard.
-    """
+def check_worker(report, name, revision, historical):
+    """Check the PDK and effective init on the worker that ran this unit."""
     remote = report.get("environment", {}).get("remote") or {}
     if "shards" in remote:
-        shards = [shard for shard in remote["shards"] if name in shard.get("unit_ids", [])]
+        if not isinstance(remote["shards"], list):
+            raise ValueError("unreadable worker shard list")
+        shards = [shard for shard in remote["shards"] if isinstance(shard, dict)
+                  and isinstance(shard.get("unit_ids"), list) and name in shard["unit_ids"]]
         if len(shards) != 1:
-            return False
-        pdk = shards[0].get("worker_pdk") or {}
-        comparison = shards[0].get("pdk_stamp_comparison") or {}
+            raise ValueError("cannot identify the executing worker shard")
+        worker = shards[0]
+        pdk = worker.get("worker_pdk") or {}
     else:
-        worker = remote.get("worker_environment") or {}
+        worker = remote.get("worker_environment")
+        if not isinstance(worker, dict):
+            raise ValueError("worker PDK does not match the pinned revision (missing worker environment)")
         pdk = worker.get("pdk") or {}
-        comparison = worker.get("pdk_stamp_comparison") or {}
-    return (comparison.get("status") == "match" and pdk.get("variant") == bench.PDK
+    comparison = worker.get("pdk_stamp_comparison") or {}
+    if not (isinstance(comparison, dict) and isinstance(pdk, dict)
+            and comparison.get("status") == "match" and pdk.get("variant") == bench.PDK
             and pdk.get("stamp_scheme") == "sources-sha256"
             and pdk.get("stamp_sha256") == bench.pdk_stamp(revision)
-            and pdk.get("stamp_scope") == "executed" and pdk.get("models_staged") is False)
+            and pdk.get("stamp_scope") == "executed" and pdk.get("models_staged") is False):
+        raise ValueError("worker PDK does not match the pinned revision")
+    if not historical:
+        init = worker.get("ngspice_init")
+        lines = init.get("lines") if isinstance(init, dict) else None
+        # klt can prepend its single-thread pin when units share a worker.
+        if lines not in (bench.NGSPICE_INIT, ["set num_threads=1", *bench.NGSPICE_INIT]):
+            raise ValueError("worker ngspice startup does not match the pinned settings")
+        digest = hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+        if init.get("source") != "request" or init.get("sha256") != f"sha256:{digest}":
+            raise ValueError("worker ngspice startup source or digest disagrees with the request")
+
+
+def require_binding_mesh(network, group):
+    pitch = network.data.get("mesh_cell_um")
+    required = 1.0 if group == "all" else 0.5
+    if type(pitch) not in (int, float) or pitch != required:
+        raise ValueError(f"{group} mesh pitch {pitch!r} µm, binding measurements require {required} µm")
 
 
 def pvt_deck_case(unit):
@@ -119,14 +140,33 @@ class RecordNetworks:
             raise ValueError("control and survey extractions use different streams")
         self.refined = {}
 
+    def refinement(self, addr):
+        """Read the winner's mesh even when the PVT submission was interrupted."""
+        if addr not in self.refined:
+            path = self.directory / f"refined-{addr[0]},{addr[1]}.json"
+            try:
+                network = bench.Extraction.read(path)
+            except FileNotFoundError:
+                network = None
+            except OSError as exc:
+                raise ValueError(f"cannot read {path.name}: {exc.strerror}") from exc
+            if network and (not isinstance(network.data, dict)
+                            or network.data.get("sha256") != self.control.data["sha256"]
+                            or network.data.get("mode") != "address" or network.data.get("address") != list(addr)):
+                raise ValueError(f"{path.name}: refined network has the wrong stream or address")
+            self.refined[addr] = network
+        return self.refined[addr]
+
     def expected_deck(self, group, name):
         """Render the portable deck for this unit from the record's extraction."""
-        if group == "controls" and name == "controls":
+        if group == "controls" and name in probe_record.NAMES:
+            require_binding_mesh(self.control, group)
+            if name == "schematic20":
+                return bench.build_schematic(False, self.control)[0][1]
             addr = ",".join(map(str, self.control.data["address"]))
             return bench.build_controls(self.control, addr, False)[0][1]
-        if group == "controls" and name == "schematic20":
-            return bench.build_schematic(False, self.control)[0][1]
         if group == "all" and self.survey:
+            require_binding_mesh(self.survey, group)
             match = re.fullmatch(r"all_(nom|high)_(source|rail)_c([0-7])", name)
             if match:
                 corner, body, col = match.groups()
@@ -137,13 +177,11 @@ class RecordNetworks:
                     or temp not in bench.PVT_TEMP_C or addr not in ADDRESSES):
                 raise ValueError(f"{name}: unknown PVT stimulus or address")
             address = f"{addr[0]},{addr[1]}"
-            if addr not in self.refined:
-                network = bench.Extraction.read(self.directory / f"refined-{address}.json")
-                if (network.data["sha256"] != self.control.data["sha256"]
-                        or network.data["mode"] != "address" or tuple(network.data["address"]) != addr):
-                    raise ValueError(f"{name}: refined network has the wrong stream or address")
-                self.refined[addr] = network
-            unit, text = bench.pvt_deck(self.refined[addr], address, *pair, process, temp, False)
+            network = self.refinement(addr)
+            if network is None:
+                raise ValueError(f"missing refinement at {address}")
+            require_binding_mesh(network, group)
+            unit, text = bench.pvt_deck(network, address, *pair, process, temp, False)
             if unit == name:
                 return text
         raise ValueError(f"{group}/{name}: no matching bench unit")
@@ -160,20 +198,55 @@ OLD_CONTROL_HASHES = {
 }
 
 
-def fleet_measurements(name, deck, output, stdout_sha):
-    if stdout_sha is not None and hashlib.sha256(output).hexdigest() != stdout_sha:
-        raise ValueError(f"{name}: stdout_sha256 disagrees with collected output")
-    stdout = output.decode()
+def simulator_measurements(deck, stdout):
     # ngspice lowercases and echoes the circuit title, including the
     # generated identity, and prints the temperature used for this analysis.
     title = deck.partition(b"\n")[0].decode().lower()
     if re.findall(r"^Circuit: (.*)$", stdout, re.MULTILINE) != [title]:
-        raise ValueError(f"{name}: simulator circuit title disagrees with the expected deck")
+        raise ValueError("simulator circuit title disagrees with the expected deck")
     temp = float(re.search(rb"^\.temp (\S+)$", deck, re.MULTILINE)[1])
     measured = re.findall(r"^Doing analysis at TEMP = (\S+) and TNOM =", stdout, re.MULTILINE)
     if len(measured) != 1 or float(measured[0]) != temp:
-        raise ValueError(f"{name}: simulator temperature disagrees with the expected deck")
-    return measure(stdout)
+        raise ValueError("simulator temperature disagrees with the expected deck")
+    # ngspice prints its timing statistics after the last measurement. EOF
+    # mid-table can leave a parseable but truncated final numeric value.
+    table, end, _ = stdout.partition("\nTotal analysis time (seconds) =")
+    if not end:
+        raise ValueError("incomplete simulator measurement table")
+    return measure(table)
+
+
+def unit_measurements(unit, entry, report, report_path, request_dir, networks, revision, historical):
+    group = request_dir.name
+    name = unit["id"]
+    filename = entry["deck"]
+    if filename != f"{name}.spice" or Path(filename).name != filename or unit.get("deck") != filename:
+        raise ValueError("deck filename disagrees with request")
+    if not historical and (entry.get("inputs") or entry.get("includes")):
+        raise ValueError("unexpected staged inputs in the deck request")
+    deck = (request_dir / filename).read_bytes()
+    actual = hashlib.sha256(deck).hexdigest()
+    if unit.get("deck_sha256") != actual:
+        raise ValueError(f"deck_sha256 disagrees with {filename}")
+    stdout_sha = unit.get("stdout_sha256")
+    if historical:
+        if group != "controls" or networks.control.sha256 != OLD_NETWORK_SHA or name not in OLD_CONTROL_HASHES:
+            raise ValueError("unknown historical extraction or unit")
+        expected_deck_sha, stdout_sha = OLD_CONTROL_HASHES[name]
+        if actual != expected_deck_sha:
+            raise ValueError("historical deck hash disagrees with archive")
+    elif deck != networks.expected_deck(group, name).encode():
+        raise ValueError("deck source or stimulus disagrees with the generated bench")
+    check_worker(report, name, revision, historical)
+    if unit.get("stdout") != f"{name}/stdout.bin":
+        raise ValueError("unexpected stdout path")
+    output = (report_path.parent / unit["stdout"]).read_bytes()
+    if stdout_sha is not None and hashlib.sha256(output).hexdigest() != stdout_sha:
+        raise ValueError("stdout_sha256 disagrees with collected output")
+    stdout = output.decode()
+    if not historical and stdout.splitlines().count(bench.INIT_MARKER) != 1:
+        raise ValueError("simulator output does not confirm the pinned ngspice startup")
+    return simulator_measurements(deck, stdout)
 
 
 def member_decks(rec, member, env, missing, revision, networks, historical):
@@ -185,12 +258,17 @@ def member_decks(rec, member, env, missing, revision, networks, historical):
     # klt may record absolute paths on the submitter, or repo-relative ones.
     # All generated requests live immediately under their group in this record.
     request_dir = rec / group
-    entries = load(request_dir / request.name)["decks"]
-    expected = {entry["id"]: entry["deck"] for entry in entries}
+    submitted = load(request_dir / request.name)
+    entries = submitted["decks"]
+    expected = {entry["id"]: entry for entry in entries}
     if len(expected) != len(entries):
         raise ValueError(f"duplicate deck ID in {request.name}")
     if not member.get("report"):
         missing.extend(expected)
+        return {}
+    options = submitted.get("options")
+    if not historical and (not isinstance(options, dict) or options.get("ngspice_init") != bench.NGSPICE_INIT):
+        missing.extend(f"{name}/request does not pin ngspice startup" for name in expected)
         return {}
     path = Path(member["report"])
     if "sets" not in path.parts or ".." in path.parts or path.name != "report.json":
@@ -199,8 +277,8 @@ def member_decks(rec, member, env, missing, revision, networks, historical):
     sets_root = next(parent for parent in path.parents if parent.name == "sets")
     report_path = rec / "sets" / path.relative_to(sets_root)
     report = read_collection(report_path, "units")
-    if report is None or any(not isinstance(unit, dict) or not isinstance(unit.get("id"), str)
-                             or not isinstance(unit.get("status"), str) for unit in report["units"]):
+    if (report is None or not isinstance(report.get("environment", {}), dict)
+            or not isinstance(report.get("environment", {}).get("remote") or {}, dict)):
         missing.append(f"{group}/{request.name}: unreadable member report")
         missing.extend(expected)
         return {}
@@ -210,44 +288,33 @@ def member_decks(rec, member, env, missing, revision, networks, historical):
     if status != "pass":
         missing.append(f"{group}/{request.name}")
     bench_record.collect_env(report, env["backends"], env["jobs"], env["engines"])
-    found = {}
+    reported = defaultdict(list)
     for unit in report["units"]:
+        if not isinstance(unit, dict) or not isinstance(unit.get("id"), str):
+            missing.append(f"{group}/{request.name}: unreadable unit entry")
+            continue
         name = unit["id"]
         if name not in expected:
-            raise ValueError(f"unexpected or duplicate deck {name} in {request.name}")
-        filename = expected.pop(name)
-        if unit["status"] != "pass":
+            missing.append(f"{group}/{request.name}: unexpected deck {name}")
+            continue
+        reported[name].append(unit)
+    found = {}
+    for name, entry in expected.items():
+        matches = reported[name]
+        if len(matches) != 1:
+            missing.append(f"{name}/duplicate unit reports" if matches else name)
+            continue
+        unit = matches[0]
+        if unit.get("status") != "pass" or unit.get("exit_code", 0) != 0 or unit.get("timed_out"):
             missing.append(name)
             continue
-        if filename != f"{name}.spice" or Path(filename).name != filename or unit.get("deck") != filename:
-            raise ValueError(f"{request.name}/{name}: deck filename disagrees with request")
-        deck = (request_dir / filename).read_bytes()
-        actual = hashlib.sha256(deck).hexdigest()
-        if unit.get("deck_sha256") != actual:
-            raise ValueError(f"{request.name}/{name}: deck_sha256 disagrees with {filename}")
-        stdout_sha = unit.get("stdout_sha256")
-        if historical:
-            if group != "controls" or networks.control.sha256 != OLD_NETWORK_SHA or name not in OLD_CONTROL_HASHES:
-                raise ValueError(f"{name}: unknown historical extraction or unit")
-            expected_deck_sha, stdout_sha = OLD_CONTROL_HASHES[name]
-            if actual != expected_deck_sha:
-                raise ValueError(f"{name}: historical deck hash disagrees with archive")
-        elif deck != networks.expected_deck(group, name).encode():
-            raise ValueError(f"{group}/{name}: deck source or stimulus disagrees with the generated bench")
-        if not worker_matches(report, name, revision):
-            missing.append(f"{name}/worker PDK does not match the pinned revision")
-            continue
-        stdout = Path(unit.get("stdout") or "")
-        if stdout.parent != Path(name):
-            raise ValueError(f"{name}: unexpected stdout path {stdout}")
-        log = report_path.parent / stdout
         try:
-            output = log.read_bytes()
-        except OSError:
-            missing.append(f"{name}/missing stdout")
-            continue
-        found[name] = fleet_measurements(name, deck, output, stdout_sha)
-    missing.extend(expected)
+            found[name] = unit_measurements(unit, entry, report, report_path, request_dir,
+                                            networks, revision, historical)
+        except OSError as exc:
+            missing.append(f"{name}/cannot read {Path(exc.filename).name}: {exc.strerror}")
+        except ValueError as exc:
+            missing.append(f"{name}/{exc}")
     return found
 
 
@@ -312,7 +379,8 @@ def cases(unit, meas, expected_vdd, missing, *, historical=False):
     """Only complete instances with the column driven to their VDD33 count."""
     unexpected = {k[2:] for k in meas if k.startswith("i_")} - expected_vdd.keys()
     if unexpected:
-        raise ValueError(f"{unit}: unexpected cases {sorted(unexpected)}")
+        missing.append(f"{unit}/unexpected cases {sorted(unexpected)}")
+        return
     nodes = list(bench.SELECTED_NODES)
     if historical:
         nodes.remove("col_sel")  # read-only replay of the superseded floating-column controls
@@ -461,17 +529,26 @@ def summarize(rec, envelopes, args, submission_errors=()):
         if envelopes:
             raise ValueError("local probes and fleet submissions must be recorded separately")
         version, logs, provenance_hash = probe_record.read(
-            rec, control, args.pdk_rev, archive=getattr(args, "read", False))
+            rec, control, args.pdk_rev, missing, archive=getattr(args, "read", False))
         if getattr(args, "ngspice", None) not in (None, version):
             raise ValueError("standalone probe engine version disagrees with execution provenance")
-        for name, (rc, stdout, stderr) in logs.items():
+        for name, (rc, stdout, stderr, deck) in logs.items():
             if rc:
                 missing.append(f"{name}/ngspice exited {rc}")
                 continue
             if re.search(r"singular matrix|error|failed", stderr, re.I):
                 missing.append(f"{name}/ngspice reported a diagnostic on stderr")
                 continue
-            decks[name] = measure(stdout)
+            try:
+                if deck is None:  # hash-pinned historical archive
+                    require_binding_mesh(networks.control, "controls")
+                    decks[name] = measure(stdout)
+                else:
+                    if deck != networks.expected_deck("controls", name).encode():
+                        raise ValueError("probe deck disagrees with its extracted network and bench")
+                    decks[name] = simulator_measurements(deck, stdout)
+            except ValueError as exc:
+                missing.append(f"{name}/{exc}")
         env["engines"].add(version)
         env["backends"].add(json.dumps({"mode": "local control probes"}))
     if historical:
@@ -528,6 +605,14 @@ def summarize(rec, envelopes, args, submission_errors=()):
                     grid_status = "address differs from survey minimum" if full else "survey incomplete"
                 net = networks.refined[addr].data
                 info["refined_network"] = net["networks"][corner][f"{addr[0]},{addr[1]}"]
+            addr = grid_addresses.get(pair, winner)
+            if addr is not None:
+                try:
+                    refinement = networks.refinement(addr)
+                    if refinement:
+                        info["refined_mesh_cell_um"] = refinement.data.get("mesh_cell_um")
+                except ValueError as exc:
+                    missing.append(f"{key}/{exc}")
             if info:
                 result["by_body_connection"][body] = info
             coverage[key] = {"all_address_sweep": address_status, "worst_address_135_point_grid": grid_status}
@@ -590,7 +675,7 @@ def summarize(rec, envelopes, args, submission_errors=()):
         "ngspice_version": next(iter(env["engines"])) if len(env["engines"]) == 1 else sorted(env["engines"]),
         "klt_version": None if probe else args.klt,
         "record": str(rec.relative_to(args.root)) if args.root else str(rec),
-        "extraction": {k: control[k] for k in ("mesh_cell_um", "nodes", "mesher", "via_cuts_in_stream",
+        "extraction": {k: control.get(k) for k in ("mesh_cell_um", "nodes", "mesher", "via_cuts_in_stream",
                                                "coefficients_ohm", "coefficient_source", "probe_um",
                                                "terminal_contacts", "local_taps_um")},
         "body_connections": BODY_TEXT,
@@ -616,7 +701,7 @@ def summarize(rec, envelopes, args, submission_errors=()):
     if probe and provenance_hash is not None:
         out["probe_provenance_sha256"] = provenance_hash
     if allnet:
-        out["extraction_all_address"] = {k: allnet[k] for k in ("mesh_cell_um", "nodes")}
+        out["extraction_all_address"] = {"mesh_cell_um": allnet.get("mesh_cell_um"), "nodes": allnet["nodes"]}
     return out, env
 
 
@@ -715,7 +800,10 @@ def main(argv=None):
     ap.add_argument("--controls-only", action="store_true", help="require only the control cases for success")
     ap.add_argument("--replace-diagnostic", action="store_true",
                     help="allow a same-stream diagnostic to supersede more cases or a lower minimum")
-    ap.add_argument("--read", action="store_true", help="recompute a saved record on stdout without writing")
+    replay = ap.add_mutually_exclusive_group()
+    replay.add_argument("--read", action="store_true", help="replay a saved record, including historical archives")
+    replay.add_argument("--verify", action="store_true",
+                        help="replay a saved record for publication with current evidence requirements")
     ap.add_argument("--root", default=".", help="repository root, for a repo-relative record path")
     ap.add_argument("--probe", action="store_true", help="read standalone control probes")
     ap.add_argument("--ngspice", help="optional cross-check of the captured standalone engine version")
@@ -729,9 +817,9 @@ def main(argv=None):
     if not rec.is_relative_to(root):
         ap.error("the record must live inside the repository")
     paths, envelopes, submission_errors = read_submissions(rec, args.set_report)
-    if args.read:
+    if args.read or args.verify:
         if args.select or args.write:
-            ap.error("--read cannot write a selection or a result")
+            ap.error("replay cannot write a selection or a result")
         saved = load(rec / "record.json")
         args.pdk_rev = saved["pdk_revision"]
         if args.pdk_rev != bench.PDK_REVISION:
@@ -743,6 +831,10 @@ def main(argv=None):
         out, _ = summarize(rec, envelopes, args, submission_errors)
         if args.probe and out.get("probe_provenance_sha256") != saved.get("result", {}).get("probe_provenance_sha256"):
             raise ValueError("standalone probe manifest disagrees with the saved record")
+        if args.verify and (saved.get("result") != out or saved.get("complete") is not out["complete"]):
+            detail = next(iter(out["missing_units"]), None)
+            message = "recorded result or coverage disagrees with replay"
+            ap.error(f"{message}: {detail}" if detail else message)
         print(json.dumps(out, indent=2))
         return
     if args.select:

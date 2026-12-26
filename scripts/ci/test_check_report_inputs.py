@@ -75,12 +75,13 @@ def passing_current(complete=True):
                 bodies[body] = {"all_address_cases": 256, "all_address_passing": 256,
                                 "all_address_minimum_ma": 10.1,
                                 "all_address_worst": address, "grid_address": address,
-                                "refined_address_is_sweep_worst": True,
+                                "refined_address_is_sweep_worst": True, "refined_mesh_cell_um": 0.5,
                                 "worst_address_program_grid": {
                                     fuse: {"cases": 45, "passing": 45, "minimum_current_ma": 10.2}
                                     for fuse in ("140", "200", "260")}}
         results[corner] = {"by_body_connection": bodies}
     return {"driver_supply_model": model, "complete": complete, "coverage": coverage,
+            "extraction": {"mesh_cell_um": 0.5}, "extraction_all_address": {"mesh_cell_um": 1.0},
             "results": results, "missing_units": [], "controls": {"driver_supply_effect_ma": effects,
                 "schematic_20ohm_route_ma": 10.87, "undersized_4um_select_local_supplies_ma": widths}}
 
@@ -320,6 +321,19 @@ class Test(unittest.TestCase):
                 body["worst_address_program_grid"]["260"]["minimum_current_ma"] = bad
                 self.assertIn("minimum_current_ma must be a finite current",
                               "\n".join(cri.driver_supply_problems(data)))
+
+    def test_binding_measurements_require_the_documented_mesh_pitches(self):
+        data = passing_current()
+        rail = data["results"]["high"]["by_body_connection"]["rail"]
+        for group, key, value, error in (
+                (data["extraction"], "mesh_cell_um", 2, "fixed control measurements require"),
+                (data["extraction_all_address"], "mesh_cell_um", True, "survey measurements require"),
+                (rail, "refined_mesh_cell_um", 1.0, "refined_mesh_cell_um must be 0.5")):
+            with self.subTest(error=error):
+                previous = group[key]
+                group[key] = value
+                self.assertIn(error, "\n".join(cri.driver_supply_problems(data)))
+                group[key] = previous
 
     def test_program_current_allows_only_unrun_sweep_nulls(self):
         data = passing_current(complete=False)

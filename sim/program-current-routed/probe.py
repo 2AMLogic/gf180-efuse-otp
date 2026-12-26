@@ -17,6 +17,10 @@ import bench
 
 NAMES = ("controls", "schematic20")
 MANIFEST = "probes/provenance.json"
+COMMAND = ["ngspice", "-n", "-b"]
+# This immutable manifest predates the -n pin. Only archival replay accepts it.
+PRE_PIN_RECORD = "20261226T064100Z-f6eeac7"
+PRE_PIN_MANIFEST_SHA = "2c3b016d21e3018540bc3d0b5e71a9498a88cc0b57118b6f60eee989a503322d"
 
 # The first delivered probe predates execution manifests. Preserve read-only
 # access to those exact archived bytes; this is an archive integrity check,
@@ -71,12 +75,13 @@ def execute(rec, gds, pdk_root, revision):
     if not match:
         raise ValueError("cannot identify the standalone ngspice version")
     engine = match.group(1)
-    manifest = {"schema_version": 1, "stream_sha256": stream, "network_sha256": source.sha256,
+    manifest = {"schema_version": 2, "ngspice_argv": COMMAND,
+                "stream_sha256": stream, "network_sha256": source.sha256,
                 "pdk_revision": revision, "pdk_root": str(pdk_root), "ngspice_version": engine, "units": {}}
     (rec / "probes").mkdir()
     for name, deck in decks.items():
         executed = expand(deck, pdk_root)
-        run = subprocess.run(["ngspice", "-b"], input=executed, capture_output=True)
+        run = subprocess.run(COMMAND, input=executed, capture_output=True)
         (rec / "probes" / f"{name}.stdout").write_bytes(run.stdout)
         (rec / "probes" / f"{name}.stderr").write_bytes(run.stderr)
         manifest["units"][name] = {"deck_sha256": digest(deck), "executed_deck_sha256": digest(executed),
@@ -85,7 +90,7 @@ def execute(rec, gds, pdk_root, revision):
     (rec / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-def read(rec, network, revision, *, archive=False):
+def read(rec, network, revision, missing, *, archive=False):
     """Check every input/output identity before exposing any measurements."""
     path = rec / MANIFEST
     if not path.is_file():
@@ -96,11 +101,14 @@ def read(rec, network, revision, *, archive=False):
                 raise ValueError(f"legacy probe archive identity mismatch: {filename}")
         print("Reading the original probe archive without an execution manifest.", file=sys.stderr)
         logs = {name: (0, (rec / "probes" / f"{name}.stdout").read_text(),
-                       (rec / "probes" / f"{name}.stderr").read_text()) for name in NAMES}
+                       (rec / "probes" / f"{name}.stderr").read_text(), None) for name in NAMES}
         return "47", logs, None
     manifest_bytes = path.read_bytes()
     manifest = json.loads(manifest_bytes)
-    if (manifest["schema_version"] != 1 or manifest["stream_sha256"] != network["sha256"]
+    pinned = manifest.get("schema_version") == 2 and manifest.get("ngspice_argv") == COMMAND
+    if not pinned and not (archive and rec.name == PRE_PIN_RECORD and digest(manifest_bytes) == PRE_PIN_MANIFEST_SHA):
+        raise ValueError("standalone probes require pinned ngspice startup in the execution manifest")
+    if (manifest["stream_sha256"] != network["sha256"]
             or manifest["network_sha256"] != digest((rec / "networks/worst.json").read_bytes())
             or manifest["pdk_revision"] != revision or set(manifest["units"]) != set(NAMES)):
         raise ValueError("standalone probe provenance disagrees with the stream, network or PDK")
@@ -108,15 +116,24 @@ def read(rec, network, revision, *, archive=False):
     for name in NAMES:
         unit = manifest["units"][name]
         deck = (rec / "controls" / f"{name}.spice").read_bytes()
-        stdout = (rec / "probes" / f"{name}.stdout").read_bytes()
-        stderr = (rec / "probes" / f"{name}.stderr").read_bytes()
-        for field, content in (("deck_sha256", deck), ("executed_deck_sha256", expand(deck, manifest["pdk_root"])),
-                               ("stdout_sha256", stdout), ("stderr_sha256", stderr)):
+        for field, content in (("deck_sha256", deck), ("executed_deck_sha256", expand(deck, manifest["pdk_root"]))):
             if unit[field] != digest(content):
                 raise ValueError(f"{name}: probe {field} disagrees with executed record")
-        if type(unit["exit_code"]) is not int:
-            raise ValueError(f"{name}: invalid probe exit code")
-        logs[name] = unit["exit_code"], stdout.decode(), stderr.decode()
+        try:
+            streams = []
+            for channel in ("stdout", "stderr"):
+                raw = (rec / "probes" / f"{name}.{channel}").read_bytes()
+                if unit.get(f"{channel}_sha256") != digest(raw):
+                    raise ValueError(f"probe {channel}_sha256 disagrees with executed record")
+                streams.append(raw.decode())
+            if type(unit.get("exit_code")) is not int:
+                raise ValueError("invalid probe exit code")
+            stdout, stderr = streams
+            logs[name] = (unit["exit_code"], stdout, stderr, deck if pinned else None)
+        except OSError as exc:
+            missing.append(f"{name}/cannot read {Path(exc.filename).name}: {exc.strerror}")
+        except ValueError as exc:
+            missing.append(f"{name}/{exc}")
     return manifest["ngspice_version"], logs, digest(manifest_bytes)
 
 

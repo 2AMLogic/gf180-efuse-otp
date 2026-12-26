@@ -246,6 +246,10 @@ def build_schematic(local, network=None):
 
 MEMBER_DECKS = 4      # decks per batch member: small jobs fit the fleet's
 DECK_TIMEOUT_S = 300  # shared vCPU budget (#407); a 32-address deck takes ~1 min
+# A nonempty request creates a unit-local .spiceinit, shadowing the worker's
+# home file. Its echo in stdout confirms ngspice actually read that file.
+INIT_MARKER = "routed-program-current default ngspice settings"
+NGSPICE_INIT = [f"echo {INIT_MARKER}"]
 
 
 def pdk_stamp(revision):
@@ -268,7 +272,8 @@ def write_request(decks, out, stem):
         request = {"backend": "batch",
                    "models": {"pdk": PDK, "pdk_expect": {"stamp_sha256": pdk_stamp(PDK_REVISION)}},
                    "decks": entries[start:start + MEMBER_DECKS],
-                   "options": {"timeout_s": DECK_TIMEOUT_S, "max_workers": 2, "require_pdk_match": True},
+                   "options": {"timeout_s": DECK_TIMEOUT_S, "max_workers": 2, "require_pdk_match": True,
+                               "ngspice_init": NGSPICE_INIT},
                    "batch": {"capacity_wait_s": 600}}
         member = out / f"{stem}.part{n:02d}.request.json"
         member.write_text(json.dumps(request, indent=1) + "\n")
