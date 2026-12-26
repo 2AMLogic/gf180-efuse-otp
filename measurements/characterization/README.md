@@ -51,7 +51,7 @@ Clock target is decision 0006, `Status: ratified` (10 MHz, 100 ns period). The
 
 Fmax, worst setup and hold slack come from `klt sta` on the routed DEF
 (`geometry_source: routed`, `clock_mode: ideal`, no SPEF: wire parasitics are
-estimated by the engine). Source: `sim/controller-sta/sta-100ns.ddba55a3.report.json`
+estimated by the engine). Source: `sim/controller-sta/sta-100ns.e8d7a641.report.json`
 (`corners[]`).
 
 | Corner | Fmax (MHz) | Setup slack @ 100 ns (ns) | Hold slack (ns) | Estimated power (mW) |
@@ -60,13 +60,13 @@ estimated by the engine). Source: `sim/controller-sta/sta-100ns.ddba55a3.report.
 | ss_125C_3v00 | 89.0309 | 88.7679 | 2.30944 | 0.2968 |
 | tt_025C_3v30 | 181.228 | 94.4821 | 1.13542 | 0.3548 |
 | ff_n40C_3v60 | 316.613 | 96.8416 | 0.64285 | 0.4288 |
-| ff_125C_3v60 | 215.51 | 95.3598 | 0.90653 | 0.4577 |
+| ff_125C_3v60 | 215.51 | 95.3598 | 0.90653 | 0.4576 |
 
 - **Power is an estimate, not a switching-activity result.** Basis in the
   report: `activity_source: engine_default`, `parasitics: estimate_only`. It
   says nothing about worst-case or measured power. Post-layout re-runs: #61.
 - **Slowest corner:** `ss_125C_3v00`, Fmax 89.0309 MHz. At the 10 ns case the same
-  corner fails setup (-1.23 ns, `sim/controller-sta/sta-10ns.report.json`;
+  corner fails setup (-1.23 ns, `sim/controller-sta/sta-10ns.e8d7a641.report.json`;
   `sta/README.md`); that is headroom beyond decision 0006's 10 MHz, not a failure
   against a requirement while 0006 stands.
 - **Corner coverage gap.** Decision 0005 asks for `typical/ff/ss/fs/sf` x
@@ -74,8 +74,8 @@ estimated by the engine). Source: `sim/controller-sta/sta-100ns.ddba55a3.report.
   `tt` at -40/125 C, no `ss`/`ff` at 25 C, and brackets 3.3 V at 3.00/3.60 V. The
   five corners above are the coverage; the rest is a gap, not a pass
   (`sta/README.md`).
-- **Area** (`layout/pnr-report.json`): die 27342.3 um^2, core 20468 um^2,
-  utilization 46.2248 %.
+- **Area** (`layout/pnr-report.json`): die 26518.5 um^2, core 19515.3 um^2,
+  utilization 46.8391 %.
 
 ## Rows with no record yet
 

@@ -26,6 +26,7 @@ import klayout.db as kdb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_die_top as gdt
 import order_gds
+import route_die_top as rdt
 
 ROOT = Path(__file__).resolve().parents[1]
 PINMAP_PATH = ROOT / "layout" / "die_top_pinmap.json"
@@ -182,7 +183,7 @@ class PinmapAndChecksTests(unittest.TestCase):
         outline = (0.0, 0.0, 1936.0, 2531.0)
         core = (442.0, 442.0, 1494.0, 2089.0)
         gdt.check_box_contained((26.0, 26.0, 1910.0, 2505.0), outline, "ring")
-        gdt.check_box_contained((799.11, 1238.0, 1089.42, 1401.84), core, "array")
+        gdt.check_box_contained((799.14, 1238.0, 1088.36, 1401.84), core, "array")
         with self.assertRaisesRegex(ValueError, "outside"):
             gdt.check_box_contained(
                 (-1.0, 26.0, 100.0, 100.0), outline, "left_overflow"
@@ -280,6 +281,42 @@ class PinmapAndChecksTests(unittest.TestCase):
             gdt.oriented_placement(cell, "FN", (0.0, 0.0))
 
 
+class ArrayAccessTests(unittest.TestCase):
+    """route_array_pin taps the array on existing metal at ARRAY_ACCESS, the
+    coordinates of the array as routed. require_metal_under refuses an access
+    whose via is not wholly on that metal: the col_sel lanes stepped 0.03 um
+    west when the array was re-routed (#581), and a via3 on the old
+    coordinate hung 0.01 um off its lane."""
+
+    def _array(self):
+        ly = kdb.Layout()
+        ly.dbu = 0.001
+        array = ly.create_cell(rdt.ARRAY)
+        array.shapes(ly.layer(rdt.METAL[3], 0)).insert(
+            kdb.DBox(36.13, -24.4, 36.43, -7.06).to_itype(ly.dbu))
+        parent = ly.create_cell("die_top")
+        return parent.insert(kdb.CellInstArray(array.cell_index(), kdb.Trans())), ly
+
+    def test_the_committed_accesses_are_wholly_on_the_committed_array(self):
+        """Every ARRAY_ACCESS entry on the committed 2 x 2 stream."""
+        ly = kdb.Layout()
+        ly.read(str(ROOT / "layout" / "variant-2x2" / "efuse_otp_array.gds"))
+        # the stream's own top, instanced at the origin as the die holds it
+        holder = ly.create_cell("die_top")
+        array = holder.insert(kdb.CellInstArray(ly.cell(rdt.ARRAY).cell_index(), kdb.Trans()))
+        for name, (level, lx, ly_c) in rdt.ARRAY_ACCESS.items():
+            rdt.require_metal_under(array, level, lx, ly_c, name)
+
+    def test_an_access_wholly_on_the_metal_passes(self):
+        array, ly = self._array()
+        rdt.require_metal_under(array, 3, 36.28, -22.0, "col_sel[1]")
+
+    def test_an_access_hanging_off_the_metal_is_refused(self):
+        array, ly = self._array()
+        with self.assertRaisesRegex(ValueError, "col_sel\\[1\\]: access at \\(36.31, -22.0\\) is not wholly"):
+            rdt.require_metal_under(array, 3, 36.31, -22.0, "col_sel[1]")
+
+
 class ProgramCapacityTests(unittest.TestCase):
     def setUp(self):
         self.pinmap = gdt.load_pinmap(PINMAP_PATH)
@@ -330,10 +367,17 @@ class ProgramCapacityTests(unittest.TestCase):
 
     def shift_array_tap(self, local_y):
         # Replace the last bend of the 18 µm trunk. Its end face now abuts
-        # the array bus at x = 1025.71 µm, with the shared width set by y.
+        # the east face of the array's south vprog bus (x = 1025.14 µm on the
+        # committed die), with the shared width set by y. The face is read
+        # from the committed array: #581 re-routed the array and moved it
+        # 0.57 µm west, which a pinned coordinate silently left unbutted.
         self.remove_box(46, 990, 1240, 1140, 1290)
         array = gdt.routing.instances(self.top, self.pinmap)[gdt.routing.ARRAY]
-        tap = array.dtrans * kdb.DPoint(214.71, local_y)
+        band = kdb.Region(kdb.DBox(-30, -114, 400, -94).to_itype(self.layout.dbu))
+        bus = kdb.Region(array.cell.begin_shapes_rec(self.layout.layer(46, 0))).merged().interacting(band)
+        self.assertEqual(bus.count(), 1, "the array's south vprog bus, alone in its band")
+        east_face_um = bus.bbox().right * self.layout.dbu
+        tap = array.dtrans * kdb.DPoint(east_face_um + 9.0, local_y)  # 9 um: half the trunk width, its end cap
         east = array.dbbox().right + 40
         gdt.routing.Wiring(self.top).wire(
             4, 18, (east, 1290), (east, tap.y), (tap.x, tap.y)

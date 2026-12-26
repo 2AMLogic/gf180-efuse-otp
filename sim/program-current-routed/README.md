@@ -1,33 +1,86 @@
 # Routed program-current replay (#407)
 
-Reproduces, from the committed `layout/efuse_otp_array.gds`, the selected
-program-current result with the gate drivers' supplies taken at their routed
-local taps, and writes the append-only record that
-`layout/program-current.json` summarizes.
+Run from the repository root with the PDK pinned in `sim/pdk.json`, uv,
+Python 3, jq and a fleet-capable klt. The batch dry run was validated with
+`klayout-tools==0.10.10`. The local probes use ngspice 47.
 
-    bash sim/program-current-routed/run.sh [--dry-run]
+| Command | Scope |
+| --- | --- |
+| `bash sim/program-current-routed/run.sh` | Fleet controls, all-address survey and PVT grid selected from the survey |
+| `bash sim/program-current-routed/run.sh --controls-only` | Fleet controls only, independent of the grid jobs |
+| `bash sim/program-current-routed/run.sh --probe-controls` | Standalone ngspice control probes and preparation of the survey decks |
+| `bash sim/program-current-routed/run.sh --controls-only --probe-controls` | Standalone ngspice controls with just the single-address extraction |
+| `bash sim/program-current-routed/run.sh --dry-run` | Validate the initial requests without submitting them |
 
-| Step | File | What it does |
-| --- | --- | --- |
-| 1 | `extract.py` | Linear 2-D sheet conductance on the connected M1-M5 metal, a finite resistor per physical via cut and per device contact, reduced (Schur complement) to one multiport network per selected address plus the row and column driver's VPROG/VSS taps. Grid-clipped sheets, GEOS constrained Delaunay triangles (no non-free mesher). Coefficients from the PDK Magic tech file's layer-resistance table. |
-| 2 | `bench.py` | Inserts the networks into the archived selected-state bench (`sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir`): `Xrd`/`Xcd` on the solved local taps (`local`) or on the external pins (`ideal`, a control), each program PMOS and the select NMOS body on its own source (`source`) or on the rail (`rail`). |
-| 3 | `klt sim --batch-set` | Runs the deck lists on the batch fleet only. |
-| 4 | `summarize.py` | Reads every current from the fleet's deck logs into `records/<stamp>-<pdk>/record.json` and `layout/program-current.json`; refuses a partial set. |
+The survey and PVT grids run only on the batch fleet. The standalone probes
+are an explicit diagnostic. A failed submission exits nonzero. Each run
+writes a new record under `records/<stamp>-<pdk>/` and publishes the measured
+result in `layout/program-current.json`. The dry run uses temporary files.
 
-Deck groups per record: `all/` (256 addresses x 2 interconnect corners x 2
-body connections, local supplies, binding stimulus), `pvt/` (the worst address
-over the 135-point PVT/fuse grid, per corner and body connection),
-`controls/` (at the worst address and binding stimulus: local vs external-pin
-driver supplies for every corner and body connection, the 4 um select negative
-control, and the archived lumped 20 ohm schematic circuit).
+## Selection and coverage
 
-## Record 20261225T222900Z-f6eeac7
+1. `extract.py` checks the GDS through the run script's SHA-256 gate. It
+   meshes M1–M5 with grid-clipped GEOS triangles, stamps every via and
+   device contact once, and eliminates unused ports at zero current.
+   `networks/worst.json` holds the fixed comparison address (31, 7) at
+   0.5 µm pitch. `networks/all.json` holds the 256-address survey at 1 µm.
+2. `bench.py` uses the selected-state bench from
+   `sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir`.
+   It drives both selects from VDD33 and terminates the sense node with
+   1 GΩ. The controls compare local and external driver supplies, a 4 µm
+   select and the schematic 20 Ω route. The survey uses local supplies
+   for both interconnect corners and body connections.
+3. `summarize.py --select` checks all 256 distinct addresses for each
+   corner and body connection. It writes `networks/selection.json` from
+   the measured minima. The runner refines each distinct winner at 0.5 µm
+   and generates the 135-point PVT/fuse grid for each pair. Each deck ID
+   includes its physical address.
+4. The summary reads the member reports and stdout under the record's own
+   `sets/` tree. It retains measured minima from completed groups and
+   reports partial or missing coverage separately. An absent sweep has a
+   null minimum. A grid at a different address is marked unverified. A2
+   requires at least 10 mA with local driver supplies and full coverage.
+   The limiting case, voltages and margin come from the same measurement.
 
-Stream `40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`.
-The `controls` member ran on the fleet; the `all` and `pvt` deck lists were
-submitted twice and the fleet launched none of them within the 600 s capacity
-wait (`batch_no_capacity`), so the record carries their extractions and decks
-but no sweep currents. The first submission also predates a deck fix (the
-address instances named a subcircuit that was not defined); the committed decks
-are the fixed ones, validated one deck at a time locally as a syntax probe.
-Rerun `run.sh` to complete the sweeps.
+To recompute a saved summary without writing files or needing the PDK, run
+
+    python3 -I sim/program-current-routed/summarize.py sim/program-current-routed/records/20261226T044339Z-f6eeac7 --read
+
+## Delivered stream
+
+[20261226T044339Z-f6eeac7](records/20261226T044339Z-f6eeac7/record.json)
+covers the #581 stream
+`1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
+The standalone controls measured **9.98459 mA** with local supplies,
+high interconnect and rail-tied bodies, 15.41 µA below A2. The external
+supply control measured 10.0378 mA. The 4 µm select drew 1.04143 mA.
+All selected columns measured 2.97 V and the 20 Ω circuit reproduced
+10.8722 mA. The survey decks are prepared. The two grids remain open.
+
+At row 31, column 7, high interconnect and 1 µm pitch, the all-address
+VSS-to-select section measured 11.757072 Ω. The standalone extraction
+at the same pitch measured 11.757073 Ω.
+
+## Historical stream
+
+[20261225T222900Z-f6eeac7](records/20261225T222900Z-f6eeac7/record.json)
+preserves the original fleet run on
+`40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`.
+Its control logs show a singular matrix at `col_sel`. The fleet never
+launched the grids. The archived 9.98153 mA reading and the survey decks
+from that run are superseded.
+
+With the column driven, the standalone replay on the same stream gave
+10.0494 mA with source-tied bodies and 9.98294 mA with rail-tied bodies
+at high interconnect. The [#422 reference](../../layout/program-current.40f7f4cd.json)
+gave 10.0433 and 9.97635 mA respectively. The corrected rail-tied replay
+is 6.59 µA higher. The grid-clipped mesh gives 8.42227 Ω for fuse-out to
+select drain and 11.885013 Ω for VSS to select source, compared with
+8.47127 Ω and 12.04665 Ω on the reference mesh. Refining from 1 µm to
+0.5 µm brings both sections closer to the reference. At 1 µm, the corrected
+all-address and standalone return sections were 11.771350 and 11.771351 Ω.
+
+## Regression checks
+
+    python3 -I sim/program-current-routed/test_summarize.py
+    uv run --no-project --with klayout==0.30.14 --with shapely==2.2.0 --with scipy==1.18.1 python -I sim/program-current-routed/test_extract.py

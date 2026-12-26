@@ -5,7 +5,7 @@
 #   signoff/item2-analog.attest.json  analog,  binds layout/efuse_otp_array.gds
 # Each carries a regeneration claim naming its generator (echoed, never run by
 # the grader). The digital claim is a geometry digest, so GDS write times do not
-# matter; it is the `geometry_digest` of `klt stats --format json`, read below.
+# matter; it is the `geometry_digest` of `klt stats --geometry-digest`, read below.
 # Every field of both envelopes comes from klt.
 #   layout/attest.sh           rewrite both envelopes
 #   layout/attest.sh --check   fail (exit 3) if either committed envelope differs
@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
 mode=(-o)
 [ "${1:-}" = "--check" ] && mode=(--check)
 
-geometry_digest=$(klt stats --format json layout/efuse_otp_ctrl.gds | python3 -I -c '
+geometry_digest=$(klt stats --geometry-digest --format json layout/efuse_otp_ctrl.gds | python3 -I -c '
 import json, sys
 digest = json.load(sys.stdin).get("geometry_digest")
 if not digest:

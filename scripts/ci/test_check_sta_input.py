@@ -12,7 +12,7 @@ CHECKER = REPO / "signoff" / "check-sta-input.sh"
 MANIFEST = "signoff/block-manifest.json"
 DEF = Path("layout/efuse_otp_ctrl.def")
 RECORDED = Path("layout/.klt/place-and-route/efuse_otp_ctrl.def")
-REPORT = "sim/controller-sta/sta-100ns.ddba55a3.report.json"
+REPORT = "sim/controller-sta/sta-100ns.e8d7a641.report.json"
 DEF_SHA256 = hashlib.sha256((REPO / DEF).read_bytes()).hexdigest()
 BASH = shutil.which("bash")
 
@@ -45,6 +45,11 @@ def make_tree():
     for entry in json.loads((REPO / MANIFEST).read_text(encoding="utf-8"))["evidence"]["5.digital"]:
         (root / entry["file"]).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / entry["file"], root / entry["file"])
+    # klt 0.10.10 records the committed DEF itself. The staging cases below need
+    # a report that records a path elsewhere (the P&R scratch), so rewrite it.
+    report = json.loads((root / REPORT).read_text(encoding="utf-8"))
+    report["def_path"] = {"path": str(RECORDED), "scope": "repo"}
+    (root / REPORT).write_text(json.dumps(report), encoding="utf-8")
     # The committed record must survive the check byte for byte.
     (root / "signoff/block-manifest.signoff.json").write_text("committed record\n", encoding="utf-8")
     fakebin = root / "fakebin"
@@ -88,7 +93,7 @@ class Test(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("OK:", p.stdout)
         log = self.log()
-        self.assertIn(f"argv=--from klayout-tools==0.9.2 klt signoff --manifest {MANIFEST} --format json", log)
+        self.assertIn(f"argv=--from klayout-tools==0.10.10 klt signoff --manifest {MANIFEST} --format json", log)
         self.assertIn(f"{DEF_SHA256}  {RECORDED}", log)
         self.assert_scratch_clean()
 

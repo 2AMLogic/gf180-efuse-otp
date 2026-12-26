@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "efuse_otp_ctrl",
   "testbench": "test_efuse_otp_ctrl_8x8",
@@ -13,13 +13,13 @@
       "name": "test_address_change_while_busy",
       "status": "passed",
       "sim_time_ns": 10115.0,
-      "real_time_s": 0.083
+      "real_time_s": 0.18
     },
     {
       "name": "test_arming_boundary",
       "status": "passed",
       "sim_time_ns": 30524.999999999996,
-      "real_time_s": 0.166
+      "real_time_s": 0.393
     },
     {
       "name": "test_busy_idle_low",
@@ -31,13 +31,13 @@
       "name": "test_enable_stuck_high_never_programs",
       "status": "passed",
       "sim_time_ns": 20475.0,
-      "real_time_s": 0.101
+      "real_time_s": 0.215
     },
     {
       "name": "test_no_program_before_arming",
       "status": "passed",
       "sim_time_ns": 10155.0,
-      "real_time_s": 0.046
+      "real_time_s": 0.104
     },
     {
       "name": "test_no_program_output_at_power_up",
@@ -49,13 +49,13 @@
       "name": "test_pulse_width_and_selects",
       "status": "passed",
       "sim_time_ns": 30145.0,
-      "real_time_s": 0.159
+      "real_time_s": 0.365
     },
     {
       "name": "test_read_has_priority_over_program",
       "status": "passed",
       "sim_time_ns": 10215.0,
-      "real_time_s": 0.049
+      "real_time_s": 0.106
     },
     {
       "name": "test_read_settle_and_sample",
@@ -73,19 +73,19 @@
       "name": "test_request_while_busy_ignored_and_back_to_back",
       "status": "passed",
       "sim_time_ns": 20135.000000000015,
-      "real_time_s": 0.113
+      "real_time_s": 0.205
     },
     {
       "name": "test_reset_mid_pulse",
       "status": "passed",
       "sim_time_ns": 10245.0,
-      "real_time_s": 0.057
+      "real_time_s": 0.102
     },
     {
       "name": "test_exhaustive_all_64_addresses",
       "status": "passed",
       "sim_time_ns": 3895.0,
-      "real_time_s": 0.023
+      "real_time_s": 0.077
     }
   ],
   "coverage": null,
@@ -98,12 +98,12 @@
     "results_xml": {
       "path": null,
       "scope": "external",
-      "sha256": "sha256:46cd607a655eaf637123bb76c39ba9952da24a7062d4c42551e83b787f9916b8"
+      "sha256": "sha256:b7e18d14fc0b401d376b493b271de376815147cb22fb70155df8e210b8bd4c30"
     },
     "test_log": {
       "path": null,
       "scope": "external",
-      "sha256": "sha256:fa3e7dde87ac555b45c2d3b7f9c475a8bb235705a26df037f2f15e1d501e22e8"
+      "sha256": "sha256:b87312d621a63df142c402408ad41b2e2d322effa182b09d1c1b5d8f48d6f7bb"
     },
     "build_log": {
       "path": null,
@@ -111,9 +111,38 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 1,
-    "source_defines": {},
+    "source_defines": [],
     "env": {},
+    "parameters": {
+      "ROWS": 8,
+      "COLS": 8,
+      "AW": 6,
+      "CLK_HZ": 10000000,
+      "PULSE_US": 100,
+      "SETTLE_CYCLES": 4
+    },
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "812f696e79b2e7585f59575ebf8dc7e771460fddbe73421f655804d67caac58e"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:812f696e79b2e7585f59575ebf8dc7e771460fddbe73421f655804d67caac58e"
+    },
+    "request_sha256": "0708702d2dc21fae0ff80817a1cb0f2051ab425f2bf9fe5f5ad13d3b6cb57dc2"
   }
 }

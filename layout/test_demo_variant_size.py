@@ -60,7 +60,7 @@ def write_fixture(root):
 
 
 def write_measured_fixture(
-    root, name, rows, cols, die_um=(60.0, 40.0), *, core_area_um2=1800.0, utilization_pct=38.1778
+    root, name, rows, cols, die_um=(60.0, 40.0), *, core_area_um2=1800.0, utilization_pct=38.1783
 ):
     """A placed-and-routed rows x cols controller's DEF and report under root/name."""
     directory = root / name
@@ -237,7 +237,7 @@ class ModelTests(unittest.TestCase):
         self.assertEqual((v["controller"], v["controller_um"]), ("measured", [60.0, 40.0]))
         self.assertEqual((v["block_um"], v["block_um2"]), ([360.0, 150.0], 54000.0))
         self.assertEqual(v["controller_core_um2"], 1800.0)
-        self.assertEqual(v["controller_utilization_pct"], 38.1778)
+        self.assertEqual(v["controller_utilization_pct"], 38.1783)
         self.assertEqual(
             v["controller_source"],
             ["variant-2x2/efuse_otp_ctrl.def", "variant-2x2/pnr-report.json"],
@@ -316,17 +316,19 @@ class CommittedReportsTest(unittest.TestCase):
     def test_committed_variant_controller_binds_as_the_report_assumes(self):
         base = dvs.load_baseline(ROOT)
         m = dvs.load_measured_controller(ROOT, 2, 2, "layout/variant-2x2")
-        self.assertEqual((m["ctrl_w"], m["ctrl_h"]), (121.43, 121.43))
+        self.assertEqual((m["ctrl_w"], m["ctrl_h"]), (116.55, 116.55))
         self.assertAlmostEqual(m["ctrl_w"] * m["ctrl_h"], m["die_area_um2"], delta=0.1)
-        self.assertEqual((m["die_area_um2"], m["core_area_um2"]), (14745.2, 9878.4))
+        self.assertEqual((m["die_area_um2"], m["core_area_um2"]), (13583.9, 9061.79))
         self.assertEqual(len(m["pins"]), 17)
         v = dvs.size_variant(2, 2, base, m)
         self.assertEqual(v["controller"], "measured")
         self.assertEqual(v["arrangement"], "beside")
-        self.assertEqual([round(x, 2) for x in v["block_um"]], [411.74, 163.84])
-        self.assertEqual(round(v["block_um2"] / 1e6, 4), 0.0675)
-        self.assertEqual(round(100 * v["slot"]["occupancy"], 1), 3.9)
-        self.assertEqual(v["controller_utilization_pct"], 38.1778)
+        # the committed 32 x 8 outline scales to the committed 135.14 um column
+        # pitch (#581): 289.22 um of array beside the 116.55 um controller
+        self.assertEqual([round(x, 2) for x in v["block_um"]], [405.77, 163.84])
+        self.assertEqual(round(v["block_um2"] / 1e6, 4), 0.0665)
+        self.assertEqual(round(100 * v["slot"]["occupancy"], 1), 3.8)
+        self.assertEqual(v["controller_utilization_pct"], 38.1783)
 
 
 if __name__ == "__main__":

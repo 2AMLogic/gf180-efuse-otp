@@ -35,7 +35,7 @@ def _row_unit(b, cell, subckt, inst, x):
     if inst["kind"] == "x" and inst["master"] in b.netlist \
             and inst["master"] != "efuse":
         child = b.cells[inst["master"]]
-        bb = child.bbox()
+        bb = b.extent(child)
         dx = snap(round(x / DBU_UM)) - bb.left
         cell.insert(kdb.CellInstArray(child.cell_index(), kdb.Trans(dx, 0)))
         return {"iname": inst["name"], "inst": inst, "child": child,
@@ -46,7 +46,7 @@ def _row_unit(b, cell, subckt, inst, x):
     dx, dy = b.place(cell, child, x, 0.0)
     pt = {p["name"]: (gs(dx + p["x_um"]), gs(dy + p["y_um"]), p["width_um"])
           for p in rep["ports"]}
-    bb = child.bbox()
+    bb = b.extent(child)
     return {"iname": inst["name"], "inst": inst, "child": child, "rep": rep,
             "pt": pt, "w": bb.width() * DBU_UM, "top": bb.top * DBU_UM,
             "dx": None, "sub": None}

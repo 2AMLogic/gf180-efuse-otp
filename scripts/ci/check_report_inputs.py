@@ -69,6 +69,7 @@ Exit 0 = clean, 1 = defects found.
 import argparse
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -142,6 +143,45 @@ def resolve_stream(data, role):
 TARGET_A2_MA = 10.0
 
 
+def current_ma(value):
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def measured_minima(results, problems):
+    """Read the per-body measurements independently of their summary copies."""
+    minima = {"all_address_sweep": [], "worst_address_135_point_grid": [],
+              "unverified_address_grid": []}
+    for corner, result in results.items():
+        bodies = result.get("by_body_connection", {}) if isinstance(result, dict) else None
+        if not isinstance(bodies, dict):
+            problems.append(f"results.{corner}.by_body_connection must be an object")
+            continue
+        for body, entry in bodies.items():
+            path = f"results.{corner}.by_body_connection.{body}"
+            if not isinstance(entry, dict):
+                problems.append(f"{path} must be an object")
+                continue
+            if "all_address_minimum_ma" in entry:
+                value = entry["all_address_minimum_ma"]
+                if current_ma(value):
+                    minima["all_address_sweep"].append(value)
+                else:
+                    problems.append(f"{path}.all_address_minimum_ma must be a finite current")
+            for field, key in (("worst_address_program_grid", "worst_address_135_point_grid"),
+                               ("unverified_address_program_grid", "unverified_address_grid")):
+                grid = entry.get(field, {})
+                if not isinstance(grid, dict):
+                    problems.append(f"{path}.{field} must be an object")
+                    continue
+                for fuse, point in grid.items():
+                    value = point.get("minimum_current_ma") if isinstance(point, dict) else None
+                    if current_ma(value):
+                        minima[key].append(value)
+                    else:
+                        problems.append(f"{path}.{field}.{fuse}.minimum_current_ma must be a finite current")
+    return {key: min(values, default=None) for key, values in minima.items()}
+
+
 def driver_supply_problems(data):
     """The binding current must be the local-driver-supply case (#407).
 
@@ -155,16 +195,15 @@ def driver_supply_problems(data):
     """
     model = data.get("driver_supply_model")
     if not isinstance(model, dict):
-        return ["driver_supply_model is missing: results that take the gate "
-                "drivers' supplies from the external pins are an ideal-supply "
-                "control, and the local-tap case must be recorded"]
+        return [("driver_supply_model is missing: results that take the gate "
+                 "drivers' supplies from the external pins are an ideal-supply "
+                 "control, and the local-tap case must be recorded")]
     problems, local = [], {}
     for key, entry in sorted(model.items()):
         if not key.endswith("_corner_ma"):
             continue
         taps = entry.get("local_tap_driver_supplies") if isinstance(entry, dict) else None
-        if not isinstance(taps, dict) or not taps or not all(
-                isinstance(v, (int, float)) for v in taps.values()):
+        if not isinstance(taps, dict) or not taps or not all(current_ma(v) for v in taps.values()):
             problems.append(f"driver_supply_model.{key}.local_tap_driver_supplies "
                             "must map each body connection to a current in mA")
             continue
@@ -172,19 +211,41 @@ def driver_supply_problems(data):
     if "high_corner_ma" not in local:
         problems.insert(0, "driver_supply_model.high_corner_ma.local_tap_driver_supplies "
                           "is required: the high interconnect corner bounds A2")
-    minimums = model.get("minimum_with_local_supplies_ma")
-    if minimums is not None and not isinstance(minimums, dict):
+    minimums = model.get("minimum_with_local_supplies_ma", {})
+    if not isinstance(minimums, dict):
         problems.append("driver_supply_model.minimum_with_local_supplies_ma must be an "
                         "object of named currents in mA")
-    else:
-        local["minimum_with_local_supplies_ma"] = {
-            k: v for k, v in (minimums or {}).items() if isinstance(v, (int, float))}
+        minimums = {}
+    local["minimum_with_local_supplies_ma"] = {}
+    for key, value in minimums.items():
+        if value is None and key in ("all_address_sweep", "worst_address_135_point_grid"):
+            continue
+        if current_ma(value):
+            local["minimum_with_local_supplies_ma"][key] = value
+        else:
+            problems.append(f"minimum_with_local_supplies_ma.{key} must be a finite current in mA")
+    if "results" in data:
+        results = data["results"]
+        if not isinstance(results, dict):
+            problems.append("results must be an object")
+        else:
+            measured = measured_minima(results, problems)
+            local["results"] = {k: v for k, v in measured.items() if v is not None}
+            for key, value in measured.items():
+                if minimums.get(key) != value:
+                    problems.append(f"minimum_with_local_supplies_ma.{key} is {minimums.get(key)!r}, "
+                                    f"measured minimum in results is {value!r}")
     status = model.get("status")
+    if data.get("complete") is False and isinstance(status, str) and status.startswith("pass"):
+        problems.append("incomplete program-current coverage cannot claim an A2 pass")
     shortfall = isinstance(status, str) and "shortfall" in status
     values = [(k, b, v) for k, taps in local.items() for b, v in taps.items()]
     if not values:
         return problems
     lowest = min(v for _, _, v in values)
+    if "binding_case" in minimums and minimums["binding_case"] != lowest:
+        problems.append(f"minimum_with_local_supplies_ma.binding_case must equal the lowest "
+                        f"measured local-tap current ({lowest} mA)")
     where = next((k, b) for k, b, v in values if v == lowest)
     if lowest < TARGET_A2_MA and not shortfall:
         problems.append(f"local-tap driver-supply current {lowest} mA at "

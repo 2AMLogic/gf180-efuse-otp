@@ -1,8 +1,8 @@
-#!/usr/bin/env python3
 """Build the routed program-current SPICE decks from extracted networks (#407).
 
-    python3 -I sim/program-current-routed/bench.py --networks <net.json> [--worst <net.json>] \
-        --out <dir> [--local]
+    python3 -I sim/program-current-routed/bench.py --networks <net.json> --only all --out <dir>
+    python3 -I sim/program-current-routed/bench.py --worst <net.json> --only controls --out <dir>
+    python3 -I sim/program-current-routed/bench.py --selection <selection.json> --only pvt --out <dir>
 
 The archived selected-state bench
 (sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir) is
@@ -34,15 +34,14 @@ ARCHIVE = Path("sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf
 PDK = "gf180mcuD"
 DESIGN = f"$PDK_ROOT/{PDK}/libs.tech/ngspice/design.ngspice"
 LIB = f"$PDK_ROOT/{PDK}/libs.tech/ngspice/sm141064.ngspice"
+CORNERS = ("nom", "high")
 BODIES = ("source", "rail")
 SUPPLIES = ("local", "ideal")
-NETS = (("vprog", "mds0", "mds1", "mds2", "cdvprog", "rdvprog"),
-        ("fi", "mdd0", "mdd1", "mdd2"), ("fo", "sd"), ("vss", "ss", "cdvss", "rdvss"))
 PVT_PROCESS = ("typical", "ff", "ss", "fs", "sf")
 PVT_TEMP_C = (-40, 25, 125)
 PVT_SUPPLY = ((2.97, 4.5), (3.30, 5.0), (3.63, 5.5))  # vdd33, vprog step together
 FUSE_OHM = (140, 200, 260)
-BINDING = dict(process="ss", temp_c=125, vdd33=2.97, vprog=4.5, fuse_ohm=260)
+BINDING = {"process": "ss", "temp_c": 125, "vdd33": 2.97, "vprog": 4.5, "fuse_ohm": 260}
 W_SELECT = "60u"
 W_CONTROL = "4u"
 
@@ -53,23 +52,20 @@ def cells():
     Body nodes and the fuse resistance are subcircuit parameters so one
     definition serves every body connection and fuse value in a deck."""
     bench = ARCHIVE.read_text()
-    m = re.search(r"^XMdrv bl pg vprog vprog (.*\n\+ .*?m=3)$", bench, re.M)
+    m = re.search(r"^XMdrv bl pg vprog vprog (.*\n\+ .*?m=3)$", bench, re.MULTILINE)
     assert m, "archived bench: XMdrv card not found"
     cards = "\n".join(f"XMdrv{i} mdd{i} pg mds{i} pb{i} " + m[1].replace("m=3", "m=1")
                       for i in range(3))
     bench = bench.replace(m[0], cards)
     bench = bench.replace(
-        "Xcd col_sel prog_strobe sense_en bl sbl vdd33 vprog 0 efuse_coldrv",
-        "").replace(
         ".subckt efuse_coldrv col_sel prog_strobe sense_en bl sbl vdd33 vprog vss",
         ".subckt efuse_coldrv col_sel prog_strobe sense_en bl sbl vdd33 vprog vss "
         "pb0 pb1 pb2 mds0 mds1 mds2 mdd0 mdd1 mdd2").replace(
-        "Xcell blc wl 0 efuse_bitcell", "").replace(
         ".subckt efuse_bitcell bl wl vss",
         ".subckt efuse_bitcell bl n sd wl vss sb params: rf=260 w=" + W_SELECT).replace(
         "RXf bl n 260", "RXf bl n {rf}").replace(
         "XXsel n wl vss vss nfet_06v0 L=0.7u W=60u", "XXsel sd wl vss sb nfet_06v0 L=0.7u W={w}")
-    blocks = re.findall(r"^\.subckt .*?^\.ends[^\n]*", bench, re.M | re.S)
+    blocks = re.findall(r"^\.subckt .*?^\.ends[^\n]*", bench, re.MULTILINE | re.DOTALL)
     names = [re.match(r"\.subckt (\S+)", b).group(1) for b in blocks]
     assert names == ["efuse_bitcell", "efuse_rowdrv", "efuse_coldrv", "efuse_ls"], names
     assert "Rroute" not in "".join(blocks), blocks
@@ -95,39 +91,36 @@ def address(name, edges, body, supply, vdd33, vprog, fuse, select_w, control=Non
     sb = "ss" if body == "source" else "0"
     lines = [f".subckt a_{name} p", "Rdmy_p p 0 1G",
              f"Vdd33 vdd33 0 DC {vdd33}", f"Vprog vprog 0 DC {vprog}",
-             "Rrow row_sel vdd33 1", "Rstb prog_strobe vdd33 1", "Rsen sense_en 0 1",
+             "Rrow row_sel vdd33 1", "Rcol col_sel vdd33 1", "Rstb prog_strobe vdd33 1",
+             "Rsen sense_en 0 1", "Rsbl sbl 0 1G",
              f"Xrd row_sel wl vdd33 {rd_v} {rd_g} efuse_rowdrv"]
     if control == "route20":
         # Archived topology: three driver units on one node per side, the
         # lumped route into the fuse, the select on ground.
-        lines += ["Xcd col_sel prog_strobe sense_en bl sbl vdd33 vprog 0 vprog vprog vprog "
-                  "vprog vprog vprog bl bl bl efuse_coldrv",
+        lines += [("Xcd col_sel prog_strobe sense_en bl sbl vdd33 vprog 0 vprog vprog vprog "
+                   "vprog vprog vprog bl bl bl efuse_coldrv"),
                   "Rroute bl fi 20",
                   f"Xcell fi fo fo wl 0 0 efuse_bitcell params: rf={fuse} w={select_w}"]
     else:
-        lines += ["Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 "
-                  f"{cd_v} {cd_g} {' '.join(pb)} mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv",
-                  "Rsbl sbl 0 1G",
+        lines += [("Xcd col_sel prog_strobe sense_en mdd0 sbl vdd33 "
+                   f"{cd_v} {cd_g} {' '.join(pb)} mds0 mds1 mds2 mdd0 mdd1 mdd2 efuse_coldrv"),
                   f"Xcell fi fo sd wl ss {sb} efuse_bitcell params: rf={fuse} w={select_w}",
                   resistors(edges)]
     lines.append(".ends")
     return "\n".join(lines)
 
 
-def measurements(name, fuse, prefix="x"):
+def measurements(name, fuse, prefix, routed):
     """Per-instance measurements, addressed through the hierarchy: the fuse
     current from the voltage across the extracted fuse element, the solved
     local supply taps, and the word-line drive."""
     n = f"v({prefix}."
-    return "\n".join([
-        f".meas dc i_{name} find par('({n}fi)-{n}fo))/{fuse}') at=0",
-        f".meas dc v_fi_{name} find {n}fi) at=0", f".meas dc v_fo_{name} find {n}fo) at=0",
-        f".meas dc v_rdvprog_{name} find {n}rdvprog) at=0",
-        f".meas dc v_rdvs_{name} find {n}rdvss) at=0",
-        f".meas dc v_cdvprog_{name} find {n}cdvprog) at=0",
-        f".meas dc v_cdvs_{name} find {n}cdvss) at=0",
-        f".meas dc v_wl_{name} find {n}wl) at=0",
-    ])
+    nodes = {"fi": "fi", "fo": "fo", "wl": "wl", "col_sel": "col_sel"}
+    if routed:
+        nodes.update(rdvprog="rdvprog", rdvs="rdvss", cdvprog="cdvprog", cdvs="cdvss")
+    lines = [f".meas dc i_{name} find par('({n}fi)-{n}fo))/{fuse}') at=0"]
+    lines.extend(f".meas dc v_{key}_{name} find {n}{node}) at=0" for key, node in nodes.items())
+    return "\n".join(lines)
 
 
 def deck(title, process, temp_c, instances, local=False):
@@ -147,28 +140,20 @@ def deck(title, process, temp_c, instances, local=False):
     out += ["", ".dc Vdmy 0 1 1"]
     for name, inst in instances:
         fuse = re.search(r"rf=(\d+)", inst).group(1)
-        out.append(measurements(name, fuse, f"x_{name}"))
+        out.append(measurements(name, fuse, f"x_{name}", routed="Rroute " not in inst))
     out += [".end", ""]
     return "\n".join(out)
 
 
-def local_name(term):
-    """An all-address extraction names a shared terminal by its address
-    (mds0.c7, ss.r31c7, rdvprog.r31); a deck uses one name per address."""
-    return re.sub(r"\.[rc]\d.*$", "", term)
-
-
 def net_of(network, addr, corner):
-    per = network["networks"][corner][addr]
-    return {" ".join(local_name(t) for t in pair.split()): value
-            for pair, value in per["reduced_edge_ohm"].items()}
+    return network["networks"][corner][addr]["reduced_edge_ohm"]
 
 
 def build_all(network, local):
     """256 addresses, both interconnect corners, both body connections, local
     supplies, binding stimulus: one deck per (corner, body, physical column)."""
     decks = []
-    for corner in ("nom", "high"):
+    for corner in CORNERS:
         for body in BODIES:
             for col in range(8):
                 inst = []
@@ -184,13 +169,16 @@ def build_all(network, local):
     return decks
 
 
-def build_pvt(network, addr, local):
-    """The worst address over the 135-point PVT/fuse grid, per interconnect
+def build_pvt(networks, selection, local):
+    """The measured survey minimum over the 135-point PVT/fuse grid, per interconnect
     corner and body connection, local supplies: one deck per (corner, body,
     process, temperature) holding the nine supply x fuse points."""
     decks = []
-    for corner in ("nom", "high"):
+    for corner in CORNERS:
         for body in BODIES:
+            addr = selection[f"{corner}_{body}"]
+            row, col = addr.split(",")
+            edges = net_of(networks[addr], addr, corner)
             for process in PVT_PROCESS:
                 for temp in PVT_TEMP_C:
                     inst = []
@@ -198,19 +186,19 @@ def build_pvt(network, addr, local):
                         for fuse in FUSE_OHM:
                             name = f"v{str(vprog).replace('.', 'p')}_r{fuse}"
                             inst.append((name, address(
-                                name, net_of(network, addr, corner), body, "local",
+                                name, edges, body, "local",
                                 vdd, vprog, fuse, W_SELECT)))
-                    decks.append((f"pvt_{corner}_{body}_{process}_{temp}",
+                    decks.append((f"pvt_{corner}_{body}_{process}_{temp}_r{row}c{col}",
                                   deck(f"PVT grid {addr}, {corner}, {body}", process, temp, inst, local)))
     return decks
 
 
 def build_controls(network, addr, local):
-    """At the worst address and binding stimulus: the ideal-supply control next
+    """At the reference address and binding stimulus: the ideal-supply control next
     to the local-tap case for every corner and body connection, and the 4 um
     select negative control."""
     inst = []
-    for corner in ("nom", "high"):
+    for corner in CORNERS:
         for body in BODIES:
             for supply in SUPPLIES:
                 name = f"{corner}_{body}_{supply}"
@@ -259,23 +247,46 @@ def write_request(decks, out, stem):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--networks", required=True, help="all-address extraction (mode all)")
-    ap.add_argument("--worst", help="refined single-address extraction (mode address)")
-    ap.add_argument("--worst-address", default="31,7")
+    ap.add_argument("--networks", help="all-address extraction (mode all)")
+    ap.add_argument("--worst", help="single-address extraction for the controls (mode address)")
+    ap.add_argument("--worst-address", help="check the control address against the extraction")
+    ap.add_argument("--selection", help="survey winners from summarize.py --select")
     ap.add_argument("--out", required=True)
     ap.add_argument("--local", action="store_true", help="absolute PDK paths on this host")
     ap.add_argument("--only", choices=["all", "pvt", "controls", "schematic"], action="append")
     args = ap.parse_args(argv)
-    network = json.loads(Path(args.networks).read_text())
-    worst = json.loads(Path(args.worst or args.networks).read_text())
-    groups = {
-        "all": lambda: build_all(network, args.local),
-        "pvt": lambda: build_pvt(worst, args.worst_address, args.local),
-        "controls": lambda: build_controls(worst, args.worst_address, args.local) + build_schematic(args.local),
-    }
-    for key in args.only or groups:
-        decks = groups[key]()
-        members = write_request(decks, Path(args.out) / key, f"{key}.decks")
+    out = Path(args.out)
+    groups = args.only or (["all", "controls"] if args.networks else ["controls"])
+    for key in groups:
+        if key == "all":
+            if not args.networks:
+                ap.error("all requires --networks")
+            decks = build_all(json.loads(Path(args.networks).read_text()), args.local)
+        elif key == "pvt":
+            if not args.selection or not args.networks:
+                ap.error("pvt requires the measured --selection and --networks")
+            selection = json.loads(Path(args.selection).read_text())
+            if selection.keys() != {f"{c}_{b}" for c in CORNERS for b in BODIES}:
+                ap.error("selection requires one measured address per interconnect corner and body")
+            survey = json.loads(Path(args.networks).read_text())
+            networks = {}
+            for addr in sorted(set(selection.values())):
+                network = json.loads((out / "networks" / f"refined-{addr}.json").read_text())
+                if network["sha256"] != survey["sha256"] or network["address"] != list(map(int, addr.split(","))):
+                    ap.error(f"refined network for {addr} does not match the survey")
+                networks[addr] = network
+            decks = build_pvt(networks, selection, args.local)
+        elif key == "controls":
+            if not args.worst:
+                ap.error("controls require --worst")
+            control = json.loads(Path(args.worst).read_text())
+            addr = ",".join(map(str, control["address"]))
+            if args.worst_address and args.worst_address != addr:
+                ap.error("control address does not match --worst")
+            decks = build_controls(control, addr, args.local) + build_schematic(args.local)
+        else:
+            decks = build_schematic(args.local)
+        members = write_request(decks, out / key, f"{key}.decks")
         print(f"{key}: {len(decks)} decks in {len(members)} batch members -> {members[0].parent}")
 
 

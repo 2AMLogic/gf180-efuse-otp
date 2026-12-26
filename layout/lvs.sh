@@ -95,11 +95,13 @@ analog_request() {
       # `**.subckt efuse_otp_array` / `**.ends`, so KLayout's SPICE reader places
       # the 73 top-level instances (32 rows, 32 row drivers, 8 column drivers,
       # 1 sense block) into its implicit `.TOP` circuit with 0 declared pins
-      # (klayout-tools#7918). Compare with reference.top=".TOP", flattened and
-      # combined, plus ppolyf_u R comparison (same as sense). Separately named
-      # from the item-4 analog match report, layout/lvs-array.report.json
-      # (layout/check_fuse_lvs.py, released klt 0.10.9: this pin's deck has no
-      # fuse device, so the fuses read as shorts here).
+      # (klayout-tools#7918). Compare with reference.top=".TOP", flattened, plus
+      # ppolyf_u R comparison (same as sense). With the fuses recognized (klt
+      # 0.10.10) the symmetric array needs the header names as hints.same_nets,
+      # read by the fuse-aware checker's own boundary_pairs, and device
+      # combination restricted to the MOS classes. Separately named from the
+      # item-4 analog match report, layout/lvs-array.report.json
+      # (layout/check_fuse_lvs.py, its own released klt pin).
       ref_top=.TOP ;;
   esac
   case "$part" in
@@ -113,13 +115,26 @@ analog_request() {
                \"flatten_reference\": [\"$ref_top\"],
                \"combine_devices\": true$r_compare }" ;;
   esac
+  local hints=''
+  if [ "$part" = array-probe ]; then
+    opts="{ \"anchor_top_level_pins\": true,
+               \"flatten_reference\": [\"$ref_top\"],
+               \"combine_devices\": [\"nfet\", \"pfet\"]$r_compare }"
+    hints=$'\n  "hints": { "same_nets": '"$(klt_python -c '
+import json, sys
+from pathlib import Path
+sys.path.insert(0, "layout")
+from check_fuse_lvs import NETLIST, boundary_pairs
+print(json.dumps(boundary_pairs(Path(NETLIST))[0]))
+')"' },'
+  fi
   cat <<REQ
 {
   "layout": { "file": "layout/efuse_otp_array.gds", "top": "$top", "deck": "gf180mcu" },
   "reference": { "netlist": "design/efuse_otp_array.spice",
                  "form": "subckt-call",$ref_deck
                  "top": "$ref_top" },
-  "options": $opts,
+  "options": $opts,$hints
   "portable_paths": true
 }
 REQ

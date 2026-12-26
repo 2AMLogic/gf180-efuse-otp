@@ -39,11 +39,9 @@ therefore the five corners above; the rest is a gap, not a pass.
 
 ## Current routed input
 
-The retained controller DEF hashes to `ddba55a3ae45487bbb5e56959b29c436dc08217687b0eda79aff4673109d5adc`. The three STA requests read this file directly from a fresh checkout. A repository check compares its contents with the 100 ns report cited for digital item 5 (`sta/check_route.py`), and `signoff/check-sta-input.sh` has the grader confirm it: it copies this DEF to the path the report records, the gitignored `layout/.klt/place-and-route/`, and requires `input_verified: true` from a pinned-klt re-grade. A fresh checkout has no file at that path, which is why the committed signoff record reads `input_verified: null` for that citation. [Controller DEF](../layout/efuse_otp_ctrl.def) · [Cited 100 ns report](../sim/controller-sta/sta-100ns.ddba55a3.report.json)
+The retained controller DEF hashes to `e8d7a6411213803b2206d8f4903f6422736b06f2a7349c9942cdaa5ac659ce12`. The three STA requests read this file directly from a fresh checkout. A repository check compares its contents with the 100 ns report cited for digital item 5 (`sta/check_route.py`), and `signoff/check-sta-input.sh` has the grader confirm it. At klt 0.10.10 the report records the committed DEF itself, so the committed signoff record reads `input_verified: true` for that citation on a fresh checkout. [Controller DEF](../layout/efuse_otp_ctrl.def) · [Cited 100 ns report](../sim/controller-sta/sta-100ns.e8d7a641.report.json)
 
-OpenROAD `26Q3-1510-g6cb3f2b704` reproduced the DEF and the as-built Verilog byte for byte with `layout/pnr.sh`, KLT 0.9.2 and the GF180D open_pdks revision `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The executable came from `openroad/orfs@sha256:bb7f31697fb8466ab61852fc796376cc16d9df38f762ccb733218b8a5e55824b` on linux/amd64. The regenerated GDS used a different element ordering. KLayout 0.30.14 compared all 52 cells at zero database-unit tolerance, including their instances, text and properties. All 9,550 GDS elements matched within their respective cells.
-
-The 100 ns replay matched all ten published setup and hold slacks. Minimum setup was 88.7679 ns at `ss_125C_3v00` and minimum hold was 0.64285 ns at `ff_n40C_3v60`. At 10 ns the hot slow setup miss was 1.23206 ns. At 1 ns every corner failed setup. All three runs used the retained route. [10 ns headroom](../sim/controller-sta/sta-10ns.ddba55a3.report.json) · [1 ns control](../sim/controller-sta/sta-negative-control-1ns.ddba55a3.report.json)
+This route was produced on 2026-12-25 from the netlist klt 0.10.10 maps (#577), with OpenROAD `26Q3-1510-g6cb3f2b704` and the GF180D open_pdks revision `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. All ten 100 ns setup and hold slacks equal those of the route it replaces (sha256 `ddba55a3…`, whose reports remain in `sim/controller-sta/`). Minimum setup is 88.7679 ns at `ss_125C_3v00` and minimum hold is 0.64285 ns at `ff_n40C_3v60`. At 10 ns the hot slow setup miss is 1.23206 ns. At 1 ns every corner fails setup. [10 ns headroom](../sim/controller-sta/sta-10ns.e8d7a641.report.json) · [1 ns control](../sim/controller-sta/sta-negative-control-1ns.e8d7a641.report.json)
 
 Decision 0006 (ratified 2026-11-08) sets the controller clock target at 10 MHz,
 so the 100 MHz result below is out-of-spec headroom rather than a failure
@@ -78,7 +76,7 @@ is also the committed DEF's reference digest: `scripts/ci/check_variant_outputs.
 Every corner `constrained` with non-negative setup and hold: worst setup
 89.80 ns at `ss_125C_3v00`, worst hold 0.64 ns at `ff_n40C_3v60`, the 32 × 8
 controller's two worst corners. OpenROAD `26Q3-1510-g6cb3f2b704` on the
-routed DEF of `layout/variant-2x2` (sha256 `b4b4af51…45ccd0`). The mapping
+routed DEF of `layout/variant-2x2` (sha256 `465624a0…0aadad`). The mapping
 gap above applies unchanged, and `constraint_completeness` is `incomplete`
 here too, with 11 unconstrained endpoints: the 8 outputs, which carry no
 output delay, and the D pins of `rd_prev`, `prog_prev` and `released`, which

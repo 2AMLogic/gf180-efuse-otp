@@ -6,7 +6,7 @@ that exercises klayout-tools (`klt`) on a rule-defined device.
 
 The verdict of record is
 [`signoff/block-manifest.signoff.json`](signoff/block-manifest.signoff.json)
-(pinned `klayout-tools==0.9.2`, re-graded in CI); this file says what comes
+(pinned `klayout-tools==0.10.10`, re-graded in CI); this file says what comes
 next. Label state is in [`WORK_PLAN.md`](WORK_PLAN.md); the tracker is #3.
 This file carries direction only: done work is in [`WORK_LOG.md`](WORK_LOG.md),
 and no line of it restates a label, a verdict or an issue state.
@@ -14,7 +14,7 @@ and no line of it restates a label, a verdict or an issue state.
 ## Later
 
 - **7.analog, `klt pex` re-run of the analog benches** (#61). Question first:
-  what does extraction report for the fuse element? 11.analog (#33) follows 4.analog.
+  what does extraction report for the fuse element?
 - **Comparison against the PDK's `gf180mcu_re_efuse` macros.** The spec records
   them as not installed in the pinned PDK tree. Question first: can they be
   obtained in a pinned, reproducible way?
@@ -31,13 +31,12 @@ and no line of it restates a label, a verdict or an issue state.
 Causes, each with the issue that owns it. Issue and label state is in
 `WORK_PLAN.md`.
 
-- **Fuse-recognizing analog LVS** (4.analog, #32). It waits on a published
-  klayout-tools release that contains the two-terminal eFuse extractor;
-  klayout-tools#6897 tracks that release.
-- **What needs the LVS-matched array follows 4.analog**: the analog
-  power-delivery citation, 11.analog (#33), graded together with the analog LVS
-  pairing; `klt pex` over the analog benches, 7.analog (#61); and the extracted
-  program-current measurement (#407).
+- **What follows the LVS-matched array**: `klt pex` over the analog benches,
+  7.analog (#61), and the extracted program-current measurement (#407). The
+  array was re-routed at the signoff pin (#581; column pitch 135.14 µm), and
+  the routed current has no measurement on that stream: the previous
+  stream's is kept as historical
+  (`layout/program-current.40f7f4cd.json`), so #407 measures this one.
 
 ## Not planned
 

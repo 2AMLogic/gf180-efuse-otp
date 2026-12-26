@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Regenerate layout/efuse_otp_array.gds (and .report.json, .sha256,
 # fill-array.report.json) from design/efuse_otp_array.spice with the pinned
-# klt and the pinned PDK tree (never a host-installed klt). The generator
+# klt (signoff/klt-pin.txt, reached through signoff/klt.sh; never a
+# host-installed one) and the pinned PDK tree. The generator
 # writes the placed/routed hierarchy; layout/fill_partitions.py then adds
 # the density fill (#310) and refuses (exit 5) if any of the eight density
 # rules would still fail.
@@ -13,6 +14,11 @@
 #   DIR/fill-array.report.json from PATH instead: design/variant-2x2/run.sh
 #   runs the 2 x 2 netlist through it. The array's shape is the netlist's
 #   (gen_efuse_otp.array_shape); the routers and the fill are the same.
+# The routers fit the leaf devices as klt gen draws them from 0.10.x (#581):
+# their floorplan anchors and cursors are taken on each cell's extent without
+# the layers the generator sizes to the deck's enclosure rules (Builder.extent,
+# layout/analog_core.py), so the wider Dualgate and the wider salicide block
+# overhang the extent instead of moving it.
 # The generator also checks the fuse cell against the PDK primitive (exit 4),
 # reads the emitted stream back to re-run that comparison on what ships, and
 # coarsens it to the foundry 0.001 um database unit (issue #311) at the final

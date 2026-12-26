@@ -257,16 +257,19 @@ def build(st, mode, row, col):
             taps["column_driver"][net].append(st.probes_um[f"cd{net}.c{c}"])
     st.taps = taps
 
-    # Device terminals of the selected address (mode address) or of every
-    # address (mode all). Names are local to an address unless shared.
-    wanted = [(row, col)] if mode == "address" else [(r, c) for c in range(8) for r in range(32)]
-    st.addresses = {}
-    for r, c in wanted:
-        sfx, csfx = ("" if mode == "address" else f".r{r}c{c}"), ("" if mode == "address" else f".c{c}")
-        geom = rows[r] * bits[c]
+    # Each column shares its three program drivers across all 32 rows.
+    for c in (range(8) if mode == "all" else [col]):
+        csfx = f".c{c}" if mode == "all" else ""
         for i, td in enumerate(mdrv_t):
             st.electrode(f"mds{i}{csfx}", "efuse_coldrv__Mdrv", cols[c] * td, mdrv_s, 6)
             st.electrode(f"mdd{i}{csfx}", "efuse_coldrv__Mdrv", cols[c] * td, mdrv_d, 6)
+
+    wanted = [(row, col)] if mode == "address" else [(r, c) for c in range(8) for r in range(32)]
+    st.addresses = {}
+    for r, c in wanted:
+        sfx = f".r{r}c{c}" if mode == "all" else ""
+        csfx = f".c{c}" if mode == "all" else ""
+        geom = rows[r] * bits[c]
         for n, pt in (("ss", sel_s), ("sd", sel_d)):
             st.electrode(n + sfx, "efuse_bitcell__Xsel", geom * sel_t, pt, 7)
         for n, bb in zip(("fi", "fo"), fuse_pads):
@@ -411,19 +414,14 @@ def reduce_island(L, comps, terminals):
 
 
 def reduce_address(cond, ids):
-    """Edge resistances of one address's terminals (positions `ids` in a
-    reduced island matrix), its first terminal as the common node."""
-    y = cond[np.ix_(ids, ids)]
-    z = np.zeros_like(y)
-    z[1:, 1:] = np.linalg.inv(y[1:, 1:])  # impedance relative to terminal 0
-    zrel = z[1:, 1:] - z[1:, 0, None] - z[0, None, 1:] + z[0, 0]
-    reduced = np.linalg.inv(zrel)
-    cond_n = np.zeros_like(y)
-    cond_n[1:, 1:] = reduced
-    cond_n[0, 1:] = -reduced.sum(axis=0)
-    cond_n[1:, 0] = -reduced.sum(axis=1)
-    cond_n[0, 0] = reduced.sum()
-    return cond_n
+    """Keep ports in the requested order, with zero current at every omitted port."""
+    other = np.setdiff1d(np.arange(len(cond)), ids)
+    reduced = cond[np.ix_(ids, ids)]
+    if len(other):
+        # I_other = 0 gives V_other = -solve(Y_oo, Y_ok @ V_keep).
+        reduced = reduced - cond[np.ix_(ids, other)] @ np.linalg.solve(
+            cond[np.ix_(other, other)], cond[np.ix_(other, ids)])
+    return reduced
 
 
 def solve(st, bases, size):
@@ -449,17 +447,11 @@ def solve(st, bases, size):
                 pos = [ix[st.port(names[n])] for n in net]
                 sn = list(net)
                 assert len(set(pos)) == len(pos), f"{sn}: two terminals share one node"
-                cond_n = reduce_address(cond, np.array(pos))
+                cond_n = reduce_address(cond, pos)
                 # Section resistance with the gate drivers' taps left open.
-                taps = [i for i, n in enumerate(sn) if n.startswith(("cdv", "rdv"))]
-                sec = cond_n
-                if taps:
-                    keep = [i for i in range(len(sn)) if i not in taps]
-                    other = [i for i in taps]
-                    sec = cond_n[np.ix_(keep, keep)] - cond_n[np.ix_(keep, other)] @ np.linalg.solve(
-                        cond_n[np.ix_(other, other)], cond_n[np.ix_(other, keep)])
-                per["effective_branch_ohm"]["+".join(sn[i] for i in range(len(sn)) if i not in taps)] = \
-                    round(1 / sec[0, 0], 6)
+                keep = [i for i, n in enumerate(sn) if not n.startswith(("cdv", "rdv"))]
+                sec = reduce_address(cond_n, keep)
+                per["effective_branch_ohm"]["+".join(sn[i] for i in keep)] = round(1 / sec[0, 0], 6)
                 for i, a in enumerate(sn):
                     for j in range(i + 1, len(sn)):
                         if cond_n[i, j] < -1e-9 * scale:

@@ -179,7 +179,9 @@ class Test(unittest.TestCase):
         # runset probe, plus the CUP census (#540),
         # layout/drc-die-top.cup-census.report.json, on the same stream, plus
         # the 8 x 8 variant's six under layout/variant-8x8/: pnr-report.json,
-        # drc-array{,.native} and the three fuse-aware LVS reports.
+        # drc-array{,.native} and the three fuse-aware LVS reports. The
+        # program-current diagnostic measures the #581 stream. The older
+        # digest-named record remains historical.
         self.assertEqual(gated, 47)
         # Skipped (no provenance.input.content_hash): efuse_otp_array.report.json
         # (generator report), die_top.report.json (#468 generator report), plus
@@ -272,6 +274,42 @@ class Test(unittest.TestCase):
         rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": missing}})
         self.assertEqual(rc, 1, out)
         self.assertIn("nominal_corner_ma.local_tap_driver_supplies", out)
+
+    def test_program_current_checks_measured_sweeps(self):
+        minima = {"binding_case": 10.01, "all_address_sweep": 10.1, "worst_address_135_point_grid": 10.2}
+        model = {"status": "pass", "high_corner_ma": {"local_tap_driver_supplies": {"rail": 10.01}},
+                 "minimum_with_local_supplies_ma": minima}
+        body = {"all_address_minimum_ma": 9.90,
+                "worst_address_program_grid": {"140": {"minimum_current_ma": 10.3},
+                                               "260": {"minimum_current_ma": 9.80}}}
+        data = {"driver_supply_model": model, "results": {"high": {"by_body_connection": {"rail": body}}}}
+        errors = "\n".join(cri.driver_supply_problems(data))
+        self.assertIn("measured minimum in results is 9.9", errors)
+        self.assertIn("measured minimum in results is 9.8", errors)
+        self.assertIn("below 10 mA", errors)
+        minima.update(binding_case=9.8, all_address_sweep=9.9, worst_address_135_point_grid=9.8)
+        model["status"] = "shortfall"
+        self.assertEqual(cri.driver_supply_problems(data), [])
+        for bad in ("9.95", True, float("inf"), float("nan")):
+            with self.subTest(bad=bad):
+                body["worst_address_program_grid"]["260"]["minimum_current_ma"] = bad
+                self.assertIn("minimum_current_ma must be a finite current",
+                              "\n".join(cri.driver_supply_problems(data)))
+
+    def test_program_current_allows_only_unrun_sweep_nulls(self):
+        minima = {"binding_case": 10.01, "all_address_sweep": None, "worst_address_135_point_grid": None}
+        model = {"status": "incomplete", "high_corner_ma": {"local_tap_driver_supplies": {"rail": 10.01}},
+                 "minimum_with_local_supplies_ma": minima}
+        data = {"driver_supply_model": model, "complete": False, "results": {}}
+        self.assertEqual(cri.driver_supply_problems(data), [])
+        for bad in ("9.95", False, float("nan"), float("inf")):
+            with self.subTest(bad=bad):
+                minima["all_address_sweep"] = bad
+                self.assertIn("all_address_sweep must be a finite current",
+                              "\n".join(cri.driver_supply_problems(data)))
+        minima["all_address_sweep"] = None
+        model["status"] = "pass"
+        self.assertIn("incomplete program-current coverage", "\n".join(cri.driver_supply_problems(data)))
 
     def test_recorded_hash_mismatch_fails(self):
         files = clean_tree()

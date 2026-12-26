@@ -14,15 +14,15 @@ The block's verdict of record against the klayout-tools evidence tiers.
 | `item2-analog.attest.json` | Envelope emitted by `klt signoff --attest 2 --input layout/efuse_otp_array.gds` (via `layout/attest.sh`): binds the stream by sha256 with a regeneration claim (`layout/regen-gds.sh`); cited for `2.analog`. |
 | `item6-digital-spec.json`, `item6-digital-statement.json` | Item 6, digital: the `not_applicable` form. The spec is a verbatim extract of the digital-bearing rows of `spec/efuse-otp.md` section 2, bound to it by sha256 (`signoff/check-item6-digital.sh`, run in CI); the statement gives each row's non-statistical class and reason. Both are hash-bound in `block-manifest.json` (`6.digital`). |
 | `check-item6-digital.sh` | Fails when `spec/efuse-otp.md` changes (sha256) or an extract row no longer matches a line of it. Run after any spec change, re-derive the extract, then re-hash the manifest. |
-| `block-manifest.signoff.json` | Committed `klt signoff --manifest` output: the verdict of record. Items 1, 2, 3, 8, 9 and 10 are `met` for both partitions (item 3 through the compound curated-plus-native DRC citations below); item 5 is `met` (analog) and `met` (digital — cites `sim/controller-sta/sta-100ns.ddba55a3.report.json` and the `sim/controller-fv` reports; the 10 ns report is out-of-spec headroom under decision 0006 and is not cited); item 6 is `met` (analog) and `not_applicable` (digital); item 4 is `met` (digital, cited `layout/lvs-ctrl.report.json`; analog, cited `layout/lvs-array.report.json`); item 11 is `met` (digital, the compound `erc`/`lvs`/`place-and-route` citation below; analog, `layout/erc-array-ties.report.json` plus `layout/lvs-array.report.json`); item 7 analog and digital are `unmet` / `no_evidence` (nothing is cited for them); the T2, T3 and T4 rows are `unmet` / `tier_not_supported`. Item 6 analog `met` means the campaign discipline holds for the cited `margin_v` evidence (recorded seed, sufficient samples, detected negative control); it does not say the sense row is established, see `sim/sense-mc/README.md`. The item 5 digital `sta` citation reads `input_verified: null` here, and that is the expected value on a fresh checkout: the cited report records its DEF at the gitignored `layout/.klt/place-and-route/efuse_otp_ctrl.def`, which no checkout has, and the record is regenerated and compared byte for byte on one. `check-sta-input.sh` asserts the binding to the committed DEF with the file staged at that recorded path. |
+| `block-manifest.signoff.json` | Committed `klt signoff --manifest` output: the verdict of record. Items 1, 2, 3, 8, 9 and 10 are `met` for both partitions (item 3 through the compound curated-plus-native DRC citations below); item 5 is `met` (analog) and `met` (digital — cites `sim/controller-sta/sta-100ns.e8d7a641.report.json` and the `sim/controller-fv` reports; the 10 ns report is out-of-spec headroom under decision 0006 and is not cited); item 6 is `met` (analog) and `not_applicable` (digital); item 4 is `met` (digital, cited `layout/lvs-ctrl.report.json`; analog, cited `layout/lvs-array.report.json`); item 11 is `met` (digital, the compound `erc`/`lvs`/`place-and-route` citation below; analog, `layout/erc-array-ties.report.json` plus `layout/lvs-array.report.json`); item 7 analog and digital are `unmet` / `no_evidence` (nothing is cited for them); the T2, T3 and T4 rows are `unmet` / `tier_not_supported`. Item 6 analog `met` means the campaign discipline holds for the cited `margin_v` evidence (recorded seed, sufficient samples, detected negative control); it does not say the sense row is established, see `sim/sense-mc/README.md`. The item 5 digital `sta` citation reads `input_verified: true`: the cited report (klt 0.10.10) records the committed `layout/efuse_otp_ctrl.def` as its input, which every checkout has. `check-sta-input.sh` asserts that binding and, with `--negative-control`, that a moved DEF reads `false`. |
 | `../sim/sense-mc/records/20261105T084326Z-f6eeac7/yield/{intact,prog}.yield.json` | Item 6, analog: the cited `klt yield` reports (`margin_v` only, post-#85 comparator), one per fuse population, cited with `rows: [P10]` in `block-manifest.json` (`6.analog`). The `*.decision.yield.json` files in the same record are not cited. Item 5 analog cites the six `bench_*` sense-margin corner reports of `sim/sense-margin/records/20261109T002043Z-f6eeac7` for P10 (they declare `margin_v >= 0`, signed so positive is the correct side; the `control_*` reports are not cited, the 260 ohm control fails by design) and reads `met`. |
 | `../layout/drc-*.report.json` | T1 item 3, cited for both partitions as the two-member compound `[curated, native]` evidence list (`3.analog`: `layout/drc-array.report.json` + `layout/drc-array.native.report.json`; `3.digital`: `layout/drc-ctrl.report.json` + `layout/drc-ctrl.native.report.json`), each member pinned to its report's `provenance.input.content_hash` and graded `met` (`members_covered: 2`, `input_verified: true`; #60). Both members of both partitions are `status: "clean"` with 0 violations; the native reports check all 27 foundry `EF.*` rules with 0 eFuse markers. Each graded citation copies three fields from its report's `coverage` block (`layers_in_stream_without_rules`, `rules_skipped` and `deck_scope`). The item 3 disclosure below gives their values and explains the scope of each partition's result. See also [layout DRC results](../layout/README.md#drc-t1-item-3). |
-| `../layout/lvs-ctrl.report.json` | Committed `klt lvs` report for T1 item 4, digital (`layout/lvs.sh`): `status: match` with `power_connectivity.status: match` against `layout/efuse_otp_ctrl.asbuilt.v` under the curated deck (same deck hash as the DRC reports, klt 0.9.2 — the pin), cited for `4.digital`. What the `match` reaches (and does not) is in `layout/README.md`, "LVS"; the re-run procedure is below. |
-| `../layout/lvs-array.report.json` | Committed fuse-aware `klt lvs` report for T1 item 4, analog, and the LVS member of `11.analog` (`layout/check_fuse_lvs.py`): `status: match`, 0 errors, 485/485 nets and 876/876 devices paired, with 256 eFuses recognized as two-terminal devices on each side; `power_connectivity.status: unchecked` (`subckt-call`, permissible for analog). Produced by released `klayout-tools==0.10.9`, pinned in the checker and not the signoff pin (see "Pin"): the pinned 0.9.2 deck has no fuse device. Its two controls (one bridged fuse, interchanged boundary pairings) both mismatch and are replayed in CI; the fuse `R` and its geometry are not compared. What the `match` reaches is in `layout/README.md`, "Fuse-aware LVS". |
+| `../layout/lvs-ctrl.report.json` | Committed `klt lvs` report for T1 item 4, digital (`layout/lvs.sh`): `status: match` with `power_connectivity.status: match` against `layout/efuse_otp_ctrl.asbuilt.v` under the curated deck (same deck hash as the DRC reports, klt 0.10.10 — the pin), cited for `4.digital`. What the `match` reaches (and does not) is in `layout/README.md`, "LVS"; the re-run procedure is below. |
+| `../layout/lvs-array.report.json` | Committed fuse-aware `klt lvs` report for T1 item 4, analog, and the LVS member of `11.analog` (`layout/check_fuse_lvs.py`): `status: match`, 0 errors, 485/485 nets and 876/876 devices paired, with 256 eFuses recognized as two-terminal devices on each side; `power_connectivity.status: unchecked` (`subckt-call`, permissible for analog). Produced by released `klayout-tools==0.10.9`, pinned in the checker and not the signoff pin (see "Pin"). Its two controls (one bridged fuse, interchanged boundary pairings) both mismatch and are replayed in CI; the fuse `R` and its geometry are not compared. What the `match` reaches is in `layout/README.md`, "Fuse-aware LVS". |
 | `../layout/erc-ctrl.spec.json` | The `klt erc` supply spec for T1 item 11, digital: `VDD`/`VSS` as `kind: "supply"` nets, a stackup through every strap layer `layout/pnr-report.json` reports (Metal1-Metal5 with Contact/Via1-Via4), and the two well/substrate ties (n-well tap `Comp∩Nplus` in `Nwell` → VDD; p-substrate tap `Comp∩Pplus` outside `Nwell` → VSS). Layer numbers are the curated gf180mcu deck's own; the file documents each choice. |
 | `../layout/erc-ctrl.report.json` | Committed `klt erc --findings-only` report for T1 item 11, digital (`layout/erc.sh`, pinned klt, `--deck gf180mcu`): `erc_status: clean`, `VDD` and `VSS` each `matched_islands: 1`, zero findings, no skipped or inapplicable work, `erc.supply_short.substrate` checked (the deck's DNWELL isolation makes the substrate pass decidable), input hash = the `efuse_otp_ctrl.gds` sha256. Cited as the leading `erc` part of the compound `11.digital` set beside `lvs-ctrl` and `pnr-report` (`klt signoff` grades the compound; the citation's `power_delivery` block records what it resolved). `layout/erc.sh --check` re-hashes input, spec and deck against it (CI runs this); `--negative-control` proves the spec can fail (CI runs this too). The antenna half is deliberately not graded (`status: not_checked`, klt exit 4): item 11 grades the `erc_findings` supply rules only. `erc_coverage.layers_in_stream_without_declaration` (quoted, claimant-enforced by item 11): `21/10`, `63/63`, `204/10`. Measured on the committed stream: all three carry text only and no polygons, so none is conductor or strap geometry and none is a declared stackup layer (Poly, Metal1-Metal5). `21/10` holds 1178 `VNW` texts and `204/10` 1178 `VPW` texts (the foundry cells' well-pin names), `63/63` holds 5684 foundry-library comment texts (`& Vendor`, `& Product`, `& Version`, `& Metric`, 1421 each). The list is a strict subset of the digital DRC `layers_in_stream_without_rules` row: the four that drop out are `34/10`, `36/10`, `81/10` (the spec's three `label_layers`) and `0/0` (1422 polygons, bounding boxes equal to cell pitch by row height, e.g. 560x3920 nm for `fill_1`, consistent with a cell outline); why klt's ERC list omits `0/0` was not investigated. The well ties are declared in the spec (`nwell_vdd`, `psub_vss`), not derived from these texts. |
-| `../layout/erc-array.spec.json`, `../layout/erc-array.report.json` | Analog supply probe on the routed array. Each of `vdd33`, `vprog` and `vss` resolves to one island. The two n-well bias classes pass the tie check. KLT 0.9.2 reports `clean_partial` with zero findings and one skipped substrate tie. Drawn n-wells cover 0.9753% of the top extent, triggering the 1% threshold for the geometry-derived substrate. Removing Metal4 splits the three rails into 41, 41 and 73 islands respectively. `layout/erc.sh`, `--check` and `--negative-control` run both partitions. The newer producer measures the substrate tie in the following report. [Upstream reproducer](https://github.com/2AMLogic/klayout-tools/issues/7942) |
-| `../layout/erc-array-ties.report.json` | The ERC member of `11.analog` uses the landed sparse-n-well fix. The widened array has one island per supply, both n-well ties and the VSS substrate tie checked, zero findings and no skipped or inapplicable connectivity entries. Each tap is qualified by its drawn 33/0 contact cut. Its LVS member, `../layout/lvs-array.report.json`, reports `match`, so klt 0.9.2 grades this compound `met`. [Replay and geometry controls](../layout/README.md#array-supply-ties-and-physical-fault-controls) |
+| `../layout/erc-array.spec.json`, `../layout/erc-array.report.json` | Analog supply probe on the routed array. Each of `vdd33`, `vprog` and `vss` resolves to one island. The two n-well bias classes pass the tie check. KLT 0.10.10 reports `clean` with zero findings and no skipped entry (0.9.2 reported `clean_partial`, skipping the substrate tie because drawn n-wells cover 0.9753% of the top extent). Removing Metal4 splits the three rails into 41, 41 and 73 islands respectively. `layout/erc.sh`, `--check` and `--negative-control` run both partitions. The following report measures the substrate tie with `ties` qualified by contact cuts. [Upstream reproducer](https://github.com/2AMLogic/klayout-tools/issues/7942) |
+| `../layout/erc-array-ties.report.json` | The ERC member of `11.analog` uses the landed sparse-n-well fix. The widened array has one island per supply, both n-well ties and the VSS substrate tie checked, zero findings and no skipped or inapplicable connectivity entries. Each tap is qualified by its drawn 33/0 contact cut. Its LVS member, `../layout/lvs-array.report.json`, reports `match`, so klt 0.10.10 grades this compound `met`. [Replay and geometry controls](../layout/README.md#array-supply-ties-and-physical-fault-controls) |
 | `klt-pin.txt` | The single place the grader version is pinned. CI installs `$(cat signoff/klt-pin.txt)`. The fuse-aware analog LVS producer is pinned separately, in `layout/check_fuse_lvs.py` (see "Pin"). |
 | `klt.sh` | The single sourced definition of how the scripts reach the pinned klt: reads `klt-pin.txt` once (resolved from its own location, not cwd), preflights `uvx` (exit 2), and defines `klt`, `klt_python`, `KLT_PIN`, `KLT_ARGV` and the `[yield]`-extras `KLT_YIELD` array. The functions are unconditional -- the file reads neither the environment nor its positional parameters, so no inherited variable or caller argument can take a signoff script off the pinned klt; the one caller that wants a bare klt (`sim/sense-mc/run.sh`) unsets the functions itself right after sourcing. `verification/run.sh` keeps its own inline preflight by design: it is the exemplar and a content-hashed attestation input. |
 | `test-klt.sh` | Self-test for `klt.sh` (run in `check:ci`): the `uvx`-absent exit 2 and message, the `[yield]` splice, `klt`/`klt_python` argv through a fake `uvx`, the pin read exactly once and actually exported (the `declare -x` attribute, not mere set-ness), the regression that neither an inherited `KLT_NO_FUNCTION` export nor a caller whose own first parameter is `--no-function` removes the function facets (they are unconditional, and still forward their argv), and pin resolution from a foreign cwd. |
@@ -38,7 +38,7 @@ The block's verdict of record against the klayout-tools evidence tiers.
 `3.analog` and `3.digital` cite a two-member compound evidence list per
 partition — the curated report first, then the PDK-native report — each member
 pinned by its report's `provenance.input.content_hash`. The SHA-256 prefixes
-are `40f7f4cd…` for `layout/efuse_otp_array.gds` and `b80bfb50…` for
+are `1115cba4…` for `layout/efuse_otp_array.gds` and `b80bfb50…` for
 `layout/efuse_otp_ctrl.gds`. Both members grade `met` with `status: "clean"`
 and `input_verified: true`.
 
@@ -54,8 +54,8 @@ Reviewers assess that disclosure separately from the automated grade.
 - `coverage.layers_in_stream_without_rules` (8): `22/4`, `30/4`, `34/4`,
   `34/10`, `36/4`, `42/4`, `46/4`, `81/4`. The seven `/4` entries are the
   density-fill dummy datatypes (#310). `34/10` is the Metal1 label layer.
-- `coverage.rules_skipped` (39): `bjt.separation.comp.1`, `cap_mk.ongrid.1`,
-  `comp.separation.guard_ring_mk.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
+- `coverage.rules_skipped` (40): `bjt.separation.comp.1`, `cap_mk.ongrid.1`,
+  `comp.separation.guard_ring_mk.1`, `comp.width.moscap.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
   `drc_bjt.ongrid.1`, `esd.area.1`, `esd.holes_area.1`, `esd.overlap.comp.1`,
   `esd.separation.nplus.1`, `esd.separation.pplus.1`, `esd.space.1`,
   `esd.width.1`, `fusetop.ongrid.1`, `ldmos_xtor.enclosing.mvpsd.1`,
@@ -70,7 +70,7 @@ Reviewers assess that disclosure separately from the automated grade.
   `plfuse.separation.resistor.1`, `poly2.separation.guard_ring_mk.1`,
   `resistor.ongrid.1`. (With top-level M4/Via3/M5/Via4 routing in #307, the
   16 Metal4/Metal5/Via3/Via4 rules moved from `rules_skipped` into
-  `rules_checked` — 87 checked, 0 violations.)
+  `rules_checked` — 88 checked at klt 0.10.10, 0 violations.)
 - `coverage.deck_scope` (19): 10.4.2 MIM Option B, 10.7 DRC_BJT Mark Layer,
   7.12 Contact, 7.13 Metaln, 7.14 Vian, 7.15 MetalTop, 7.4 Nwell, 7.5 Comp,
   7.7 Poly2, 7.8 Nplus, 7.9 Pplus, 9.1 Bond Pad, EF, ESD, GR, MDN, MDP,
@@ -85,8 +85,8 @@ Reviewers assess that disclosure separately from the automated grade.
   `21/10`/`204/10` well-pin texts, `63/63` foundry comment texts, the
   `34/10`/`36/10`/`81/10` label layers — the same reading `layout/README.md`
   gives the ERC declaration list).
-- `coverage.rules_skipped` (54): `bjt.separation.comp.1`, `cap_mk.ongrid.1`,
-  `comp.separation.guard_ring_mk.1`, `comp.tap_distance.nwell.lv.1`,
+- `coverage.rules_skipped` (56): `bjt.separation.comp.1`, `cap_mk.ongrid.1`,
+  `comp.separation.guard_ring_mk.1`, `comp.width.moscap.1`, `sab.area.1`, `comp.tap_distance.nwell.lv.1`,
   `comp.tap_distance.psub.lv.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
   `drc_bjt.ongrid.1`, `efuse_mk.enclosing.lvs_source.1`, `efuse_mk.ongrid.1`,
   `efuse_mk.space.1`, `esd.area.1`, `esd.holes_area.1`, `esd.overlap.comp.1`,
@@ -147,36 +147,40 @@ lists the ratios beside each stream's SHA-256.
 
 ## Pin
 
-`klt-pin.txt` pins `klayout-tools==0.9.2`: the grader, and the producer of every
-report but two kinds. `layout/die-top.sh` pins its own released 0.10.0 for the
-die-level reports, and `layout/check_fuse_lvs.py` pins released 0.10.9 for the
-fuse-aware analog LVS, whose extractor the 0.9.2 deck lacks.
+`klt-pin.txt` pins `klayout-tools==0.10.10` (moved from 0.9.2 in #577): the
+grader, and the producer of every report except these, each of which names its
+own released klt:
 
-The pin was not moved to 0.10.9 when that LVS was adopted (2026-12-23), because
-the bump is not a report refresh. Checked at 0.10.9 from this tree:
+| Script | Release | Produces | Why not the signoff pin |
+|---|---|---|---|
+| `layout/die-top.sh` | 0.10.0 | the die-level LVS and placed-array DRC | Unchanged by #577. |
+| `layout/die-top.sh` | 0.9.2 | the recorded power-audit refusal | 0.10.10 runs the audit instead of refusing it, with unexplained findings; the audit stays open (`layout/die-top.md` section 5). |
+| `layout/check_fuse_lvs.py` | 0.10.9 | the fuse-aware analog LVS | Unchanged by #577. |
 
-- `rtl/regen-gl.sh --check` fails. `klt synthesize` maps the same RTL, through
-  the same host Yosys 0.67 (`b8e7da6f`), to 277 cells and 200 wires where the
-  committed netlist has 310 and 235 (`addr_ok` and `k[31:0]` no longer exist).
-  With klt 0.9.2 the same command reproduces the committed file byte for byte.
-  The gate-level netlist of record changes, so the controller P&R, the die top,
-  the demo variants, STA and gate-level verification would all need a re-run,
-  which needs OpenROAD.
-- The curated `gf180mcu` deck hash changes, `c3f2cce4…` to `7c0dac60…`. The
-  first report each of `layout/drc.sh --check`, `layout/erc.sh --check` and
-  `layout/lvs.sh --check` examines (`drc-array`, `erc-ctrl`, `lvs-ctrl`) is
-  already stale there, and each script stops at its first stale report; the
-  rest were not counted.
+The 0.10.10 pin changed these, all regenerated with it:
+
+- The analog array streams (`layout/regen-gds.sh`, #581; the 32 × 8 array and
+  the 2 × 2 and 8 × 8 variants). `klt gen` 0.10.x draws the 6 V Dualgate
+  0.11 µm wider per side, the 6 V PMOS Nwell 0.01 µm and the short resistor's
+  salicide block wider across the body; the routers now floorplan on each
+  cell's extent without those layers (`Builder.extent`,
+  `layout/analog_core.py`), so they overhang it instead of moving it. The
+  column pitch is 135.14 µm (was 135.71), the streams, die top, hard-macro
+  packages and every analog report were rebuilt, and the routed
+  program-current measurement of the previous stream is kept as historical
+  (`layout/program-current.40f7f4cd.json`; #407 measures the re-routed one).
+- `klt synthesize` constant-folds nets that 0.9.2 kept behind tie cells, so the
+  gate-level netlists, controller P&R, as-built netlists, controller views in
+  the hard-macro packages, die top and STA were rebuilt (`rtl/README.md`).
+- The curated `gf180mcu` deck hash moved from `c3f2cce4…` to `7c0dac60…`, so
+  DRC, ERC and LVS reports were re-run.
 - `klt stats` computes `geometry_digest` only with `--geometry-digest`, which
-  `layout/attest.sh` does not pass, so item 2 fails to attest.
-- `klt signoff --attest 8` refuses three cited records that are not klt check
-  envelopes (`layout/efuse_otp_array.report.json`,
-  `signoff/block-manifest.signoff.json` and the program-select `record.json`);
-  the release's `external_records` inventory key exists to declare such records.
+  `layout/attest.sh` now passes.
+- `klt signoff --attest 8` accepts a cited record that is not a klt check
+  envelope only when the inventory declares it under `external_records`.
 
-A bump therefore lands together with the digital re-flow, not before it. Until
-then a consumer that needs the fuse extractor pins its release explicitly, the
-way `layout/check_fuse_lvs.py` does, and its report records that producer.
+A bump of this pin re-runs every report it produces and, when the mapped
+netlist moves, the digital flow.
 
 ## Regenerate the record
 
@@ -193,8 +197,8 @@ state. Any other non-zero exit is a failure.
 
 The checklist itself comes from the pinned tool: `klt signoff` grades against
 the design-evidence tiers doc shipped inside the pinned release
-(`klayout-tools==0.9.2`;
-[`docs/design-evidence-tiers.md`](https://github.com/2AMLogic/klayout-tools/blob/v0.9.2/docs/design-evidence-tiers.md)
+(`klayout-tools==0.10.10`;
+[`docs/design-evidence-tiers.md`](https://github.com/2AMLogic/klayout-tools/blob/v0.10.10/docs/design-evidence-tiers.md)
 at the tag — decision
 [0008](../spec/decisions/0008-vendored-tiers-doc-removal.md)). The record's
 `source_doc` names that doc by klt's source-relative label, not a path in this

@@ -3,10 +3,10 @@
 # must still describe the committed routed DEF, read through the grader's own
 # input verdict rather than the row status.
 #   - layout/efuse_otp_ctrl.def is staged byte for byte at the path each report
-#     cited for 5.digital records for it (def_path, scope repo):
-#     layout/.klt/place-and-route/, the P&R scratch. That directory is
-#     gitignored, so a fresh checkout never has the file and the committed
-#     record grades the citation input_verified null.
+#     cited for 5.digital records for it (def_path, scope repo). A report may
+#     record the committed DEF itself (klt 0.10.10 does, and nothing is then
+#     staged) or the gitignored P&R scratch, layout/.klt/place-and-route/,
+#     which a fresh checkout never has.
 #   - the pinned klt re-grades signoff/block-manifest.json into scratch; the
 #     committed record is never rewritten
 #   - every kind: sta citation of item 5 digital reads input_verified true.
