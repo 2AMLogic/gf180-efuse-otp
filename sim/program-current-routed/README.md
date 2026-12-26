@@ -171,6 +171,12 @@ observations and the record is incomplete. Their raw minima, 10.78370 mA at
 row 31 / column 3 and 10.64820 mA at row 31 / column 7, are diagnostics only.
 The survey and the two grids remain open until the fleet admits them; the
 same all-address extraction is archived with the controls record above.
+A second attempt 55 minutes later collected eight of the nine survey
+members in 40 minutes (its fleet controls read the same 10.08400 mA as the
+standalone probe; `nom_rail`, `high_source` and `high_rail` surveyed 256
+addresses each with minima 10.64820, 10.15500 and 10.09420 mA at row 31 /
+column 7 at the 1 µm mesh) but was stopped before the last member launched,
+so it has no batch-set envelope and is not archived.
 
 At row 31, column 7, high interconnect and 1 µm pitch, the all-address
 VSS-to-select section measured 11.757072 Ω on the previous stream. The
