@@ -64,9 +64,17 @@ if [ "$mode" = check ]; then
   klt place-and-route --check "${check_args[@]}" "$req"
   (cd "$dir" && sha256sum -c efuse_otp_ctrl.gds.sha256)
   klt_python -I layout/dbu_export.py --assert-dbu "$gds"
-  # Per file: the sidecar must name the requested output and match it.
+  # Require the exact filename after the 64-character digest and check
+  # the sidecar syntax and contents with sha256sum.
   for f in "${timing[@]}"; do
-    (cd "$dir" && grep -q " [ *]$f\$" "$f.sha256" && sha256sum -c "$f.sha256")
+    (
+      cd "$dir"
+      cut -c 65- "$f.sha256" | grep -Fx -e "  $f" -e " *$f" >/dev/null || {
+        echo "$f.sha256: no checksum entry for $f" >&2
+        exit 1
+      }
+      sha256sum --strict -c "$f.sha256"
+    )
   done
   exit 0
 fi
@@ -90,7 +98,9 @@ spef, sdf = (a == "1" for a in sys.argv[3:5])
 if spef or sdf:
     sta = d["spef_sta"]
     assert isinstance(sta, dict), "spef_sta is null: the post-route SPEF pass did not run"
-    assert sta["annotation_complete"] is True, sta["annotation_warning"]
+    assert sta["annotation_complete"] is True, (
+        sta.get("annotation_warning") or "post-route SPEF annotation is incomplete"
+    )
     assert sta["design_nets_annotated"] == sta["design_nets_total"] != 0, sta
     assert sta["timing_status"] == "constrained", sta["timing_status"]
 if spef:

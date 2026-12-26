@@ -60,6 +60,8 @@ class DensityTests(unittest.TestCase):
         layout.mkdir()
         for script in ("pnr.sh", "dbu_export.py", "fill_partitions.py"):
             shutil.copy(LAYOUT / script, layout)
+        (layout / "pnr-request.json").write_text(
+            '{"post_route_spef":true,"post_route_sdf":true}\n')
         # Replay P&R responses and run both geometry stages with the real interpreter.
         signoff = self.root / "signoff"
         signoff.mkdir()
@@ -68,35 +70,52 @@ class DensityTests(unittest.TestCase):
         route_def = self.root / "route.def"
         route_def.write_text("DESIGN efuse_otp_ctrl ;\nEND DESIGN\n")
         netlist = self.root / "route.v"
+        spef = self.root / "route.spef"
+        sdf = self.root / "route.sdf"
+        timing_sources = {"efuse_otp_ctrl.spef": spef, "efuse_otp_ctrl.sdf": sdf}
+        for path in timing_sources.values():
+            path.write_text(f"original {path.suffix}\n")
         response = {"status": "ok", "stage_reached": "route", "power": {"pdn": True},
                     "route_drc_violation_count": 0, "antenna_violation_count": 0,
                     "def_path": {"path": route_def.name, "scope": "repo"},
-                    "gds_path": self.route.name, "verilog_path": netlist.name}
+                    "gds_path": self.route.name, "verilog_path": netlist.name,
+                    "spef_sta": {
+                        "annotation_complete": True, "timing_status": "constrained",
+                        "design_nets_annotated": 1, "design_nets_total": 1,
+                        "spef_path": {"path": spef.name, "scope": "repo"},
+                        "sdf_path": {"path": sdf.name, "scope": "repo"},
+                    }}
         (self.root / "route.json").write_text(json.dumps(response))
         netlist.write_text("module efuse_otp_ctrl; endmodule\n")
         write_stream(self.route)
         env = dict(os.environ, TEST_PYTHON=sys.executable)
-        subprocess.run([layout / "pnr.sh"], env=env, capture_output=True, check=True)
-        checksum_cmd = ["sha256sum", "-c", "efuse_otp_ctrl.gds.sha256"]
-        subprocess.run(checksum_cmd, cwd=layout, check=True, capture_output=True)
+        cmd = [layout / "pnr.sh"]
+        result = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        check = subprocess.run([*cmd, "--check"], env=env, capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        sidecars = [f"{name}.sha256" for name in ("efuse_otp_ctrl.gds", *timing_sources)]
         published = {name: (layout / name).read_bytes() for name in (
             "pnr-report.json", "fill-ctrl.report.json", "efuse_otp_ctrl.asbuilt.v",
-            "efuse_otp_ctrl.def", "efuse_otp_ctrl.gds", "efuse_otp_ctrl.gds.sha256")}
+            "efuse_otp_ctrl.def", "efuse_otp_ctrl.gds", *timing_sources, *sidecars)}
         self.assertEqual(published["efuse_otp_ctrl.def"], route_def.read_bytes())
+        for name, path in timing_sources.items():
+            self.assertEqual(published[name], path.read_bytes(), name)
         files = set(layout.iterdir())
 
         write_stream(self.route, comp=24999)
         route_def.write_text("DESIGN new_candidate ;\nEND DESIGN\n")
         netlist.write_text("module new_candidate; endmodule\n")
+        for path in timing_sources.values():
+            path.write_text(f"new candidate {path.suffix}\n")
         response["run"] = "new candidate"
         (self.root / "route.json").write_text(json.dumps(response))
-        failed = subprocess.run([layout / "pnr.sh"], env=env, capture_output=True, text=True)
+        failed = subprocess.run(cmd, env=env, capture_output=True, text=True)
         self.assertEqual(failed.returncode, 5, failed.stderr)
         self.assertIn("24.999% [DCF.1b, FAIL]", failed.stderr)
         self.assertEqual(set(layout.iterdir()), files)
         for name, contents in published.items():
             self.assertEqual((layout / name).read_bytes(), contents, name)
-        subprocess.run(checksum_cmd, cwd=layout, check=True, capture_output=True)
 
     def test_metal2_third_pass_reaches_floor(self):
         """Bands too narrow for a 3 um square: only Metal2's third pass reaches M2.4 (#365)."""

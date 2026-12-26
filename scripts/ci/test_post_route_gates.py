@@ -71,7 +71,7 @@ class PostRouteVerdict(unittest.TestCase):
 class TimingArtifactCheck(unittest.TestCase):
     """`pnr.sh --check` on a scratch tree with a stub klt."""
 
-    def check(self, request, present=("spef", "sdf")):
+    def check(self, request, present=("spef", "sdf"), spef_target="efuse_otp_ctrl.spef"):
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp)
             (tree / "layout").mkdir()
@@ -82,9 +82,10 @@ class TimingArtifactCheck(unittest.TestCase):
             (tree / "layout" / "pnr-request.json").write_text(request)
             for ext in ("gds", *present):
                 name = f"efuse_otp_ctrl.{ext}"
-                (tree / "layout" / name).write_bytes(b"x\n")
+                target = spef_target if ext == "spef" else name
+                (tree / "layout" / target).write_bytes(b"x\n")
                 digest = hashlib.sha256(b"x\n").hexdigest()
-                (tree / "layout" / f"{name}.sha256").write_text(f"{digest}  {name}\n")
+                (tree / "layout" / f"{name}.sha256").write_text(f"{digest}  {target}\n")
             return subprocess.run(["bash", str(tree / "layout" / "pnr.sh"), "--check"],
                                   capture_output=True).returncode
 
@@ -103,6 +104,10 @@ class TimingArtifactCheck(unittest.TestCase):
 
     def test_non_boolean_flag_is_refused(self):
         self.assertNotEqual(self.check('{"post_route_spef":"true"}'), 0)
+
+    def test_sidecar_must_name_the_requested_file(self):
+        request = '{"post_route_spef":true}'
+        self.assertNotEqual(self.check(request, ("spef",), spef_target="efuse_otp_ctrlXspef"), 0)
 
 
 if __name__ == "__main__":
