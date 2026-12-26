@@ -1,5 +1,6 @@
 """The array variant drivers on stand-ins for the stage programs they run."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -29,31 +30,31 @@ FAIL = 7  # the exit status of the stand-in making call number $FAIL_AT
 # the stage programs design/lib/array_stages.sh points at the variant
 # directories (the one netlist generator, the stream, DRC and via2 scripts, and
 # the LVS script through uv), and the 8 x 8 driver's own packager. Each
-# appends "<script> <argv>" to $STUB_LOG, so a test can see which stages a run
-# reached in what order; the stand-in making call number $FAIL_AT exits FAIL,
-# so a test can stop a run at any of them.
+# records [script, *argv] as one JSON array line in $STUB_LOG, so a test can
+# see which stages a run reached in what order and with exactly which
+# arguments (two flags and one flag holding a space stay distinct); the
+# stand-in making call number $FAIL_AT exits FAIL, so a test can stop a run at
+# any of them.
 
 KLT_SH = 'klt() { "$@"; }\nklt_python() { "$TEST_PYTHON" "$@"; }\n'
-BASH_STUB = '''#!/usr/bin/env bash
-n=$(( $(wc -l < "$STUB_LOG") + 1 ))
-echo "$0 $*" >> "$STUB_LOG"
-[ "${FAIL_AT:-0}" != "$n" ] || exit 7
-'''
-PY_STUB = '''import os, sys
+# The one recorder: the Python stand-ins are copies of it, and the shell ones
+# hand it their own path and arguments as bin/record.py.
+RECORD = '''import json, os, sys
+argv = sys.argv[1:] if os.path.basename(sys.argv[0]) == "record.py" else sys.argv
 log = os.environ["STUB_LOG"]
 with open(log) as stream:
-    n = str(1 + stream.read().count("\\n"))
+    n = str(1 + len(stream.readlines()))
 with open(log, "a") as stream:
-    stream.write(" ".join([sys.argv[0], *sys.argv[1:]]) + "\\n")
+    stream.write(json.dumps(argv) + "\\n")
 sys.exit(7 if os.environ.get("FAIL_AT") == n else 0)
 '''
+BASH_STUB = '''#!/usr/bin/env bash
+exec "$TEST_PYTHON" -I bin/record.py "$0" "$@"
+'''
 UV_STUB = '''#!/usr/bin/env bash
-[ "$1 $2" = "run --script" ] || exit 2
+[ "$1" = run ] && [ "$2" = --script ] || exit 2
 shift 2
-script=$1; shift
-n=$(( $(wc -l < "$STUB_LOG") + 1 ))
-echo "$script $*" >> "$STUB_LOG"
-[ "${FAIL_AT:-0}" != "$n" ] || exit 7
+exec "$TEST_PYTHON" -I bin/record.py "$@"
 '''
 
 
@@ -62,9 +63,9 @@ def make_driver_tree(case, driver):
     with the uv stand-in in a bin/ the run puts ahead of PATH."""
     root = Path(tempfile.mkdtemp())
     case.addCleanup(shutil.rmtree, root, ignore_errors=True)
-    stand_ins = {"signoff/klt.sh": KLT_SH, "bin/uv": UV_STUB,
-                 "design/variant-2x2/gen_netlist.py": PY_STUB,
-                 "layout/export_macro_views.py": PY_STUB,
+    stand_ins = {"signoff/klt.sh": KLT_SH, "bin/uv": UV_STUB, "bin/record.py": RECORD,
+                 "design/variant-2x2/gen_netlist.py": RECORD,
+                 "layout/export_macro_views.py": RECORD,
                  "layout/regen-gds.sh": BASH_STUB, "layout/drc.sh": BASH_STUB,
                  "layout/check_via2_landing.sh": BASH_STUB}
     for rel, text in stand_ins.items():
@@ -81,7 +82,7 @@ def make_driver_tree(case, driver):
 
 def run_driver(root, driver, *args, fail_at=None):
     """(exit code, output) for one run of driver in the root's tree. Each
-    stand-in appends its argv to root's stage log, which is emptied first;
+    stand-in records its argv in root's stage log, which is emptied first;
     fail_at makes the stand-in making that call exit FAIL."""
     log = root / STUB_LOG
     log.write_text("")
@@ -95,9 +96,10 @@ def run_driver(root, driver, *args, fail_at=None):
 
 
 def reached(root):
-    """The stand-ins the last driver run reached, one "<script> <argv>" per
-    line in order."""
-    return (root / STUB_LOG).read_text().splitlines()
+    """The stand-ins the last driver run reached, one [script, *argv] list
+    per call in order."""
+    return [json.loads(line)
+            for line in (root / STUB_LOG).read_text().splitlines()]
 
 
 def run_argv(driver, check):
@@ -110,17 +112,22 @@ def run_argv(driver, check):
     rows, cols = DRIVERS[driver]
     D, L = f"design/variant-{rows}x{cols}", f"layout/variant-{rows}x{cols}"
     netlist = f"{D}/efuse_otp_array.spice"
-    flag = " --check" if check else ""
-    stages = [f"design/variant-2x2/gen_netlist.py --rows {rows} --cols {cols} -o {netlist}{flag}",
-              f"layout/regen-gds.sh --dir {L} --netlist {netlist}{flag}",
-              f"layout/drc.sh --dir {L}{flag}{' --rerun' if check else ''}",
-              f"layout/check_fuse_lvs.py --dir {L} --netlist {netlist}{'' if check else ' --write'}",
-              f"layout/check_via2_landing.sh {L}/efuse_otp_array.gds"]
+    flag = ["--check"] if check else []
+    stages = [["design/variant-2x2/gen_netlist.py", "--rows", str(rows),
+               "--cols", str(cols), "-o", netlist, *flag],
+              ["layout/regen-gds.sh", "--dir", L, "--netlist", netlist, *flag],
+              ["layout/drc.sh", "--dir", L, *flag,
+               *(["--rerun"] if check else [])],
+              ["layout/check_fuse_lvs.py", "--dir", L, "--netlist", netlist,
+               *([] if check else ["--write"])],
+              ["layout/check_via2_landing.sh", f"{L}/efuse_otp_array.gds"]]
     if driver == MACRO_EXPORT:
-        stages += [f"layout/export_macro_views.py --gds {L}/efuse_otp_array.gds "
-                   f"--spice {netlist} --out-dir {L}/macro"
-                   + (" --check" if check else " --verify"),
-                   f"layout/check_via2_landing.sh {L}/macro/efuse_otp_array.gds"]
+        stages += [["layout/export_macro_views.py",
+                    "--gds", f"{L}/efuse_otp_array.gds", "--spice", netlist,
+                    "--out-dir", f"{L}/macro",
+                    "--check" if check else "--verify"],
+                   ["layout/check_via2_landing.sh",
+                    f"{L}/macro/efuse_otp_array.gds"]]
     return stages
 
 
