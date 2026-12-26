@@ -29,7 +29,8 @@ each defect names the file it is about. A clean run names each pair it
 checked, so the CI log shows what was gated rather than a count.
 
 scripts/ci/check_ci.sh runs this checker as its "2 x 2 published outputs"
-term, and rtl/variant-2x2/run.sh --check runs it read-only. Self-test:
+and "8 x 8 published outputs" terms, and rtl/lib/variant_stages.sh runs it
+read-only in each variant driver's --check mode. Self-test:
 scripts/ci/test_check_variant_outputs.py.
 
 Exit 0 = clean, 1 = defects found.
