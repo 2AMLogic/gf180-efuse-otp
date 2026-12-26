@@ -83,6 +83,7 @@ def passing_current(complete=True):
     return {"driver_supply_model": model, "complete": complete, "coverage": coverage,
             "extraction": {"mesh_cell_um": 0.5}, "extraction_all_address": {"mesh_cell_um": 1.0},
             "results": results, "missing_units": [], "controls": {"driver_supply_effect_ma": effects,
+                "address": {"row": 31, "physical_column": 7, "logical_bit": 0},
                 "schematic_20ohm_route_ma": 10.87, "undersized_4um_select_local_supplies_ma": widths}}
 
 

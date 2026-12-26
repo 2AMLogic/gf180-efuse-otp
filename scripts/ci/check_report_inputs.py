@@ -74,6 +74,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[2] / "sim/program-current-routed"))
+from current_spec import REFERENCE_ADDRESS  # noqa: E402  (stdlib-only constants)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim/program-current-routed"))
 from current_spec import TARGET_MA as TARGET_A2_MA, calibration_errors
 
@@ -285,6 +288,11 @@ def campaign_problems(data, root):
 def fixed_currents(data, model, problems):
     """Cross-check the fixed-address table against the corner summaries."""
     effects = object_at(data, "controls", "driver_supply_effect_ma")
+    row, col = REFERENCE_ADDRESS
+    if effects and object_at(data, "controls", "address") != {"row": row, "physical_column": col,
+                                                             "logical_bit": 7 - col}:
+        problems.append("fixed control currents count only at the reference address "
+                        f"row {row}, physical column {col} (controls.address)")
     if {key for key in model if key.endswith("_corner_ma")} != set(CORNER_FIELDS.values()):
         problems.append("driver_supply_model requires the nominal and high interconnect corners")
     for field in CORNER_FIELDS.values():

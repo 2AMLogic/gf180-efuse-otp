@@ -7,6 +7,9 @@ COEFFICIENTS_OHM = {
              "pdiff": 15.0, "ndiff": 15.0, "poly": 15.0},
 }
 
+# The one address (row, physical column) whose fixed controls may support a
+# published A2 result. Controls run elsewhere are diagnostics only.
+REFERENCE_ADDRESS = (31, 7)
 TARGET_MA = 10.0
 SCHEMATIC_RECORD_MA = 10.8722  # sim/corner-verification 20261123T205019Z-f6eeac7
 SCHEMATIC_TOLERANCE_MA = 0.01
@@ -24,3 +27,7 @@ def calibration_errors(schematic, undersized_currents):
         if current >= TARGET_MA:
             errors.append(f"controls/{pair}_local_w4: 4 µm select must draw less than {TARGET_MA} mA")
     return errors
+
+
+if __name__ == "__main__":
+    print(*REFERENCE_ADDRESS)  # read by run.sh

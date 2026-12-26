@@ -23,7 +23,8 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
 import bench
 import bench_record
 import probe as probe_record
-from current_spec import COEFFICIENTS_OHM, SCHEMATIC_RECORD_MA, TARGET_MA, calibration_errors
+from current_spec import (COEFFICIENTS_OHM, REFERENCE_ADDRESS, SCHEMATIC_RECORD_MA, TARGET_MA,
+                          calibration_errors)
 
 CORNERS, BODIES = bench.CORNERS, bench.BODIES
 PAIRS = tuple(product(CORNERS, BODIES))
@@ -569,6 +570,11 @@ def summarize(rec, envelopes, args, submission_errors=()):
     ctl = dict(cases("controls", decks.get("controls", {}), expected, missing, historical=historical))
     schematic_cases = dict(cases("schematic20", decks.get("schematic20", {}),
                                  {"route20": bench.BINDING["vdd33"]}, missing, historical=historical))
+    other_address = {}
+    if control_addr != REFERENCE_ADDRESS:
+        # Retain what was measured, but count none of it toward the verdict.
+        other_address, ctl = ctl, {}
+        missing.append(f"controls/address {control_addr} is not the reference address {REFERENCE_ADDRESS}")
     schematic = schematic_cases.get("route20", {}).get("current_ma")
     undersized = {
         f"{c}_{b}": ctl[f"{c}_{b}_local_w4"]["current_ma"]
@@ -676,7 +682,7 @@ def summarize(rec, envelopes, args, submission_errors=()):
             f"{supply}_driver_supplies": {b: ctl[f"{c}_{b}_{mode}"]["current_ma"]
                                           for b in BODIES if f"{c}_{b}_{mode}" in ctl}
             for supply, mode in (("external_pin", "ideal"), ("local_tap", "local"))}
-    if ctl.keys() == expected.keys() and control["sha256"] == JUDGE_STREAM and control_addr == (31, 7):
+    if ctl.keys() == expected.keys() and control["sha256"] == JUDGE_STREAM:
         model["judge_review_of_pr_422_on_this_stream"] = comparison(ctl)
 
     out = {
@@ -708,6 +714,8 @@ def summarize(rec, envelopes, args, submission_errors=()):
                              if f"{c}_{b}_{mode}" in ctl}
                 for c, b in PAIRS if f"{c}_{b}_ideal" in ctl or f"{c}_{b}_local" in ctl}},
     }
+    if other_address:
+        out["controls"]["other_address_diagnostic_ma"] = {k: v["current_ma"] for k, v in other_address.items()}
     if preparation_rc:
         out["pvt_preparation_exit_code"] = preparation_rc
     if submission_exit_codes:

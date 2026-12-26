@@ -206,6 +206,35 @@ class Replay(unittest.TestCase):
             self.assertEqual(call.kwargs["input"], probe.expand(
                 (record / "controls" / f"{name}.spice").read_bytes(), pdk_root))
 
+    def test_controls_at_another_address_cannot_support_a_result(self):
+        # A network, decks and logs that agree with each other at (0, 0).
+        path = self.rec / "networks/worst.json"
+        net = summarize.load(path)
+        net["address"] = [0, 0]
+        net["networks"] = {c: {"0,0": group["31,7"]} for c, group in net["networks"].items()}
+        path.write_text(json.dumps(net))
+        shutil.rmtree(self.rec / "controls")
+        shutil.rmtree(self.rec / "sets/controls")
+        self.envelopes = []
+        self.record(self.control_logs(passing=True))
+        out = self.summary()
+        self.assertEqual(out["missing_units"],
+                         ["controls/address (0, 0) is not the reference address (31, 7)"])
+        self.assertFalse(out["complete"])
+        self.assertEqual(out["controls"]["driver_supply_effect_ma"], {})
+        self.assertEqual(out["controls"]["other_address_diagnostic_ma"]["high_rail_local"], 10.01)
+        self.assertIsNone(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"])
+        self.save_reports()
+        self.assertEqual(self.write_summary(None, "--controls-only"), 4)
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_ci_reader_requires_the_reference_address_for_fixed_controls(self):
+        data = summarize.load(HERE.parents[1] / "layout/program-current.json")
+        self.assertEqual(check_report_inputs.driver_supply_problems(data), [])
+        data["controls"]["address"] = {"row": 0, "physical_column": 0, "logical_bit": 7}
+        self.assertIn("only at the reference address",
+                      "\n".join(check_report_inputs.driver_supply_problems(data)))
+
     def test_archived_report_is_relocatable(self):
         self.args.root = HERE.parents[1]
         self.args.read = True

@@ -35,8 +35,10 @@ summary=(python3 -I "$here/summarize.py" "$rec" --root "$repo" --pdk-rev "$PDK_R
 if (( controls_only )); then summary+=(--controls-only); fi
 if (( replace )); then summary+=(--replace-diagnostic); fi
 
-# Row 31, column 7 is a fixed comparison point for the controls only.
-"${extract[@]}" --mode address --row 31 --col 7 --cell 0.5 --out "$rec/networks/worst"
+# The reference address is the fixed comparison point for the controls only.
+reference="$(python3 -I "$here/current_spec.py")"
+read -r ref_row ref_col <<< "$reference"
+"${extract[@]}" --mode address --row "$ref_row" --col "$ref_col" --cell 0.5 --out "$rec/networks/worst"
 "${bench[@]}" --only controls --worst "$rec/networks/worst.json"
 if (( ! controls_only )); then
   "${extract[@]}" --mode all --cell 1.0 --out "$rec/networks/all"

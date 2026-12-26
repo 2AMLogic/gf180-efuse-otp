@@ -12,6 +12,11 @@ Python 3, jq and a fleet-capable klt. The batch dry run was validated with
 | `bash sim/program-current-routed/run.sh --controls-only --probe-controls` | Standalone ngspice controls with just the single-address extraction |
 | `bash sim/program-current-routed/run.sh --dry-run` | Validate the initial requests without submitting them |
 
+Fixed controls support a published result only at the reference address,
+`REFERENCE_ADDRESS` in `current_spec.py` (row 31, physical column 7). The reader
+keeps controls from another address as diagnostics and reports the campaign as
+incomplete.
+
 The survey and PVT grids run only on the batch fleet. The standalone probes
 are an explicit diagnostic. Each measurement run saves its results under
 `records/<stamp>-<pdk>/`. A successful fleet submission can still have
