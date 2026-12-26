@@ -3,11 +3,15 @@ import sys
 import unittest
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "layout"))
+from check_fuse_lvs import short_one_fuse
 
 
 class Extraction(unittest.TestCase):
@@ -24,6 +28,13 @@ class Extraction(unittest.TestCase):
         np.testing.assert_allclose(reduced, [[2., 0., -2.], [0., 1., -1.], [-2., -1., 3.]])
         np.testing.assert_allclose(extract.reduce_address(reduced, [0, 1]),
                                    extract.reduce_address(island, [3, 1]))
+
+    def test_m1_bridge_across_one_fuse_is_rejected_before_reduction(self):
+        with TemporaryDirectory() as directory:
+            bridged = Path(directory) / "bridged.gds"
+            short_one_fuse(bridged, "layout/efuse_otp_array.gds")
+            with self.assertRaisesRegex(ValueError, "metal short between bitline.* and fuse_out"):
+                extract.build(extract.Stream(bridged), "all", 31, 7)
 
     def test_each_driver_contact_is_stamped_once(self):
         stream = extract.Stream("layout/efuse_otp_array.gds")

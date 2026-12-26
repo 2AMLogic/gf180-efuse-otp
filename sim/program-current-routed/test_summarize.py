@@ -57,11 +57,30 @@ class Replay(unittest.TestCase):
         first = next(iter(units))
         group = "controls" if first == "controls" else first.split("_")[0]
         inputs = self.rec / group
-        decks = []
-        for name in units:
-            source = DELIVERED / group / f"{name}.spice"
-            decks.append((name, source.read_text() if source.exists() else f"* fixture {name}\n.end\n"))
-        requests = bench.write_request(decks, inputs, f"{group}.decks")
+        networks = summarize.RecordNetworks(self.rec)
+        if group == "controls":
+            control = networks.control
+            addr = ",".join(map(str, control.data["address"]))
+            decks = bench.build_controls(control, addr, False) + bench.build_schematic(False, control)
+        elif group == "all":
+            decks = bench.build_all(networks.survey, False)
+        else:
+            selection = {}
+            refined = {}
+            for name in units:
+                _, corner, body, _, _, addr = name.split("_")
+                row, col = map(int, addr[1:].split("c"))
+                address = f"{row},{col}"
+                selection[f"{corner}_{body}"] = address
+                if address not in refined:
+                    path = self.rec / "networks" / f"refined-{address}.json"
+                    net = dict(networks.survey.data, mode="address", address=[row, col],
+                               networks={c: {address: group[address]}
+                                         for c, group in networks.survey.data["networks"].items()})
+                    path.write_text(json.dumps(net))
+                    refined[address] = bench.Extraction.read(path)
+            decks = bench.build_pvt(refined, selection, False)
+        requests = bench.write_request([(n, text) for n, text in decks if n in units], inputs, f"{group}.decks")
         members = []
         for request in requests:
             member = request.name.removesuffix(".request.json")
@@ -110,8 +129,7 @@ class Replay(unittest.TestCase):
             for process in bench.PVT_PROCESS:
                 for temp in bench.PVT_TEMP_C:
                     name = f"pvt_{pair}_{process}_{temp}"
-                    if not fixed:
-                        name += f"_r{row}c{col}"
+                    name += "_r31c7" if fixed else f"_r{row}c{col}"
                     lines = []
                     for vdd, vprog in bench.PVT_SUPPLY:
                         for fuse in bench.FUSE_OHM:
@@ -146,9 +164,9 @@ class Replay(unittest.TestCase):
         exit_codes = exit_codes or {}
         if not (record / "networks/worst.json").exists():
             shutil.copytree(DELIVERED / "networks", record / "networks")
-        net = summarize.load(record / "networks/worst.json")
-        addr = ",".join(map(str, net["address"]))
-        bench.write_request(bench.build_controls(net, addr, False) + bench.build_schematic(False),
+        net = bench.Extraction.read(record / "networks/worst.json")
+        addr = ",".join(map(str, net.data["address"]))
+        bench.write_request(bench.build_controls(net, addr, False) + bench.build_schematic(False, net),
                             record / "controls", "controls.decks")
         pdk_root = self.root / "pdk"
         for variant in (bench.PDK_CONFIG["variant"], bench.PDK):
@@ -183,7 +201,7 @@ class Replay(unittest.TestCase):
 
     def test_complete_survey_selects_each_grid(self):
         self.record(self.survey())
-        decks, _, _ = summarize.units(self.rec, self.envelopes)
+        decks, _, _ = summarize.units(self.rec, self.envelopes, summarize.RecordNetworks(self.rec))
         winners = summarize.select_addresses(summarize.address_rows(decks, []))
         self.assertEqual(winners, WINNERS)
         self.record(self.grid())
@@ -293,6 +311,52 @@ class Replay(unittest.TestCase):
             self.write_summary()
         self.assertFalse((self.rec / "record.json").exists())
         self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_fleet_controls_cannot_move_between_extractions(self):
+        self.rec = self.root / "historical-controls"
+        self.envelopes = []
+        directory = self.rec / "networks"
+        directory.mkdir(parents=True)
+        shutil.copyfile(ARCHIVE / "networks/worst.json", directory / "worst.json")
+        self.record(self.control_logs())
+        self.save_reports()
+        # Leave the request, deck, worker digest, stamp and stdout together.
+        # Substituting only the source extraction used to relabel these units.
+        shutil.copyfile(DELIVERED / "networks/worst.json", directory / "worst.json")
+        with self.assertRaisesRegex(ValueError, "controls/controls: deck source"):
+            self.write_summary(self.rec, "--controls-only")
+        self.assertFalse((self.rec / "record.json").exists())
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+
+    def test_survey_and_pvt_require_their_own_extraction_within_one_stream(self):
+        self.record(self.survey())
+        self.record(self.grid())
+        self.save_reports()
+        for name, group in (("all", "all"), ("refined-8,5", "pvt")):
+            path = self.rec / "networks" / f"{name}.json"
+            before = path.read_bytes()
+            changed = json.loads(before)
+            changed["mesh_cell_um"] *= 2
+            path.write_text(json.dumps(changed))
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, f"{group}/.*: deck source"):
+                self.write_summary()
+            if group == "all":
+                with self.assertRaisesRegex(ValueError, "all/.*: deck source"):
+                    summarize.main([str(self.rec), "--root", str(self.root),
+                                    "--select", str(self.rec / "selection.json")])
+            path.write_bytes(before)
+
+    def test_survey_deck_cannot_be_relabeled_within_its_source_network(self):
+        member = self.record(self.survey())[0]
+        report_path = self.rec / Path(member["report"]).relative_to("/old")
+        report = summarize.load(report_path)
+        unit, other = report["units"][:2]
+        deck = (self.rec / "all" / other["deck"]).read_bytes()
+        (self.rec / "all" / unit["deck"]).write_bytes(deck)
+        unit["deck_sha256"] = hashlib.sha256(deck).hexdigest()
+        report_path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "all/.*: deck source"):
+            self.summary()
 
     def test_survey_and_grid_decks_are_verified_before_reading_stdout(self):
         self.record(self.survey())
@@ -443,7 +507,7 @@ class Replay(unittest.TestCase):
         path.write_bytes(path.read_bytes() + b"\n")
         with self.assertRaisesRegex(ValueError, "stdout_sha256"):
             summarize.main([str(self.rec), "--root", str(self.root), "--read"])
-        self.assertIn("standalone probe provenance check failed", "\n".join(
+        self.assertIn("program-current replay failed", "\n".join(
             check_report_inputs.driver_supply_problems(published, root=self.root)))
         manifest_path = self.rec / probe.MANIFEST
         manifest = summarize.load(manifest_path)
@@ -544,8 +608,38 @@ class Replay(unittest.TestCase):
         self.assertEqual(check_report_inputs.driver_supply_problems(published, root=self.root), [])
         # The checker independently resolves the referenced record.
         published["retained_shortfall"]["record"] = "invented"
-        self.assertIn("cannot read retained shortfall record", " ".join(
+        self.assertIn("cannot verify retained shortfall record", " ".join(
             check_report_inputs.driver_supply_problems(published, root=self.root)))
+
+    def test_ci_replays_primary_and_retained_fleet_records(self):
+        passing = self.start_campaign(None, 10.05, 10.2)
+        failing = self.start_campaign("conflicting", 10.051, 9.8)
+        layout = self.root / "layout/program-current.json"
+        retained = layout.read_bytes()
+        (self.root / "layout/efuse_otp_array.gds").symlink_to(HERE.parents[1] / "layout/efuse_otp_array.gds")
+
+        def check():
+            return subprocess.run([sys.executable, "-I", check_report_inputs.__file__, "--root", str(self.root)],
+                                  capture_output=True, text=True)
+
+        ok = check()
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        # A reference to a genuine 9.8 mA record cannot substantiate a 10.01 mA pass.
+        layout.write_text(json.dumps(dict(passing, record=failing["record"])))
+        wrong = check()
+        self.assertEqual(wrong.returncode, 1)
+        self.assertIn("published field results disagrees with campaign evidence", wrong.stdout + wrong.stderr)
+        layout.write_bytes(retained)
+
+        # A self-consistent saved summary must still agree with the raw fleet logs.
+        raw = next((self.rec / "sets").rglob("pvt_nom_rail_ff_-40_r8c5/stdout.bin"))
+        orig = raw.read_text()
+        self.assertIn("9.800000e-03", orig)
+        raw.write_text(orig.replace("9.800000e-03", "1.020000e-02"))
+        wrong = check()
+        self.assertEqual(wrong.returncode, 1)
+        self.assertIn("retained shortfall record conflicting: recorded result or coverage disagrees with replay",
+                      wrong.stdout + wrong.stderr)
 
     def test_partial_control_shortfall_invalidates_an_earlier_pass(self):
         first = self.start_campaign(None, 10.05, 10.2)
@@ -562,6 +656,15 @@ class Replay(unittest.TestCase):
         self.assertEqual(check_report_inputs.driver_supply_problems(published, root=self.root), [])
 
     def test_runner_finalizes_survey_when_pvt_preflight_returns_no_envelope(self):
+        self.check_runner_failure("submit", 1)
+
+    def test_runner_finalizes_survey_when_refined_extraction_fails(self):
+        self.check_runner_failure("extract", 23)
+
+    def test_runner_finalizes_survey_when_pvt_deck_generation_fails(self):
+        self.check_runner_failure("bench", 2)
+
+    def check_runner_failure(self, stage, expected_rc):
         # Run the real orchestration in a small checkout with cached extraction
         # and a fleet transport that supplies just the initial stage.
         self.record(self.survey())
@@ -605,6 +708,9 @@ def arg(name):
 fixture = Path(os.environ["REPLAY_NETWORK_FIXTURE"])
 out = Path(arg("--out") + ".json")
 out.parent.mkdir(parents=True, exist_ok=True)
+if out.name.startswith("refined-") and os.environ["REPLAY_FAIL_STAGE"] == "extract":
+    print("refinement failed", file=sys.stderr)
+    sys.exit(23)
 if arg("--mode") == "all":
     out.write_bytes((fixture / "all.json").read_bytes())
 elif (arg("--row"), arg("--col")) == ("31", "7"):
@@ -612,6 +718,8 @@ elif (arg("--row"), arg("--col")) == ("31", "7"):
 else:
     net = json.loads((fixture / "all.json").read_text())
     net.update(mode="address", address=[int(arg("--row")), int(arg("--col"))])
+    if os.environ["REPLAY_FAIL_STAGE"] == "bench":
+        net["address"] = [-1, -1]  # let the real PVT bench reject this extraction
     out.write_text(json.dumps(net))
 """,
             "klt": """#!/usr/bin/env python3
@@ -635,15 +743,22 @@ print((fixture / "survey.json").read_text())
             path.write_text(script)
             path.chmod(0o755)
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CIEL_ROOT": str(ciel),
-               "REPLAY_NETWORK_FIXTURE": str(DELIVERED / "networks"), "REPLAY_FLEET_FIXTURE": str(fixture)}
+               "REPLAY_NETWORK_FIXTURE": str(DELIVERED / "networks"), "REPLAY_FLEET_FIXTURE": str(fixture),
+               "REPLAY_FAIL_STAGE": stage}
         run = subprocess.run(["bash", str(replay / "run.sh")], cwd=repo, env=env, capture_output=True, text=True)
-        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertEqual(run.returncode, expected_rc, run.stdout + run.stderr)
         record, = (replay / "records").iterdir()
-        self.assertTrue((record / "klt-pvt.stdout").exists())
         self.assertFalse((record / "set-report-pvt.json").exists())
         out = summarize.load(record / "record.json")["result"]
-        self.assertEqual(out["submission_exit_codes"], {"pvt": 1, "survey": 0})
-        self.assertIn("pvt/klt exited 1", out["missing_units"])
+        if stage == "submit":
+            self.assertTrue((record / "klt-pvt.stdout").exists())
+            self.assertEqual(out["submission_exit_codes"], {"pvt": 1, "survey": 0})
+            self.assertIn("pvt/klt exited 1", out["missing_units"])
+        else:
+            self.assertEqual(out["submission_exit_codes"], {"survey": 0})
+            self.assertEqual(out["pvt_preparation_exit_code"], expected_rc)
+            self.assertIn(f"pvt/preparation exited {expected_rc}", out["missing_units"])
+            self.assertTrue((record / "prepare-pvt.stderr").read_text())
         self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.0)
         self.assertFalse(out["complete"])
         self.assertEqual(sum(out["results"][c]["by_body_connection"][b]["all_address_cases"]
@@ -655,7 +770,7 @@ print((fixture / "survey.json").read_text())
         self.assertEqual(json.loads(replayed.stdout), out)
 
     def test_decks_drive_column_and_terminate_sense(self):
-        network = summarize.load(self.rec / "networks/worst.json")
+        network = bench.Extraction.read(self.rec / "networks/worst.json")
         decks = bench.build_controls(network, "31,7", False) + bench.build_schematic(False)
         for name, text in decks:
             count = text.count(".subckt a_")
@@ -663,7 +778,7 @@ print((fixture / "survey.json").read_text())
             self.assertEqual(text.count("Rsbl sbl 0 1G"), count)
             self.assertEqual(text.count(".meas dc v_col_sel_"), count)
             self.assertEqual(text.count(".meas dc v_rdvprog_"), 0 if name == "schematic20" else count)
-        survey = summarize.load(self.rec / "networks/all.json")
+        survey = bench.Extraction.read(self.rec / "networks/all.json")
         networks = {addr: survey for addr in WINNERS.values()}
         for name, text in bench.build_all(survey, False) + bench.build_pvt(networks, WINNERS, False):
             count = text.count(".subckt a_")

@@ -29,6 +29,7 @@ import argparse
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,6 +49,20 @@ FUSE_OHM = (140, 200, 260)
 BINDING = {"process": "ss", "temp_c": 125, "vdd33": 2.97, "vprog": 4.5, "fuse_ohm": 260}
 W_SELECT = "60u"
 W_CONTROL = "4u"
+
+
+@dataclass
+class Extraction:
+    data: dict
+    sha256: str
+
+    @classmethod
+    def read(cls, path):
+        raw = Path(path).read_bytes()
+        return cls(json.loads(raw), hashlib.sha256(raw).hexdigest())
+
+    def deck_stamp(self, unit):
+        return f"* {unit} GDS SHA256 {self.data['sha256']} network SHA256 {self.sha256}"
 
 
 def cells():
@@ -130,7 +145,7 @@ def measurements(name, fuse, prefix, routed):
     return "\n".join(lines)
 
 
-def deck(title, process, temp_c, instances, local=False):
+def deck(unit, title, process, temp_c, instances, local, source):
     """A complete ngspice batch deck: cell definitions, every instance, the
     measurements. instances: list of (name, subckt text)."""
     design, lib = DESIGN, LIB
@@ -140,7 +155,10 @@ def deck(title, process, temp_c, instances, local=False):
         pin = json.loads(Path("sim/pdk.json").read_text())["open_pdks_revision"]
         design = f"{root}/ciel/gf180mcu/versions/{pin}/{PDK}/libs.tech/ngspice/design.ngspice"
         lib = f"{root}/ciel/gf180mcu/versions/{pin}/{PDK}/libs.tech/ngspice/sm141064.ngspice"
-    out = [f"* {title}", f".include {design}", f".lib {lib} {process}", f".temp {temp_c}",
+    out = [f"* {title}"]
+    if source is not None:
+        out.append(source.deck_stamp(unit))
+    out += [f".include {design}", f".lib {lib} {process}", f".temp {temp_c}",
            "Vdmy dmy 0 0", "Rdmy dmy 0 1k", "", cells(), ""]
     for name, text in instances:
         out += [text, f"X_{name} n_{name} a_{name}", f"Rn_{name} n_{name} 0 1G", ""]
@@ -149,11 +167,11 @@ def deck(title, process, temp_c, instances, local=False):
         fuse = re.search(r"rf=(\d+)", inst).group(1)
         out.append(measurements(name, fuse, f"x_{name}", routed="Rroute " not in inst))
     out += [".end", ""]
-    return "\n".join(out)
+    return unit, "\n".join(out)
 
 
 def net_of(network, addr, corner):
-    return network["networks"][corner][addr]["reduced_edge_ohm"]
+    return network.data["networks"][corner][addr]["reduced_edge_ohm"]
 
 
 def build_all(network, local):
@@ -170,9 +188,9 @@ def build_all(network, local):
                     inst.append((name, address(
                         name, net_of(network, addr, corner), body, "local", BINDING["vdd33"],
                         BINDING["vprog"], BINDING["fuse_ohm"], W_SELECT)))
-                decks.append((f"all_{corner}_{body}_c{col}",
-                              deck(f"all addresses column {col}, {corner}, {body}-tied bodies",
-                                   "ss", 125, inst, local)))
+                decks.append(deck(f"all_{corner}_{body}_c{col}",
+                                  f"all addresses column {col}, {corner}, {body}-tied bodies",
+                                  "ss", 125, inst, local, network))
     return decks
 
 
@@ -195,8 +213,9 @@ def build_pvt(networks, selection, local):
                             inst.append((name, address(
                                 name, edges, body, "local",
                                 vdd, vprog, fuse, W_SELECT)))
-                    decks.append((f"pvt_{corner}_{body}_{process}_{temp}_r{row}c{col}",
-                                  deck(f"PVT grid {addr}, {corner}, {body}", process, temp, inst, local)))
+                    decks.append(deck(f"pvt_{corner}_{body}_{process}_{temp}_r{row}c{col}",
+                                      f"PVT grid {addr}, {corner}, {body}", process, temp,
+                                      inst, local, networks[addr]))
     return decks
 
 
@@ -215,16 +234,16 @@ def build_controls(network, addr, local):
             name = f"{corner}_{body}_local_w4"
             inst.append((name, address(name, net_of(network, addr, corner), body, "local",
                                        BINDING["vdd33"], BINDING["vprog"], BINDING["fuse_ohm"], W_CONTROL)))
-    return [("controls", deck(f"driver-supply and select-width controls at {addr}", "ss", 125, inst, local))]
+    return [deck("controls", f"driver-supply and select-width controls at {addr}", "ss", 125, inst, local, network)]
 
 
-def build_schematic(local):
+def build_schematic(local, network=None):
     """The November 23 schematic control through the same bench: the archived
     circuit with its lumped 20 ohm route and ideal driver supplies."""
     name = "route20"
     inst = [(name, address(name, {}, "source", "ideal", BINDING["vdd33"], BINDING["vprog"],
                            BINDING["fuse_ohm"], W_SELECT, control="route20"))]
-    return [("schematic20", deck("schematic control: 20 ohm lumped route", "ss", 125, inst, local))]
+    return [deck("schematic20", "schematic control: 20 ohm lumped route", "ss", 125, inst, local, network)]
 
 
 MEMBER_DECKS = 4      # decks per batch member: small jobs fit the fleet's
@@ -275,29 +294,30 @@ def main(argv=None):
         if key == "all":
             if not args.networks:
                 ap.error("all requires --networks")
-            decks = build_all(json.loads(Path(args.networks).read_text()), args.local)
+            decks = build_all(Extraction.read(args.networks), args.local)
         elif key == "pvt":
             if not args.selection or not args.networks:
                 ap.error("pvt requires the measured --selection and --networks")
             selection = json.loads(Path(args.selection).read_text())
             if selection.keys() != {f"{c}_{b}" for c in CORNERS for b in BODIES}:
                 ap.error("selection requires one measured address per interconnect corner and body")
-            survey = json.loads(Path(args.networks).read_text())
+            survey = Extraction.read(args.networks).data
             networks = {}
             for addr in sorted(set(selection.values())):
-                network = json.loads((out / "networks" / f"refined-{addr}.json").read_text())
-                if network["sha256"] != survey["sha256"] or network["address"] != list(map(int, addr.split(","))):
+                network = Extraction.read(out / "networks" / f"refined-{addr}.json")
+                if (network.data["mode"] != "address" or network.data["sha256"] != survey["sha256"]
+                        or network.data["address"] != list(map(int, addr.split(",")))):
                     ap.error(f"refined network for {addr} does not match the survey")
                 networks[addr] = network
             decks = build_pvt(networks, selection, args.local)
         elif key == "controls":
             if not args.worst:
                 ap.error("controls require --worst")
-            control = json.loads(Path(args.worst).read_text())
-            addr = ",".join(map(str, control["address"]))
+            control = Extraction.read(args.worst)
+            addr = ",".join(map(str, control.data["address"]))
             if args.worst_address and args.worst_address != addr:
                 ap.error("control address does not match --worst")
-            decks = build_controls(control, addr, args.local) + build_schematic(args.local)
+            decks = build_controls(control, addr, args.local) + build_schematic(args.local, control)
         else:
             decks = build_schematic(args.local)
         members = write_request(decks, out / key, f"{key}.decks")

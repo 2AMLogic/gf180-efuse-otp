@@ -228,39 +228,62 @@ def record_file(root, record):
     return resolved
 
 
-def probe_problems(data, root):
-    """Re-read execution-bound controls using the same portable archive reader."""
-    if "probe_provenance_sha256" not in data:
-        if "--probe-controls" not in str(data.get("reproduction", "")):
-            return []
-        # The original delivered probe has only a hash-checked read-only archive.
-        if data.get("record") != "sim/program-current-routed/records/20261226T044339Z-f6eeac7":
-            return ["standalone program-current record requires probe_provenance_sha256"]
+# These fields describe the limiting observation. A retained shortfall
+# supplies them from its own verified record, while the primary supplies the
+# per-corner results, coverage and remaining model fields.
+BINDING_FIELDS = ("status", "binding_group", "binding_case", "local_supply_nodes_v",
+                  "margin_ua_vs_10_ma", "shortfall_ua_vs_10_ma")
+
+
+def read_campaign(root, record):
+    """Return observations recomputed from the cited record's execution evidence."""
+    file = record_file(root, record)
+    saved = json.loads(file.read_text())
+    reader = Path(__file__).resolve().parents[2] / "sim/program-current-routed/summarize.py"
+    proc = subprocess.run([sys.executable, "-I", str(reader), str(file.parent), "--read",
+                           "--root", str(Path(root).resolve())], capture_output=True, text=True, timeout=30)
+    if proc.returncode:
+        raise ValueError(f"program-current replay failed: {proc.stderr.strip()}")
+    replay = json.loads(proc.stdout)
+    if (replay["record"] != record or saved.get("result") != replay
+            or saved.get("complete") is not replay["complete"]):
+        raise ValueError("recorded result or coverage disagrees with replay")
+    return replay
+
+
+def campaign_problems(data, root):
+    """Check the publication against the records that supply its measurements."""
+    record = data.get("record")
+    if ("--probe-controls" in str(data.get("reproduction", "")) and "probe_provenance_sha256" not in data
+            and record != "sim/program-current-routed/records/20261226T044339Z-f6eeac7"):
+        return ["standalone program-current record requires probe_provenance_sha256"]
     if root is None:
         return []
-    record = data.get("record")
-    reader = Path(__file__).resolve().parents[2] / "sim/program-current-routed/summarize.py"
     try:
-        file = record_file(root, record)
-        proc = subprocess.run([sys.executable, "-I", str(reader), str(file.parent), "--read",
-                               "--root", str(Path(root).resolve())], capture_output=True, text=True, timeout=30)
-        if proc.returncode:
-            return [f"standalone probe provenance check failed for {record}: {proc.stderr.strip()}"]
-        replay = json.loads(proc.stdout)
+        primary = read_campaign(root, record)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-        return [f"cannot verify standalone probe record {record}: {exc}"]
-    fields = ("record", "gds", "sha256", "pdk_revision", "probe_provenance_sha256",
-              "controls", "results", "coverage", "complete", "missing_units")
-    problems = [f"standalone probe {field} disagrees with replay of {record}"
-                for field in fields if data.get(field) != replay.get(field)]
-    if "retained_shortfall" not in data:
-        for field in ("worst_case", "driver_supply_model"):
-            if data.get(field) != replay.get(field):
-                problems.append(f"standalone probe {field} disagrees with replay of {record}")
-    return problems
+        return [f"cannot verify primary record {record}: {exc}"]
+    if "retained_shortfall" in data:
+        retained = object_at(data, "retained_shortfall").get("record")
+        try:
+            other = read_campaign(root, retained)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            return [f"cannot verify retained shortfall record {retained}: {exc}"]
+        if any(primary[field] != other[field] for field in ("gds", "sha256", "pdk_revision")):
+            return [f"retained shortfall record {retained} uses a different stream or PDK"]
+        source = other["driver_supply_model"]
+        current = source["minimum_with_local_supplies_ma"]["binding_case"]
+        primary["retained_shortfall"] = {"record": retained, "minimum_current_ma": current}
+        primary["worst_case"] = other["worst_case"]
+        model = primary["driver_supply_model"]
+        model.update({field: source[field] for field in BINDING_FIELDS})
+        model["minimum_with_local_supplies_ma"]["binding_case"] = current
+    return [f"published field {field} disagrees with campaign evidence"
+            for field in sorted(data.keys() | primary.keys())
+            if field not in data or field not in primary or data[field] != primary[field]]
 
 
-def fixed_currents(data, model, problems, *, require_controls=True):
+def fixed_currents(data, model, problems):
     """Cross-check the fixed-address table against the corner summaries."""
     effects = object_at(data, "controls", "driver_supply_effect_ma")
     if {key for key in model if key.endswith("_corner_ma")} != set(CORNER_FIELDS.values()):
@@ -268,10 +291,10 @@ def fixed_currents(data, model, problems, *, require_controls=True):
     for field in CORNER_FIELDS.values():
         for supply in ("local_tap_driver_supplies", "external_pin_driver_supplies"):
             bodies = set(object_at(model, field, supply))
-            if bodies - set(BODY_CONNECTIONS) or (require_controls and bodies != set(BODY_CONNECTIONS)):
+            if bodies != set(BODY_CONNECTIONS):
                 problems.append(f"{field}.{supply} requires both body connections")
     pairs = {f"{c}_{b}" for c, b in PAIRS}
-    if set(effects) - pairs or (require_controls and set(effects) != pairs):
+    if set(effects) != pairs:
         problems.append("controls.driver_supply_effect_ma requires all four interconnect/body pairs")
     measured = {}
     for corner, body in PAIRS:
@@ -282,8 +305,6 @@ def fixed_currents(data, model, problems, *, require_controls=True):
             path = f"controls.driver_supply_effect_ma.{key}.{supply}"
             field = CORNER_FIELDS[corner]
             copies = object_at(model, field, f"{supply}_driver_supplies")
-            if not require_controls and supply not in entry and body not in copies:
-                continue
             if not current_ma(value):
                 problems.append(f"{path} must be a finite current in mA")
                 continue
@@ -329,7 +350,7 @@ def full_coverage(data):
     return True
 
 
-def retained_current(data, model, measured, problems, root):
+def retained_current(data, measured, problems):
     """Validate an overriding shortfall from a separate same-stream run.
 
     The primary campaign supplies its own coverage and measurement groups.
@@ -347,35 +368,11 @@ def retained_current(data, model, measured, problems, root):
         problems.append("retained_shortfall must name a separate record with a lower, sub-10 mA minimum")
         return
     measured["retained_shortfall"] = minimum
-    if root is None:
-        return
-    try:
-        header = json.loads(record_file(root, record).read_text())
-    except (OSError, ValueError) as exc:
-        problems.append(f"cannot read retained shortfall record {record}: {exc}")
-        return
-    result = object_at(header, "result")
-    source = object_at(result, "driver_supply_model")
-    if (result.get("record") != record or result.get("sha256") != data.get("sha256")
-            or result.get("gds") != data.get("gds") or "retained_shortfall" in result
-            or result.get("pdk_revision") != header.get("pdk_revision")):
-        problems.append(f"retained shortfall record {record} does not identify a standalone run on this stream")
-        return
-    for problem in driver_supply_problems(result, root=root, require_controls=False):
-        problems.append(f"retained shortfall record {record}: {problem}")
-    if minimum != object_at(source, "minimum_with_local_supplies_ma").get("binding_case"):
-        problems.append(f"retained shortfall minimum disagrees with {record}")
-    for field in ("status", "binding_group", "binding_case", "local_supply_nodes_v",
-                  "margin_ua_vs_10_ma", "shortfall_ua_vs_10_ma"):
-        if model.get(field) != source.get(field):
-            problems.append(f"retained shortfall {field} disagrees with {record}")
-    if data.get("worst_case") != result.get("worst_case"):
-        problems.append(f"retained shortfall worst_case disagrees with {record}")
 
 
-def replay_currents(data, model, problems, *, root=None, require_controls=True):
+def replay_currents(data, model, problems):
     """Collect observed minima. The binding claim never enters this set."""
-    measured = fixed_currents(data, model, problems, require_controls=require_controls)
+    measured = fixed_currents(data, model, problems)
     results = data.get("results")
     if not isinstance(results, dict):
         problems.append("results must be an object")
@@ -395,7 +392,7 @@ def replay_currents(data, model, problems, *, root=None, require_controls=True):
                             f"measured minimum in results is {value!r}")
     if set(minima) - (sweeps.keys() | {"binding_case"}):
         problems.append("minimum_with_local_supplies_ma contains an unknown measurement group")
-    retained_current(data, model, measured, problems, root)
+    retained_current(data, measured, problems)
     lowest = min(measured.values(), default=None)
     claimed = minima.get("binding_case")
     if not current_ma(claimed) or claimed != lowest:
@@ -426,7 +423,7 @@ def legacy_currents(model, problems):
     return measured
 
 
-def driver_supply_problems(data, *, root=None, require_controls=True):
+def driver_supply_problems(data, *, root=None):
     """Determine A2 from fixed local taps, measured sweep minima and coverage."""
     model = data.get("driver_supply_model")
     if not isinstance(model, dict):
@@ -435,11 +432,11 @@ def driver_supply_problems(data, *, root=None, require_controls=True):
     replay = ("minimum_with_local_supplies_ma" in model
               or any(key in data for key in ("coverage", "complete", "controls", "results")))
     if replay:
-        measured = replay_currents(data, model, problems, root=root, require_controls=require_controls)
+        measured = replay_currents(data, model, problems)
         complete = full_coverage(data)
         if data.get("complete") is not complete:
             problems.append(f"complete must be {complete} for the measured program-current coverage")
-        problems.extend(probe_problems(data, root))
+        problems.extend(campaign_problems(data, root))
     else:
         measured = legacy_currents(model, problems)
         complete = False

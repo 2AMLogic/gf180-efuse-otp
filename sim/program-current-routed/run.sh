@@ -73,19 +73,30 @@ submit() {
   fi
 }
 
+prepare_pvt() {
+  local selection="$1" addresses row col
+  # Capture jq's status as well as the extractor's. A failed process
+  # substitution could otherwise look like an empty list of winners.
+  addresses=$(jq -er '[.[]] | unique[]' "$selection") || return $?
+  while IFS=, read -r row col; do
+    "${extract[@]}" --mode address --row "$row" --col "$col" --cell 0.5 \
+      --out "$rec/networks/refined-$row,$col" || return $?
+  done <<< "$addresses"
+  "${bench[@]}" --only pvt --selection "$selection" --networks "$rec/networks/all.json"
+}
+
 summary+=(--klt "$(klt --version)")
 submit survey "$rec"/*/*.request.json
 if (( ! controls_only && rc == 0 )); then
-  # Each corner/body can have a different limiting address. Extract each
-  # distinct winner once at the finer pitch before rendering any PVT decks.
   selection="$rec/networks/selection.json"
   if "${summary[@]}" --select "$selection"; then
-    while IFS=, read -r row col; do
-      "${extract[@]}" --mode address --row "$row" --col "$col" --cell 0.5 \
-        --out "$rec/networks/refined-$row,$col"
-    done < <(jq -r '[.[]] | unique[]' "$selection")
-    "${bench[@]}" --only pvt --selection "$selection" --networks "$rec/networks/all.json"
-    submit pvt "$rec"/pvt/*.request.json
+    if prepare_pvt "$selection" > "$rec/prepare-pvt.stdout" 2> "$rec/prepare-pvt.stderr"; then
+      submit pvt "$rec"/pvt/*.request.json
+    else
+      rc=$?
+      printf '%s\n' "$rc" > "$rec/prepare-pvt.exit-code"
+      echo "PVT preparation failed (rc=$rc), see $rec/prepare-pvt.stderr" >&2
+    fi
   else
     rc=4
   fi

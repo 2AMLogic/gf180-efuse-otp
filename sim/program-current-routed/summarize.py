@@ -86,7 +86,55 @@ def worker_matches(report, name, revision):
             and pdk.get("stamp_scope") == "executed" and pdk.get("models_staged") is False)
 
 
-def member_decks(rec, member, env, missing, revision):
+def pvt_deck_case(unit):
+    match = re.fullmatch(r"pvt_([a-z]+)_([a-z]+)_([a-z]+)_(-?\d+)_r(\d+)c(\d+)", unit)
+    if not match:
+        raise ValueError(f"{unit}: expected a PVT deck with a physical address")
+    corner, body, process, temp, row, col = match.groups()
+    return (corner, body), process, int(temp), (int(row), int(col))
+
+
+class RecordNetworks:
+    """Read each extraction once for both deck identity and result metadata."""
+
+    def __init__(self, rec):
+        self.directory = rec / "networks"
+        self.control = bench.Extraction.read(self.directory / "worst.json")
+        all_path = self.directory / "all.json"
+        self.survey = bench.Extraction.read(all_path) if all_path.exists() else None
+        if self.control.data["mode"] != "address" or (self.survey and self.survey.data["mode"] != "all"):
+            raise ValueError("expected a single control address and an all-address survey")
+        if self.survey and self.survey.data["sha256"] != self.control.data["sha256"]:
+            raise ValueError("control and survey extractions use different streams")
+        self.refined = {}
+
+    def source(self, group, name):
+        if group == "controls" and name in probe_record.NAMES:
+            return self.control
+        if group == "all" and name.startswith("all_") and self.survey:
+            return self.survey
+        if group == "pvt":
+            _, _, _, addr = pvt_deck_case(name)
+            if addr not in self.refined:
+                network = bench.Extraction.read(self.directory / f"refined-{addr[0]},{addr[1]}.json")
+                if (network.data["sha256"] != self.control.data["sha256"]
+                        or network.data["mode"] != "address" or tuple(network.data["address"]) != addr):
+                    raise ValueError(f"{name}: refined network has the wrong stream or address")
+                self.refined[addr] = network
+            return self.refined[addr]
+        raise ValueError(f"{group}/{name}: no matching source extraction")
+
+
+# Only these two historical fleet controls predate in-deck source identities.
+# They remain readable with their exact network and deck bytes in archive mode.
+OLD_NETWORK_SHA = "89742a3584a890ccd684dc6c2907de8da954687fef835c9bfcb64d272b59f2b0"
+OLD_CONTROL_DECKS = {
+    "controls": "25c949f4c0f8a60de53bbec3aef18e34e916179851734b48c88ad879518183d6",
+    "schematic20": "8502ab50dc0f20b1c41f704ceb83037eec7ed8f93251e15d31434ec5f648250d",
+}
+
+
+def member_decks(rec, member, env, missing, revision, networks, historical):
     """Use the request's deck list as the authority for each reported unit."""
     request = Path(member["request"])
     group = request.parent.name
@@ -126,9 +174,15 @@ def member_decks(rec, member, env, missing, revision):
             continue
         if filename != f"{name}.spice" or Path(filename).name != filename or unit.get("deck") != filename:
             raise ValueError(f"{request.name}/{name}: deck filename disagrees with request")
-        actual = hashlib.sha256((request_dir / filename).read_bytes()).hexdigest()
+        deck = (request_dir / filename).read_bytes()
+        actual = hashlib.sha256(deck).hexdigest()
         if unit.get("deck_sha256") != actual:
             raise ValueError(f"{request.name}/{name}: deck_sha256 disagrees with {filename}")
+        source = networks.source(group, name)
+        legacy = (historical and source.sha256 == OLD_NETWORK_SHA and OLD_CONTROL_DECKS.get(name) == actual)
+        _, _, body = deck.partition(b"\n")  # skip the SPICE title
+        if not legacy and not body.startswith(source.deck_stamp(name).encode() + b"\n"):
+            raise ValueError(f"{group}/{name}: deck source disagrees with the stream or network")
         if not worker_matches(report, name, revision):
             missing.append(f"{name}/worker PDK does not match the pinned revision")
             continue
@@ -144,12 +198,12 @@ def member_decks(rec, member, env, missing, revision):
     return found
 
 
-def units(rec, envelopes, revision=bench.PDK_REVISION):
+def units(rec, envelopes, networks, revision=bench.PDK_REVISION, *, historical=False):
     env = {"backends": set(), "jobs": set(), "engines": set()}
     found, missing = {}, []
     for envelope in envelopes:
         for member in envelope["requests"]:
-            decks = member_decks(rec, member, env, missing, revision)
+            decks = member_decks(rec, member, env, missing, revision, networks, historical)
             if found.keys() & decks.keys():
                 raise ValueError(f"duplicate deck across requests: {found.keys() & decks.keys()}")
             found.update(decks)
@@ -198,19 +252,13 @@ def address_rows(decks, missing):
     return rows
 
 
-def grid_rows(decks, control_addr, missing):
+def grid_rows(decks, missing):
     rows = {pair: {} for pair in PAIRS}
     addresses = {}
     for unit, meas in decks.items():
         if not unit.startswith("pvt_"):
             continue
-        _, corner, body, process, temp, *address = unit.split("_")
-        pair = (corner, body)
-        # Older fixed-address decks identify the extraction in worst.json.
-        addr = control_addr
-        if address:
-            row, col = re.fullmatch(r"r(\d+)c(\d+)", address[0]).groups()
-            addr = int(row), int(col)
+        pair, process, temp, addr = pvt_deck_case(unit)
         if addr not in ADDRESSES or addresses.setdefault(pair, addr) != addr:
             raise ValueError(f"inconsistent PVT address in {unit}")
         group = rows[pair]
@@ -220,11 +268,11 @@ def grid_rows(decks, control_addr, missing):
             voltage, fuse = re.fullmatch(r"v(\d+p\d+)_r(\d+)", key).groups()
             vprog = float(voltage.replace("p", "."))
             vdd = VDD_OF_VPROG[vprog]
-            case = (process, int(temp), (vdd, vprog), int(fuse))
+            case = (process, temp, (vdd, vprog), int(fuse))
             if case not in PVT or case in group:
                 raise ValueError(f"unexpected or duplicate PVT point {unit}/{key}")
             group[case] = dict(point, row=addr[0], col=addr[1], process=process,
-                               temp_c=int(temp), vdd33=vdd, vprog=vprog, fuse_ohm=int(fuse))
+                               temp_c=temp, vdd33=vdd, vprog=vprog, fuse_ohm=int(fuse))
     return rows, addresses
 
 
@@ -291,22 +339,24 @@ def comparison(ctl):
     }
 
 def summarize(rec, envelopes, args):
-    control = load(rec / "networks/worst.json")
+    networks = RecordNetworks(rec)
+    control = networks.control.data
     control_addr = tuple(control["address"])
     control_id = ",".join(map(str, control_addr))
-    all_path = rec / "networks/all.json"
-    allnet = load(all_path) if all_path.exists() else None
-    if control["mode"] != "address" or (allnet and allnet["mode"] != "all"):
-        raise ValueError("expected a single control address and an all-address survey")
-    if allnet and allnet["sha256"] != control["sha256"]:
-        raise ValueError("control and survey extractions use different streams")
-    decks, env, missing = units(rec, envelopes, args.pdk_rev)
+    allnet = networks.survey.data if networks.survey else None
+    historical = (getattr(args, "read", False) and control["sha256"] == JUDGE_STREAM
+                  and rec.name == "20261225T222900Z-f6eeac7")
+    decks, env, missing = units(rec, envelopes, networks, args.pdk_rev, historical=historical)
     submission_exit_codes = {
         path.name.removeprefix("klt-").removesuffix(".exit-code"): int(path.read_text())
         for path in sorted(rec.glob("klt-*.exit-code"))}
     for stage, rc in submission_exit_codes.items():
         if rc:
             missing.append(f"{stage}/klt exited {rc}")
+    preparation_status = rec / "prepare-pvt.exit-code"
+    preparation_rc = int(preparation_status.read_text()) if preparation_status.exists() else 0
+    if preparation_rc:
+        missing.append(f"pvt/preparation exited {preparation_rc}")
     probe = getattr(args, "probe", False)
     if probe:
         if envelopes:
@@ -325,8 +375,6 @@ def summarize(rec, envelopes, args):
             decks[name] = measure(stdout)
         env["engines"].add(version)
         env["backends"].add(json.dumps({"mode": "local control probes"}))
-    historical = (getattr(args, "read", False) and control["sha256"] == JUDGE_STREAM
-                  and rec.name == "20261225T222900Z-f6eeac7")
     if historical:
         print("Reading superseded controls with a floating selected column.", file=sys.stderr)
     expected = {f"{c}_{b}_{s}": bench.BINDING["vdd33"]
@@ -336,7 +384,7 @@ def summarize(rec, envelopes, args):
                                  {"route20": bench.BINDING["vdd33"]}, missing, historical=historical))
     schematic = schematic_cases.get("route20", {}).get("current_ma")
     survey = address_rows(decks, missing)
-    grids, grid_addresses = grid_rows(decks, control_addr, missing)
+    grids, grid_addresses = grid_rows(decks, missing)
     results, measured = {}, []
     coverage = {}
     for corner in CORNERS:
@@ -379,12 +427,8 @@ def summarize(rec, envelopes, args):
                     grid_status = "complete" if grid.keys() == PVT else "partial"
                 else:
                     grid_status = "address differs from survey minimum" if full else "survey incomplete"
-                refined = rec / "networks" / f"refined-{addr[0]},{addr[1]}.json"
-                if refined.exists():
-                    net = load(refined)
-                    if net["sha256"] != control["sha256"] or tuple(net["address"]) != addr:
-                        raise ValueError(f"wrong stream or address in {refined.name}")
-                    info["refined_network"] = net["networks"][corner][f"{addr[0]},{addr[1]}"]
+                net = networks.refined[addr].data
+                info["refined_network"] = net["networks"][corner][f"{addr[0]},{addr[1]}"]
             if info:
                 result["by_body_connection"][body] = info
             coverage[key] = {"all_address_sweep": address_status, "worst_address_135_point_grid": grid_status}
@@ -466,6 +510,8 @@ def summarize(rec, envelopes, args):
                              if f"{c}_{b}_{mode}" in ctl}
                 for c, b in PAIRS if f"{c}_{b}_ideal" in ctl or f"{c}_{b}_local" in ctl}},
     }
+    if preparation_rc:
+        out["pvt_preparation_exit_code"] = preparation_rc
     if submission_exit_codes:
         out["submission_exit_codes"] = submission_exit_codes
     if probe and provenance_hash is not None:
@@ -590,6 +636,8 @@ def main(argv=None):
             ap.error("--read cannot write a selection or a result")
         saved = load(rec / "record.json")
         args.pdk_rev = saved["pdk_revision"]
+        if args.pdk_rev != bench.PDK_REVISION:
+            ap.error("the archived run does not use the pinned PDK revision")
         args.klt = saved["klt_version"]
         args.probe = (rec / "probes").is_dir()
         if args.probe:
@@ -602,7 +650,7 @@ def main(argv=None):
     if args.select:
         if args.pdk_rev not in (None, bench.PDK_REVISION):
             ap.error("selection requires the pinned PDK revision")
-        decks, _, missing = units(rec, envelopes, bench.PDK_REVISION)
+        decks, _, missing = units(rec, envelopes, RecordNetworks(rec))
         selection = select_addresses(address_rows(decks, missing))
         Path(args.select).write_text(json.dumps(selection, indent=2) + "\n")
         return

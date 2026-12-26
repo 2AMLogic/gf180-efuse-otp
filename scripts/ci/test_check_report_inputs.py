@@ -279,23 +279,25 @@ class Test(unittest.TestCase):
     def test_program_current_rejects_pass_below_target_on_any_corner(self):
         # The nominal corner, a sweep minimum or a labelled pass: each recorded
         # local-tap figure is judged against 10 mA, not only the high corner.
-        stream = "layout/efuse_otp_array.gds"
-        report_path = "layout/program-current.json"
-        base = {"gds": stream, "sha256": sha(ARRAY), **passing_current()}
+        base = passing_current()
         model = base["driver_supply_model"]
-        rc, out = self.run_main({stream: ARRAY, report_path: base})
-        self.assertEqual(rc, 0, out)
+        self.assertEqual(cri.driver_supply_problems(base), [])
         base["controls"]["driver_supply_effect_ma"]["nom_rail"]["local_tap"] = 9.99
         model["nominal_corner_ma"]["local_tap_driver_supplies"]["rail"] = 9.99
-        rc, out = self.run_main({stream: ARRAY, report_path: base})
-        self.assertEqual(rc, 1, out)
-        self.assertIn("below 10 mA", out)
+        self.assertIn("below 10 mA", "\n".join(cri.driver_supply_problems(base)))
         base["controls"]["driver_supply_effect_ma"]["nom_rail"]["local_tap"] = 10.01
         model["nominal_corner_ma"]["local_tap_driver_supplies"]["rail"] = 10.01
         model["status"] = "shortfall_against_10_ma"
         self.assertIn("is 'shortfall_against_10_ma'", "\n".join(cri.driver_supply_problems(base)))
         del model["nominal_corner_ma"]["local_tap_driver_supplies"]
         self.assertIn("nominal_corner_ma.local_tap_driver_supplies", "\n".join(cri.driver_supply_problems(base)))
+
+    def test_passing_replay_requires_a_campaign_record(self):
+        stream = "layout/efuse_otp_array.gds"
+        data = {"gds": stream, "sha256": sha(ARRAY), **passing_current()}
+        rc, message = self.run_main({stream: ARRAY, "layout/program-current.json": data})
+        self.assertEqual(rc, 1)
+        self.assertIn("missing record reference", message)
 
     def test_program_current_checks_measured_sweeps(self):
         data = passing_current()

@@ -178,7 +178,8 @@ class Stream:
             box = p.bbox().transformed(tr)
             geom = rect(box)
             [mid] = self.covers(0, [geom])
-            mid = self.port_metal.setdefault(name, mid)
+            if self.port_metal.setdefault(name, mid) != mid:
+                raise ValueError(f"{name}: contacts span multiple M1 shapes")
             self.active.add(self.components[mid])
             key = ("contact", name, box.left, box.bottom)
             self.patches[mid].append((key, geom))
@@ -280,6 +281,23 @@ def build(st, mode, row, col):
             **{f"mds{i}": f"mds{i}{csfx}" for i in range(3)},
             **{f"mdd{i}": f"mdd{i}{csfx}" for i in range(3)},
             "ss": "ss" + sfx, "sd": "sd" + sfx, "fi": "fi" + sfx, "fo": "fo" + sfx}
+
+    # Reduction treats each rail, column bit line and fuse output as a
+    # separate island. Verify that partition against the GDS via graph before
+    # any ports can be eliminated independently.
+    expected_net = {}
+    for addr, names in st.addresses.items():
+        _, column = addr.split(",")
+        net_names = {"vprog": "vprog", "fi": f"bitline.c{column}", "fo": f"fuse_out.{addr}", "vss": "vss"}
+        for terminals in NETS:
+            net = net_names[terminals[0]]
+            components = {st.components[st.port_metal[names[t]]] for t in terminals}
+            if len(components) != 1:
+                raise ValueError(f"address {addr}: disconnected terminals of {net}")
+            component, = components
+            previous = expected_net.setdefault(component, net)
+            if previous != net:
+                raise ValueError(f"address {addr}: metal short between {previous} and {net}")
 
     # Inter-metal cuts on the active components only.
     for cuts in st.cutpoints.values():

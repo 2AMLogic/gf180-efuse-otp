@@ -44,8 +44,8 @@ def expand(deck, root):
 
 def execute(rec, gds, pdk_root, revision):
     """Run both controls once, including recording nonzero engine exits."""
-    network_bytes = (rec / "networks/worst.json").read_bytes()
-    network = json.loads(network_bytes)
+    source = bench.Extraction.read(rec / "networks/worst.json")
+    network = source.data
     stream = digest(gds.read_bytes())
     if network["sha256"] != stream or network["mode"] != "address":
         raise ValueError("probe network does not match the supplied stream")
@@ -61,7 +61,7 @@ def execute(rec, gds, pdk_root, revision):
             raise ValueError(f"probe model {name} differs from the pinned variant")
 
     address = ",".join(map(str, network["address"]))
-    expected = dict(bench.build_controls(network, address, False) + bench.build_schematic(False))
+    expected = dict(bench.build_controls(source, address, False) + bench.build_schematic(False, source))
     decks = {name: (rec / "controls" / f"{name}.spice").read_bytes() for name in NAMES}
     for name, deck in decks.items():
         if deck != expected[name].encode():
@@ -71,7 +71,7 @@ def execute(rec, gds, pdk_root, revision):
     if not match:
         raise ValueError("cannot identify the standalone ngspice version")
     engine = match.group(1)
-    manifest = {"schema_version": 1, "stream_sha256": stream, "network_sha256": digest(network_bytes),
+    manifest = {"schema_version": 1, "stream_sha256": stream, "network_sha256": source.sha256,
                 "pdk_revision": revision, "pdk_root": str(pdk_root), "ngspice_version": engine, "units": {}}
     (rec / "probes").mkdir()
     for name, deck in decks.items():

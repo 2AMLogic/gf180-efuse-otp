@@ -18,7 +18,10 @@ are an explicit diagnostic. Each measurement run saves its results under
 missing measurements. The runner exits 4 for incomplete requested measurements
 and preserves the fleet exit code when submission fails. If a stage fails
 before producing a batch-set envelope, its raw stdout, stderr and exit code
-are saved and the record is finalized from the available stages. A controls-only run
+are saved and the record is finalized from the available stages. If refining a
+winner or generating its PVT decks fails, the runner saves the preparation
+logs and exit code, publishes the measured survey, and returns that code.
+A controls-only run
 succeeds when its controls are complete. A completed run can measure an A2
 shortfall. Dry runs use temporary files.
 
@@ -36,7 +39,9 @@ supersede the same-stream primary diagnostic and its retained measurement.
 ## Selection and coverage
 
 1. `extract.py` checks the GDS through the run script's SHA-256 gate. It
-   meshes M1–M5 with grid-clipped GEOS triangles, stamps every via and
+   checks the metal and via components against the expected rails, column bit
+   lines and fuse outputs. A metal bridge across a fuse stops extraction.
+   It meshes M1–M5 with grid-clipped GEOS triangles, stamps every via and
    device contact once, and eliminates unused ports at zero current.
    `networks/worst.json` holds the fixed comparison address (31, 7) at
    0.5 µm pitch. `networks/all.json` holds the 256-address survey at 1 µm.
@@ -52,8 +57,11 @@ supersede the same-stream primary diagnostic and its retained measurement.
    and generates the 135-point PVT/fuse grid for each pair. Each deck ID
    includes its physical address.
 4. For every fleet unit the reader resolves its ID and deck filename in the
-   submitted request, checks the deck bytes against the reported `deck_sha256`,
-   and reads that unit's stdout under the record's own `sets/` tree. Requests
+   submitted request and checks the deck bytes against the reported `deck_sha256`.
+   A SPICE comment in those bytes binds the unit ID, GDS hash and SHA-256 of
+   the exact extraction file used to generate the deck. The reader checks
+   this identity against the fixed-address, all-address or selected refined
+   network before reading stdout under the record's own `sets/` tree. Requests
    enable klt's `options.require_pdk_match` and pin the normalized SOURCES
    stamp through `models.pdk_expect`. The reader also requires the executing
    worker's matching GF180 D stamp, checking each shard separately in a split
@@ -72,8 +80,9 @@ supersede the same-stream primary diagnostic and its retained measurement.
    for **each** interconnect/body pair. An absent sweep has a null minimum.
    The limiting case, tap voltages and margin come from the same measurement.
    The CI checker independently compares fixed controls and per-body minima
-   with their summaries, checks the coverage and passing counts, resolves any
-   retained shortfall record and rechecks the standalone probe provenance.
+   with their summaries and checks coverage and passing counts. It replays
+   each cited campaign from its archived execution evidence, including a
+   separately retained shortfall, and compares the results with the publication.
 
 To recompute a saved summary without writing files or needing the PDK, run
 
