@@ -1,45 +1,568 @@
 {
   "gds": "layout/efuse_otp_array.gds",
   "sha256": "40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841",
-  "method": "Linear triangular 2-D sheet conductance, finite via and diffusion/poly contact resistances, reduced multiport networks inserted into the archived selected-state transistor bench. Independent DC diagnostic.",
-  "reproduction": "https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185378755",
+  "method": "Linear 2-D sheet conductance on the connected M1-M5 metal (GEOS constrained Delaunay triangulation of grid-clipped sheets), finite resistance per physical via cut and per device contact, Schur-reduced multiport networks inserted into the archived selected-state transistor bench (sim/corner-verification record 20261123T205019Z-f6eeac7) with the gate drivers fed from their solved rail taps. Independent DC diagnostic; the ngspice decks ran as `klt sim` deck lists on the batch fleet.",
+  "reproduction": "bash sim/program-current-routed/run.sh (extract.py, bench.py, klt sim --batch-set, summarize.py); layout/README.md, program-current section",
   "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
   "ngspice_version": "47",
-  "selected_mos_body_connections": "The three program PMOS devices and the select NMOS have their bodies tied to their individual source terminals in the reported sweeps.",
+  "klt_version": "klt 0.10.12.dev16+g9ff9a5764e1a",
+  "record": "sim/program-current-routed/records/20261225T222900Z-f6eeac7",
+  "extraction": {
+    "mesh_cell_um": 0.5,
+    "nodes": 1029224,
+    "mesher": "GEOS constrained Delaunay triangulation of grid-clipped sheets",
+    "via_cuts_in_stream": [
+      14567,
+      9111,
+      8249,
+      8186
+    ],
+    "coefficients_ohm": {
+      "high": {
+        "ndiff": 15.0,
+        "pdiff": 15.0,
+        "poly": 15.0,
+        "sheet_m1_m4": 0.104,
+        "sheet_m5": 0.049,
+        "via": 15.0
+      },
+      "nom": {
+        "ndiff": 6.3,
+        "pdiff": 5.2,
+        "poly": 8.0,
+        "sheet_m1_m4": 0.09,
+        "sheet_m5": 0.04,
+        "via": 4.5
+      }
+    },
+    "coefficient_source": "libs.tech/magic/gf180mcuD.tech 'Layer resistance' (180MCU_YI-141-EP059-01_10)",
+    "probe_um": 0.2,
+    "terminal_contacts": {
+      "cdvprog.c0": 1,
+      "cdvprog.c1": 1,
+      "cdvprog.c2": 1,
+      "cdvprog.c3": 1,
+      "cdvprog.c4": 1,
+      "cdvprog.c5": 1,
+      "cdvprog.c6": 1,
+      "cdvprog.c7": 1,
+      "cdvss.c0": 1,
+      "cdvss.c1": 1,
+      "cdvss.c2": 1,
+      "cdvss.c3": 1,
+      "cdvss.c4": 1,
+      "cdvss.c5": 1,
+      "cdvss.c6": 1,
+      "cdvss.c7": 1,
+      "fi": 4,
+      "fo": 4,
+      "mdd0": 75,
+      "mdd1": 75,
+      "mdd2": 75,
+      "mds0": 90,
+      "mds1": 90,
+      "mds2": 90,
+      "rdvprog.r0": 1,
+      "rdvprog.r1": 1,
+      "rdvprog.r10": 1,
+      "rdvprog.r11": 1,
+      "rdvprog.r12": 1,
+      "rdvprog.r13": 1,
+      "rdvprog.r14": 1,
+      "rdvprog.r15": 1,
+      "rdvprog.r16": 1,
+      "rdvprog.r17": 1,
+      "rdvprog.r18": 1,
+      "rdvprog.r19": 1,
+      "rdvprog.r2": 1,
+      "rdvprog.r20": 1,
+      "rdvprog.r21": 1,
+      "rdvprog.r22": 1,
+      "rdvprog.r23": 1,
+      "rdvprog.r24": 1,
+      "rdvprog.r25": 1,
+      "rdvprog.r26": 1,
+      "rdvprog.r27": 1,
+      "rdvprog.r28": 1,
+      "rdvprog.r29": 1,
+      "rdvprog.r3": 1,
+      "rdvprog.r30": 1,
+      "rdvprog.r31": 1,
+      "rdvprog.r4": 1,
+      "rdvprog.r5": 1,
+      "rdvprog.r6": 1,
+      "rdvprog.r7": 1,
+      "rdvprog.r8": 1,
+      "rdvprog.r9": 1,
+      "rdvss.r0": 1,
+      "rdvss.r1": 1,
+      "rdvss.r10": 1,
+      "rdvss.r11": 1,
+      "rdvss.r12": 1,
+      "rdvss.r13": 1,
+      "rdvss.r14": 1,
+      "rdvss.r15": 1,
+      "rdvss.r16": 1,
+      "rdvss.r17": 1,
+      "rdvss.r18": 1,
+      "rdvss.r19": 1,
+      "rdvss.r2": 1,
+      "rdvss.r20": 1,
+      "rdvss.r21": 1,
+      "rdvss.r22": 1,
+      "rdvss.r23": 1,
+      "rdvss.r24": 1,
+      "rdvss.r25": 1,
+      "rdvss.r26": 1,
+      "rdvss.r27": 1,
+      "rdvss.r28": 1,
+      "rdvss.r29": 1,
+      "rdvss.r3": 1,
+      "rdvss.r30": 1,
+      "rdvss.r31": 1,
+      "rdvss.r4": 1,
+      "rdvss.r5": 1,
+      "rdvss.r6": 1,
+      "rdvss.r7": 1,
+      "rdvss.r8": 1,
+      "rdvss.r9": 1,
+      "sd": 45,
+      "ss": 60,
+      "vprog": 1,
+      "vss": 1
+    },
+    "local_taps_um": {
+      "column_driver": {
+        "vprog": [
+          [
+            10.245,
+            -16.03
+          ],
+          [
+            145.955,
+            -16.03
+          ],
+          [
+            281.665,
+            -16.03
+          ],
+          [
+            417.375,
+            -16.03
+          ],
+          [
+            553.085,
+            -16.03
+          ],
+          [
+            688.795,
+            -16.03
+          ],
+          [
+            824.505,
+            -16.03
+          ],
+          [
+            960.215,
+            -16.03
+          ]
+        ],
+        "vss": [
+          [
+            10.23,
+            -28.03
+          ],
+          [
+            145.94,
+            -28.03
+          ],
+          [
+            281.65,
+            -28.03
+          ],
+          [
+            417.36,
+            -28.03
+          ],
+          [
+            553.07,
+            -28.03
+          ],
+          [
+            688.78,
+            -28.03
+          ],
+          [
+            824.49,
+            -28.03
+          ],
+          [
+            960.2,
+            -28.03
+          ]
+        ]
+      },
+      "row_driver": {
+        "vprog": [
+          [
+            -10.755,
+            14.08
+          ],
+          [
+            -10.755,
+            36.0
+          ],
+          [
+            -10.755,
+            57.92
+          ],
+          [
+            -10.755,
+            79.84
+          ],
+          [
+            -10.755,
+            101.76
+          ],
+          [
+            -10.755,
+            123.68
+          ],
+          [
+            -10.755,
+            145.6
+          ],
+          [
+            -10.755,
+            167.52
+          ],
+          [
+            -10.755,
+            189.44
+          ],
+          [
+            -10.755,
+            211.36
+          ],
+          [
+            -10.755,
+            233.28
+          ],
+          [
+            -10.755,
+            255.2
+          ],
+          [
+            -10.755,
+            277.12
+          ],
+          [
+            -10.755,
+            299.04
+          ],
+          [
+            -10.755,
+            320.96
+          ],
+          [
+            -10.755,
+            342.88
+          ],
+          [
+            -10.755,
+            364.8
+          ],
+          [
+            -10.755,
+            386.72
+          ],
+          [
+            -10.755,
+            408.64
+          ],
+          [
+            -10.755,
+            430.56
+          ],
+          [
+            -10.755,
+            452.48
+          ],
+          [
+            -10.755,
+            474.4
+          ],
+          [
+            -10.755,
+            496.32
+          ],
+          [
+            -10.755,
+            518.24
+          ],
+          [
+            -10.755,
+            540.16
+          ],
+          [
+            -10.755,
+            562.08
+          ],
+          [
+            -10.755,
+            584.0
+          ],
+          [
+            -10.755,
+            605.92
+          ],
+          [
+            -10.755,
+            627.84
+          ],
+          [
+            -10.755,
+            649.76
+          ],
+          [
+            -10.755,
+            671.68
+          ],
+          [
+            -10.755,
+            693.6
+          ]
+        ],
+        "vss": [
+          [
+            -10.77,
+            2.08
+          ],
+          [
+            -10.77,
+            24.0
+          ],
+          [
+            -10.77,
+            45.92
+          ],
+          [
+            -10.77,
+            67.84
+          ],
+          [
+            -10.77,
+            89.76
+          ],
+          [
+            -10.77,
+            111.68
+          ],
+          [
+            -10.77,
+            133.6
+          ],
+          [
+            -10.77,
+            155.52
+          ],
+          [
+            -10.77,
+            177.44
+          ],
+          [
+            -10.77,
+            199.36
+          ],
+          [
+            -10.77,
+            221.28
+          ],
+          [
+            -10.77,
+            243.2
+          ],
+          [
+            -10.77,
+            265.12
+          ],
+          [
+            -10.77,
+            287.04
+          ],
+          [
+            -10.77,
+            308.96
+          ],
+          [
+            -10.77,
+            330.88
+          ],
+          [
+            -10.77,
+            352.8
+          ],
+          [
+            -10.77,
+            374.72
+          ],
+          [
+            -10.77,
+            396.64
+          ],
+          [
+            -10.77,
+            418.56
+          ],
+          [
+            -10.77,
+            440.48
+          ],
+          [
+            -10.77,
+            462.4
+          ],
+          [
+            -10.77,
+            484.32
+          ],
+          [
+            -10.77,
+            506.24
+          ],
+          [
+            -10.77,
+            528.16
+          ],
+          [
+            -10.77,
+            550.08
+          ],
+          [
+            -10.77,
+            572.0
+          ],
+          [
+            -10.77,
+            593.92
+          ],
+          [
+            -10.77,
+            615.84
+          ],
+          [
+            -10.77,
+            637.76
+          ],
+          [
+            -10.77,
+            659.68
+          ],
+          [
+            -10.77,
+            681.6
+          ]
+        ]
+      }
+    }
+  },
+  "extraction_all_address": {
+    "mesh_cell_um": 1.0,
+    "nodes": 572916
+  },
+  "body_connections": {
+    "source": "each program PMOS body on its own extracted source group and the select NMOS body on its extracted source group",
+    "rail": "each program PMOS body on the external VPROG pin and the select NMOS body on the external VSS pin"
+  },
   "driver_supply_model": {
-    "results_and_body_sensitivity_below": "ideal-supply control: the row and column gate drivers (Xrd, Xcd) take VPROG and VSS directly from the external pins. They are NOT the binding result.",
+    "binding": "local_tap_driver_supplies",
     "status": "shortfall_against_10_ma_with_local_driver_supplies",
-    "binding_case": "row 31, logical bit 0, physical column 7, ss, 125 C, VDD33 2.97 V, VPROG 4.5 V, 260 ohm, high interconnect",
-    "source": "Judge review of PR #422 (driver-supply local-tap replay on GDS 40f7f4cd...f9841, 0.25 um2 mesh, ngspice 47); measured by the reviewer, not yet reproduced by the repository's own replay",
+    "binding_case": "row 31, logical bit 0, physical column 7, high interconnect, ss, 125 C, VDD33 2.97 V, VPROG 4.5 V, 260 ohm, rail-tied bodies, local driver supplies",
+    "source": "this repository's replay (sim/program-current-routed/run.sh) on the committed GDS; reruns the Judge's review measurement of PR #422 with the same coefficients on a different mesher",
     "local_supply_nodes_v": {
-      "row_driver_vprog": 4.44026,
-      "row_driver_vss": 0.0332891,
-      "column_driver_vprog": 4.38195,
-      "column_driver_vss": 0.0596957
+      "row_driver_vprog": 4.44032,
+      "row_driver_vss": 0.03329,
+      "column_driver_vprog": 4.38198,
+      "column_driver_vss": 0.060577
     },
     "high_corner_ma": {
       "external_pin_driver_supplies": {
-        "source_tied_bodies": 10.0955,
-        "vprog_pmos_vss_nmos_bodies": 10.0296
+        "source": 10.1014,
+        "rail": 10.0357
       },
       "local_tap_driver_supplies": {
-        "source_tied_bodies": 10.0433,
-        "vprog_pmos_vss_nmos_bodies": 9.97635
+        "source": 10.0485,
+        "rail": 9.98153
       }
     },
-    "shortfall_ua_vs_10_ma": 23.65,
-    "not_rerun_with_local_supplies": [
-      "256-address all-address sweep",
-      "135-point PVT/fuse sweep per interconnect corner",
-      "nominal interconnect corner"
-    ],
+    "nominal_corner_ma": {
+      "external_pin_driver_supplies": {
+        "source": 10.6584,
+        "rail": 10.6162
+      },
+      "local_tap_driver_supplies": {
+        "source": 10.6324,
+        "rail": 10.5899
+      }
+    },
+    "shortfall_ua_vs_10_ma": 18.47,
+    "minimum_with_local_supplies_ma": {
+      "binding_case": 9.98153,
+      "all_address_sweep": null,
+      "worst_address_135_point_grid": null
+    },
+    "judge_review_of_pr_422_on_this_stream": {
+      "high_local_tap": {
+        "source": {
+          "judge_review_ma": 10.0433,
+          "replay_ma": 10.0485,
+          "replay_minus_judge_ua": 5.2
+        },
+        "rail": {
+          "judge_review_ma": 9.97635,
+          "replay_ma": 9.98153,
+          "replay_minus_judge_ua": 5.18
+        }
+      },
+      "high_external_pin": {
+        "source": {
+          "judge_review_ma": 10.0955,
+          "replay_ma": 10.1014,
+          "replay_minus_judge_ua": 5.9
+        },
+        "rail": {
+          "judge_review_ma": 10.0296,
+          "replay_ma": 10.0357,
+          "replay_minus_judge_ua": 6.1
+        }
+      },
+      "local_taps_v": {
+        "row_driver_vprog": {
+          "judge": 4.44026,
+          "replay": 4.44032
+        },
+        "row_driver_vss": {
+          "judge": 0.0332891,
+          "replay": 0.03329
+        },
+        "column_driver_vprog": {
+          "judge": 4.38195,
+          "replay": 4.38198
+        },
+        "column_driver_vss": {
+          "judge": 0.0596957,
+          "replay": 0.060577
+        }
+      },
+      "difference_cause": "the replay meshes each sheet with a square-grid clip and a GEOS constrained Delaunay triangulation instead of the reference Triangle quality mesh. The bitcell sections come out 0.6-1.3 % lower (fo+sd 8.4223 vs 8.4713 ohm, vss+ss 11.8850 vs 12.0466 ohm, high), and refining the clip from 1.0 to 0.5 um moves each toward the reference, so the replay reads a few uA high; the shortfall conclusion is unchanged.",
+      "undersized_4um_select_high_ma": {
+        "judge_review_ma": 1.04492,
+        "replay_ma": 1.04089,
+        "replay_minus_judge_ua": -4.03
+      }
+    },
+    "ideal_supply_note": "external_pin_driver_supplies is a control that bypasses the shared rails; it is not the binding result.",
     "tracking": "https://github.com/2AMLogic/gf180-efuse-otp/issues/407"
-  },
-  "high_corner_body_sensitivity_ma": {
-    "source_tied_pmos_and_nmos": 10.0955,
-    "vprog_pmos_source_tied_nmos": 10.0749,
-    "source_tied_pmos_ground_nmos": 10.0497,
-    "vprog_pmos_ground_nmos": 10.0296
   },
   "worst_case": {
     "row": 31,
@@ -49,123 +572,152 @@
     "temp_c": 125,
     "vdd33_v": 2.97,
     "vprog_v": 4.5,
-    "fuse_ohm": 260
-  },
-  "mesh_maximum_area_um2": {
-    "all_address": 1,
-    "refined_worst_address": 0.25
-  },
-  "circuit_terminal_contacts": {
-    "vprog": 1,
-    "vss": 1,
-    "mds0": 90,
-    "mdd0": 75,
-    "mds1": 90,
-    "mdd1": 75,
-    "mds2": 90,
-    "mdd2": 75,
-    "ss": 60,
-    "sd": 45,
-    "fi": 4,
-    "fo": 4
+    "fuse_ohm": 260,
+    "interconnect": "high",
+    "body_connection": "rail"
   },
   "results": {
     "nom": {
-      "all_address_cases": 256,
-      "all_address_passing": 256,
-      "all_address_minimum_ma": 10.6535,
-      "all_address_maximum_ma": 10.9214,
-      "refined_worst_address_program_grid": {
-        "140": {
-          "cases": 45,
-          "passing": 45,
-          "minimum_current_ma": 13.6196,
-          "maximum_current_ma": 25.3207
-        },
-        "200": {
-          "cases": 45,
-          "passing": 45,
-          "minimum_current_ma": 12.0875,
-          "maximum_current_ma": 20.0995
-        },
-        "260": {
-          "cases": 45,
-          "passing": 45,
-          "minimum_current_ma": 10.6532,
-          "maximum_current_ma": 16.5802
-        }
-      },
+      "sweeps": "not run: the all-address and PVT deck lists were submitted to the batch fleet and not launched within the capacity wait (batch_no_capacity); rerun with sim/program-current-routed/run.sh",
       "effective_branch_ohm": {
-        "vprog+mds0+mds1+mds2": 6.933864685135167,
-        "fi+mdd0+mdd1+mdd2": 8.807902938568265,
-        "fo+sd": 4.26658527882115,
-        "vss+ss": 6.600458935606898
+        "fi+mdd0+mdd1+mdd2": 8.788922,
+        "fo+sd": 4.228223,
+        "vprog+mds0+mds1+mds2": 6.920201,
+        "vss+ss": 6.467859
       },
       "reduced_edge_ohm": {
-        "vprog mds0": 20.18790360390735,
-        "vprog mds1": 17.59282928153816,
-        "vprog mds2": 26.424433745361043,
-        "mds0 mds1": 4.426059923952092,
-        "mds0 mds2": 6.586148195394436,
-        "mds1 mds2": 4.5103596951997975,
-        "fi mdd0": 19.925390903448232,
-        "fi mdd1": 28.567623481921782,
-        "fi mdd2": 35.28267805097629,
-        "mdd0 mdd1": 4.562626026793867,
-        "mdd0 mdd2": 5.604946526828886,
-        "mdd1 mdd2": 4.421343859481415,
-        "fo sd": 4.266585278823845,
-        "vss ss": 6.600458942273267
+        "cdvprog rdvprog": 10662.531756,
+        "cdvss rdvss": 1155.719751,
+        "fi mdd0": 19.766558,
+        "fi mdd1": 28.585262,
+        "fi mdd2": 35.453396,
+        "fo sd": 4.228223,
+        "mdd0 mdd1": 4.525706,
+        "mdd0 mdd2": 5.580036,
+        "mdd1 mdd2": 4.382728,
+        "mds0 cdvprog": 68.52404,
+        "mds0 mds1": 4.454211,
+        "mds0 mds2": 6.595103,
+        "mds0 rdvprog": 472.560428,
+        "mds1 cdvprog": 92.70578,
+        "mds1 mds2": 4.522428,
+        "mds1 rdvprog": 407.8166,
+        "mds2 cdvprog": 129.224865,
+        "mds2 rdvprog": 611.579667,
+        "ss cdvss": 24.345209,
+        "ss rdvss": 335.261566,
+        "vprog cdvprog": 478.477377,
+        "vprog mds0": 21.205984,
+        "vprog mds1": 18.300627,
+        "vprog mds2": 27.444423,
+        "vprog rdvprog": 73.256702,
+        "vss cdvss": 26.086646,
+        "vss rdvss": 60.787012,
+        "vss ss": 7.567245
+      },
+      "all_address_extracted_section_ohm_range": {
+        "fi+mdd0+mdd1+mdd2": [
+          2.520833,
+          2.529338
+        ],
+        "fo+sd": [
+          3.949349,
+          4.142432
+        ],
+        "vprog+mds0+mds1+mds2": [
+          1.542282,
+          2.207523
+        ],
+        "vss+ss": [
+          1.699306,
+          1.969734
+        ]
       }
     },
     "high": {
-      "all_address_cases": 256,
-      "all_address_passing": 256,
-      "all_address_minimum_ma": 10.0958,
-      "all_address_maximum_ma": 10.3887,
-      "refined_worst_address_program_grid": {
-        "140": {
-          "cases": 45,
-          "passing": 45,
-          "minimum_current_ma": 12.8665,
-          "maximum_current_ma": 22.8695
-        },
-        "200": {
-          "cases": 45,
-          "passing": 45,
-          "minimum_current_ma": 11.4055,
-          "maximum_current_ma": 18.4908
-        },
-        "260": {
-          "cases": 45,
-          "passing": 45,
-          "minimum_current_ma": 10.0955,
-          "maximum_current_ma": 15.462
-        }
-      },
+      "sweeps": "not run: the all-address and PVT deck lists were submitted to the batch fleet and not launched within the capacity wait (batch_no_capacity); rerun with sim/program-current-routed/run.sh",
       "effective_branch_ohm": {
-        "vprog+mds0+mds1+mds2": 13.062828623785803,
-        "fi+mdd0+mdd1+mdd2": 17.103944828931837,
-        "fo+sd": 8.471273414972107,
-        "vss+ss": 12.04664722100425
+        "fi+mdd0+mdd1+mdd2": 17.08157,
+        "fo+sd": 8.42227,
+        "vprog+mds0+mds1+mds2": 13.046268,
+        "vss+ss": 11.885013
       },
       "reduced_edge_ohm": {
-        "vprog mds0": 38.35554955633612,
-        "vprog mds1": 36.42489921635815,
-        "vprog mds2": 43.4263312199495,
-        "mds0 mds1": 13.282318267848611,
-        "mds0 mds2": 15.75299922375137,
-        "mds1 mds2": 13.336567968997874,
-        "fi mdd0": 44.89228813819635,
-        "fi mdd1": 52.912148342763366,
-        "fi mdd2": 57.83271177831467,
-        "mdd0 mdd1": 13.252215808860928,
-        "mdd0 mdd2": 14.438662091368558,
-        "mdd1 mdd2": 12.971741508672658,
-        "fo sd": 8.471273414969248,
-        "vss ss": 12.046647222255613
+        "cdvprog rdvprog": 10477.510137,
+        "cdvss rdvss": 1663.132406,
+        "fi mdd0": 44.709552,
+        "fi mdd1": 52.89637,
+        "fi mdd2": 57.900013,
+        "fo sd": 8.42227,
+        "mdd0 mdd1": 13.200688,
+        "mdd0 mdd2": 14.398996,
+        "mdd1 mdd2": 12.91516,
+        "mds0 cdvprog": 188.992696,
+        "mds0 mds1": 13.523392,
+        "mds0 mds2": 16.013668,
+        "mds0 rdvprog": 603.198074,
+        "mds1 cdvprog": 213.374322,
+        "mds1 mds2": 13.554872,
+        "mds1 rdvprog": 570.359904,
+        "mds2 cdvprog": 239.187846,
+        "mds2 rdvprog": 679.767783,
+        "ss cdvss": 60.849601,
+        "ss rdvss": 359.707554,
+        "vprog cdvprog": 703.857074,
+        "vprog mds0": 40.521577,
+        "vprog mds1": 38.315578,
+        "vprog mds2": 45.665369,
+        "vprog rdvprog": 170.552033,
+        "vss cdvss": 62.512074,
+        "vss rdvss": 131.411389,
+        "vss ss": 13.519869
+      },
+      "all_address_extracted_section_ohm_range": {
+        "fi+mdd0+mdd1+mdd2": [
+          4.701047,
+          4.713748
+        ],
+        "fo+sd": [
+          8.091837,
+          8.314282
+        ],
+        "vprog+mds0+mds1+mds2": [
+          3.724566,
+          4.516627
+        ],
+        "vss+ss": [
+          4.16557,
+          4.743162
+        ]
       }
     }
   },
-  "undersized_4um_select_high_ma": 1.04492
+  "controls": {
+    "schematic_20ohm_route_ma": 10.8737,
+    "schematic_record_ma": 10.8722,
+    "undersized_4um_select_local_supplies_ma": {
+      "nom_source": 1.04605,
+      "nom_rail": 1.04534,
+      "high_source": 1.04221,
+      "high_rail": 1.04089
+    },
+    "driver_supply_effect_at_worst_address_ma": {
+      "nom_source": {
+        "external_pin": 10.6584,
+        "local_tap": 10.6324
+      },
+      "nom_rail": {
+        "external_pin": 10.6162,
+        "local_tap": 10.5899
+      },
+      "high_source": {
+        "external_pin": 10.1014,
+        "local_tap": 10.0485
+      },
+      "high_rail": {
+        "external_pin": 10.0357,
+        "local_tap": 9.98153
+      }
+    }
+  }
 }

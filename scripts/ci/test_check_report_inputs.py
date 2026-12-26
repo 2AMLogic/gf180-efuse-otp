@@ -242,6 +242,37 @@ class Test(unittest.TestCase):
                 self.assertEqual(rc, 1, out)
                 self.assertIn(error, out)
 
+    def test_program_current_rejects_pass_below_target_on_any_corner(self):
+        # The nominal corner, a sweep minimum or a labelled pass: each recorded
+        # local-tap figure is judged against 10 mA, not only the high corner.
+        stream = "layout/efuse_otp_array.gds"
+        report_path = "layout/program-current.json"
+        base = {"gds": stream, "sha256": sha(ARRAY), "driver_supply_model": {
+            "status": "pass_against_10_ma_with_local_driver_supplies",
+            "high_corner_ma": {"local_tap_driver_supplies": {"source": 10.05, "rail": 10.01}},
+            "nominal_corner_ma": {"local_tap_driver_supplies": {"source": 10.63, "rail": 10.59}}}}
+        rc, out = self.run_main({stream: ARRAY, report_path: base})
+        self.assertEqual(rc, 0, out)
+        low_nom = {"nominal_corner_ma": {"local_tap_driver_supplies": {"rail": 9.99}}}
+        low_sweep = {"minimum_with_local_supplies_ma": {"all_address_sweep": 9.95}}
+        for change in (low_nom, low_sweep):
+            with self.subTest(change=change):
+                model = {**base["driver_supply_model"], **change}
+                rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": model}})
+                self.assertEqual(rc, 1, out)
+                self.assertIn("below 10 mA", out)
+        # A shortfall label with every recorded local-tap figure at or above
+        # the target is stale, and a corner without its local-tap case is a defect.
+        stale = {**base["driver_supply_model"], "status": "shortfall_against_10_ma"}
+        rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": stale}})
+        self.assertEqual(rc, 1, out)
+        self.assertIn("is 'shortfall_against_10_ma'", out)
+        missing = {**base["driver_supply_model"],
+                   "nominal_corner_ma": {"external_pin_driver_supplies": {"rail": 10.66}}}
+        rc, out = self.run_main({stream: ARRAY, report_path: {**base, "driver_supply_model": missing}})
+        self.assertEqual(rc, 1, out)
+        self.assertIn("nominal_corner_ma.local_tap_driver_supplies", out)
+
     def test_recorded_hash_mismatch_fails(self):
         files = clean_tree()
         files["layout/drc-array.report.json"] = report(

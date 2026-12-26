@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the routed program-current SPICE decks from extracted networks (#407).
 
-    python3 -I layout/program-current/bench.py --networks <net.json> [--worst <net.json>] \
+    python3 -I sim/program-current-routed/bench.py --networks <net.json> [--worst <net.json>] \
         --out <dir> [--local]
 
 The archived selected-state bench

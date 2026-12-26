@@ -242,14 +242,14 @@ def summarize(rec, envelopes, args):
             "shortfall_ua_vs_10_ma": round(shortfall * 1000, 2),
             "minimum_with_local_supplies_ma": {
                 "binding_case": binding["current_ma"],
-                "all_address_sweep": min(sweep_min),
-                "worst_address_135_point_grid": min(grid_min)},
+                "all_address_sweep": min(sweep_min) if sweep_min else None,
+                "worst_address_135_point_grid": min(grid_min) if grid_min else None},
             "judge_review_of_pr_422_on_this_stream": {
                 "high_local_tap": {b: delta(ctl[f"high_{b}_local"]["current_ma"], v)
                                    for b, v in JUDGE_HIGH_LOCAL_MA.items()},
                 "high_external_pin": {b: delta(ctl[f"high_{b}_ideal"]["current_ma"], v)
                                       for b, v in JUDGE_HIGH_IDEAL_MA.items()},
-                "local_taps_v": {k: {"judge": v, "replay": binding[t]}
+                "local_taps_v": {k: {"judge": JUDGE_TAPS_V[k], "replay": binding[t]}
                                  for k, t in (("row_driver_vprog", "rdvprog"), ("row_driver_vss", "rdvs"),
                                               ("column_driver_vprog", "cdvprog"), ("column_driver_vss", "cdvs"))},
                 "difference_cause": "the replay meshes each sheet with a square-grid clip and a "
@@ -312,7 +312,8 @@ def main(argv=None):
                        "table; device contact and fuse state are as stated in body_connections and "
                        "the archived bench. No claim about the fuse changing state.",
         "submissions": [str(p.relative_to(root)) for p in paths],
-        "complete": all(m["status"] == "pass" for e in envelopes for m in e["requests"]),
+        "complete": "by_body_connection" in out["results"]["nom"] and all(
+            m["status"] == "pass" for e in envelopes for m in e["requests"]),
         "result": out,
     })
     bench_record.write_record(rec, record)

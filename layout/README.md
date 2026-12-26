@@ -750,29 +750,63 @@ with each selected program PMOS and the select NMOS body tied to its own
 source, and 10.0296 mA with the PMOS bodies at VPROG and the NMOS body at VSS.
 These are controls, not the binding result.
 
-**Binding result: shortfall.** The gate drivers' level shifters tap rails that
-also carry program current. With the local supply voltages from the coupled
-solve (row driver 4.44026 V / 0.0332891 V, column driver 4.38195 V /
-0.0596957 V), the word line and column PMOS gate see less drive. The Judge's
-replay on the delivered GDS at SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V, 260 Ω,
-high interconnect gives **10.0433 mA** with source-tied bodies and
-**9.97635 mA** with PMOS bodies at VPROG and NMOS body at VSS, a
-**23.65 µA shortfall** against 10 mA. This is the reviewer's measurement; the
-repository has not yet reproduced it, and the 256-address, 135-point PVT and
-nominal-interconnect sweeps have **not** been rerun with local driver supplies.
-Those claims are open against #407 and no pass is asserted for them.
-CI (`scripts/ci/check_report_inputs.py`) requires `program-current.json` to
-record this local-tap case and rejects a pass label while it is below 10 mA.
-On the ideal-supply control the original geometry measured 9.27576 mA nominal and 7.11335 mA high with
-the same contact model. The 4 µm select negative control gives 1.04492 mA.
-The model adds contacts on both sides of the 260 Ω fuse and uses the
-archived static transistor bench. Fuse-aware LVS now matches (`lvs-array.report.json`); qualified PEX
-(#61) remains necessary to resolve the physical well and substrate paths.
-CI binds the current diagnostic to the delivered array GDS by its raw
-SHA-256. If the array changes before a new sweep is available, retain and
-cite the previous result as historical with its measured GDS digest.
-[Stream-bound result and multiport resistances](program-current.json) ·
-[Extraction source and replay](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185378755)
+**Binding result: shortfall, reproduced by the repository.** The gate drivers'
+level shifters tap rails that also carry program current, so the binding bench
+feeds `Xrd` and `Xcd` from the solved local taps of their own rails rather
+than from the external pins. `bash sim/program-current-routed/run.sh` is the
+replay: `extract.py` reduces the routed M1-M5 metal, every via cut and every
+device contact of the selected path (and of every gate driver's supply tap)
+to multiport networks from the committed GDS, `bench.py` inserts them into
+the archived selected-state transistor bench, the decks run as `klt sim` deck
+lists on the batch fleet, and `summarize.py` writes the record
+(`sim/program-current-routed/records/20261225T222900Z-f6eeac7`) and
+[program-current.json](program-current.json). Extraction settings, both
+interconnect corners' coefficients, the local tap positions, the body
+connections and the per-section resistances are in that file.
+
+On the delivered stream `40f7f4cd…`, at row 31, logical bit 0 (physical
+column 7), SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V, 260 Ω and high
+interconnect, the replay measures **9.98153 mA** with PMOS bodies at VPROG
+and the NMOS body at VSS and **10.0485 mA** with source-tied bodies, with the
+row driver on 4.44032 V / 0.03329 V and the column driver on 4.38198 V /
+0.060577 V. That is **18.47 µA short** of A2 on this mesh. The Judge's
+reference replay on the same stream (`issues/407`, PR #422 review) gave
+9.97635 mA and 10.0433 mA: the replay reads 5.2 µA high because it meshes
+each sheet with a square-grid clip and a GEOS constrained Delaunay
+triangulation instead of the Triangle quality mesh (bitcell sections 0.6-1.3 %
+lower; refining the clip from 1.0 to 0.5 µm moves them toward the reference).
+The shortfall stands under both meshes; no pass is claimed.
+
+Controls in the same deck distinguish the models. With the drivers on the
+external pins (ideal supplies, which bypass the shared rails) the same
+network gives 10.0357 mA rail-tied and 10.1014 mA source-tied at high
+interconnect, against 10.0296 mA and 10.0955 mA on the reference mesh: the
+ideal-supply control clears 10 mA while the binding case does not. At nominal
+interconnect the local-tap result is 10.5899 mA (rail-tied) and 10.6324 mA
+(source-tied). The 4 µm select negative control gives 1.04089 mA at high
+interconnect with local supplies (reference 1.04492 mA), and the November 23
+schematic circuit with its lumped 20 Ω route gives 10.8737 mA through the same
+bench (record 10.8722 mA).
+
+**Still open against #407:** the 256-address sweep and the 135-point PVT/fuse
+grid with local driver supplies. Their extractions are in the record and their
+decks are rendered (`networks/all.json`, `all/`, `pvt/`), but the batch fleet
+did not launch them within its capacity wait (`batch_no_capacity`), so no
+all-address or PVT figure is recorded for local supplies and the earlier
+ideal-supply figures are not an A2 pass. Closing the 23.65 µA shortfall needs
+a routing or device change with its evidence regenerated. The generator's
+`program_path.simulated` text (`layout/gen_efuse_otp.py`, pinned by the item 8
+attestation in `signoff/attest/item8.envelope.json`) still carries the pre-replay
+wording and is updated with that re-attest. CI
+(`scripts/ci/check_report_inputs.py`) requires every recorded interconnect
+corner's local-tap result and rejects a pass label while any recorded
+local-tap figure is below 10 mA. The model adds contacts on both sides of the
+260 Ω fuse and uses the archived static transistor bench. Fuse-aware LVS
+matches (`lvs-array.report.json`); qualified PEX (#61) remains necessary to
+resolve the physical well and substrate paths. CI binds the diagnostic to the
+delivered array GDS by its raw SHA-256. If the array changes before a new
+sweep is available, retain and cite the previous result as historical with its
+measured GDS digest.
 
 ## Array supply ties and physical fault controls
 

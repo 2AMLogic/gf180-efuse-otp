@@ -8,9 +8,9 @@
 # ///
 """Reduced program-path resistance networks from the routed array GDS (#407).
 
-    uv run --script layout/program-current/extract.py --mode address --row 31 --col 7 \
+    uv run --script sim/program-current-routed/extract.py --mode address --row 31 --col 7 \
         --cell 0.5 --out layout/program-current/networks/worst
-    uv run --script layout/program-current/extract.py --mode all --cell 1.0 \
+    uv run --script sim/program-current-routed/extract.py --mode all --cell 1.0 \
         --out layout/program-current/networks/all
 
 Linear 2-D sheet conductance on the connected M1-M5 metal of the selected

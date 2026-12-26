@@ -139,30 +139,62 @@ def resolve_stream(data, role):
                   f"(provenance.input.role requires one)")
 
 
+TARGET_A2_MA = 10.0
+
+
 def driver_supply_problems(data):
     """The binding current must be the local-driver-supply case (#407).
 
     A result that taps the gate drivers' VPROG/VSS from the external pins is an
-    ideal-supply control. The record must carry the local-tap result, and its
-    status must not claim a pass while that result is below the 10 mA target.
+    ideal-supply control. Every recorded interconnect corner
+    (<name>_corner_ma) must carry its local-tap result, and the record's status
+    must not claim a pass while any recorded local-tap current -- a corner, or
+    a figure under minimum_with_local_supplies_ma -- is below the 10 mA target.
+    A status that says "shortfall" while every recorded local-tap current is
+    at or above the target is a stale label and is rejected too.
     """
     model = data.get("driver_supply_model")
     if not isinstance(model, dict):
         return ["driver_supply_model is missing: results that take the gate "
                 "drivers' supplies from the external pins are an ideal-supply "
                 "control, and the local-tap case must be recorded"]
-    local = (model.get("high_corner_ma") or {}).get("local_tap_driver_supplies")
-    if not isinstance(local, dict) or not local or not all(
-            isinstance(v, (int, float)) for v in local.values()):
-        return ["driver_supply_model.high_corner_ma.local_tap_driver_supplies "
-                "must map each body connection to a current in mA"]
+    problems, local = [], {}
+    for key, entry in sorted(model.items()):
+        if not key.endswith("_corner_ma"):
+            continue
+        taps = entry.get("local_tap_driver_supplies") if isinstance(entry, dict) else None
+        if not isinstance(taps, dict) or not taps or not all(
+                isinstance(v, (int, float)) for v in taps.values()):
+            problems.append(f"driver_supply_model.{key}.local_tap_driver_supplies "
+                            "must map each body connection to a current in mA")
+            continue
+        local[key] = taps
+    if "high_corner_ma" not in local:
+        problems.insert(0, "driver_supply_model.high_corner_ma.local_tap_driver_supplies "
+                          "is required: the high interconnect corner bounds A2")
+    minimums = model.get("minimum_with_local_supplies_ma")
+    if minimums is not None and not isinstance(minimums, dict):
+        problems.append("driver_supply_model.minimum_with_local_supplies_ma must be an "
+                        "object of named currents in mA")
+    else:
+        local["minimum_with_local_supplies_ma"] = {
+            k: v for k, v in (minimums or {}).items() if isinstance(v, (int, float))}
     status = model.get("status")
-    if min(local.values()) < 10.0 and (
-            not isinstance(status, str) or "shortfall" not in status):
-        return [f"local-tap driver-supply current {min(local.values())} mA is "
-                f"below 10 mA but driver_supply_model.status is {status!r}, "
-                f"not a shortfall"]
-    return []
+    shortfall = isinstance(status, str) and "shortfall" in status
+    values = [(k, b, v) for k, taps in local.items() for b, v in taps.items()]
+    if not values:
+        return problems
+    lowest = min(v for _, _, v in values)
+    where = next((k, b) for k, b, v in values if v == lowest)
+    if lowest < TARGET_A2_MA and not shortfall:
+        problems.append(f"local-tap driver-supply current {lowest} mA at "
+                        f"{where[0]}.{where[1]} is below 10 mA but "
+                        f"driver_supply_model.status is {status!r}, not a shortfall")
+    if lowest >= TARGET_A2_MA and shortfall:
+        problems.append(f"every recorded local-tap driver-supply current is at or above "
+                        f"10 mA (lowest {lowest} mA at {where[0]}.{where[1]}) but "
+                        f"driver_supply_model.status is {status!r}")
+    return problems
 
 
 def check(root):
