@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -90,12 +91,18 @@ class Replay(unittest.TestCase):
                 name, filename = entry["id"], entry["deck"]
                 stdout = f"{name}/stdout.bin"
                 (directory / name).mkdir(parents=True)
-                (directory / stdout).write_text(units[name])
-                digest = hashlib.sha256((inputs / filename).read_bytes()).hexdigest()
+                text = (inputs / filename).read_text()
+                title = text.splitlines()[0].lower()
+                temp = float(re.search(r"^\.temp (\S+)$", text, re.MULTILINE)[1])
+                header = f"Circuit: {title}\nDoing analysis at TEMP = {temp:.6f} and TNOM = 27.000000\n"
+                measurements = re.sub(r"^(?:Circuit:|Doing analysis at TEMP =).*?$", "",
+                                      units[name], flags=re.MULTILINE)
+                (directory / stdout).write_text(header + measurements)
+                digest = hashlib.sha256(text.encode()).hexdigest()
                 reports.append({"id": name, "status": "pass", "stdout": stdout,
                                 "deck": filename, "deck_sha256": digest})
             (directory / "report.json").write_text(json.dumps({
-                "units": reports, "environment": {"remote": {"worker_environment": WORKER}}}))
+                "status": "pass", "units": reports, "environment": {"remote": {"worker_environment": WORKER}}}))
             members.append({"status": "pass", "request": f"/old/{group}/{request.name}",
                             "report": f"/old/sets/{group}/{member}/report.json"})
         self.envelopes.append({"requests": members})
@@ -356,6 +363,81 @@ class Replay(unittest.TestCase):
         unit["deck_sha256"] = hashlib.sha256(deck).hexdigest()
         report_path.write_text(json.dumps(report))
         with self.assertRaisesRegex(ValueError, "all/.*: deck source"):
+            self.summary()
+
+    def test_stdout_must_belong_to_the_control_address_and_extraction(self):
+        published = self.start_campaign(None, 10.05, 10.2)
+        path = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        original = path.read_text()
+        network = summarize.RecordNetworks(self.rec)
+        for addr in ("0,0", "31,7"):
+            with self.subTest(addr=addr):
+                # Same stream, same control names and stimulus. Use the other
+                # extraction even at 31,7 to exercise the mesh identity.
+                title = bench.build_controls(network.survey, addr, False)[0][1].splitlines()[0]
+                path.write_text(re.sub(r"^Circuit: .*$", f"Circuit: {title.lower()}", original,
+                                       flags=re.MULTILINE))
+                with self.assertRaisesRegex(ValueError, "simulator circuit title"):
+                    self.summary()
+                problems = check_report_inputs.driver_supply_problems(published, root=self.root)
+                self.assertIn("simulator circuit title", " ".join(problems))
+
+    def test_survey_selection_and_pvt_reject_other_units_stdout(self):
+        self.record(self.survey())
+        self.record(self.grid())
+        self.save_reports()
+        for target, other in (("all_high_rail_c0", "all_high_source_c0"),
+                              ("pvt_high_rail_ss_125_r0c0", "pvt_high_rail_ff_125_r0c0")):
+            with self.subTest(target=target):
+                log = next((self.rec / "sets").rglob(f"{target}/stdout.bin"))
+                original = log.read_bytes()
+                log.write_bytes(next((self.rec / "sets").rglob(f"{other}/stdout.bin")).read_bytes())
+                with self.assertRaisesRegex(ValueError, "simulator circuit title"):
+                    self.summary()
+                if target.startswith("all_"):
+                    with self.assertRaisesRegex(ValueError, "simulator circuit title"):
+                        summarize.main([str(self.rec), "--root", str(self.root),
+                                        "--select", str(self.rec / "selection.json")])
+                log.write_bytes(original)
+
+    def test_correct_worker_digest_for_changed_stimulus_is_rejected(self):
+        self.record(self.survey())
+        self.record(self.grid())
+        for group, name in (("controls", "controls"), ("all", "all_high_rail_c0"),
+                            ("pvt", "pvt_high_rail_ss_125_r0c0")):
+            with self.subTest(name=name):
+                deck = self.rec / group / f"{name}.spice"
+                original = deck.read_bytes()
+                altered = original.replace(b".temp 125\n", b".temp 25\n")
+                self.assertNotEqual(original, altered)
+                deck.write_bytes(altered)
+                report = next((self.rec / "sets").rglob(f"{name}/stdout.bin")).parents[1] / "report.json"
+                saved = report.read_bytes()
+                data = json.loads(saved)
+                unit = next(u for u in data["units"] if u["id"] == name)
+                unit["deck_sha256"] = hashlib.sha256(altered).hexdigest()
+                report.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, "stimulus disagrees with the generated bench"):
+                    self.summary()
+                report.write_bytes(saved)
+                deck.write_bytes(original)
+
+    def test_worker_stdout_digest_is_checked_when_present(self):
+        log = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        path = log.parents[1] / "report.json"
+        report = summarize.load(path)
+        unit = next(unit for unit in report["units"] if unit["id"] == "controls")
+        unit["stdout_sha256"] = hashlib.sha256(log.read_bytes()).hexdigest()
+        path.write_text(json.dumps(report))
+        self.assertEqual(self.summary()["missing_units"], [])
+        log.write_bytes(log.read_bytes() + b"\n")
+        with self.assertRaisesRegex(ValueError, "stdout_sha256"):
+            self.summary()
+
+    def test_simulator_temperature_must_match_its_verified_deck(self):
+        log = next((self.rec / "sets").rglob("controls/stdout.bin"))
+        log.write_text(log.read_text().replace("TEMP = 125.", "TEMP = 25."))
+        with self.assertRaisesRegex(ValueError, "simulator temperature"):
             self.summary()
 
     def test_survey_and_grid_decks_are_verified_before_reading_stdout(self):
@@ -664,14 +746,16 @@ class Replay(unittest.TestCase):
     def test_runner_finalizes_survey_when_pvt_deck_generation_fails(self):
         self.check_runner_failure("bench", 2)
 
+    def test_runner_recovers_members_after_interrupted_survey(self):
+        self.check_runner_failure("interrupted-survey", 137)
+
+    def test_runner_keeps_survey_and_readable_pvt_members_after_truncation(self):
+        self.check_runner_failure("truncated-member", 4)
+
     def check_runner_failure(self, stage, expected_rc):
-        # Run the real orchestration in a small checkout with cached extraction
-        # and a fleet transport that supplies just the initial stage.
+        # The real runner uses cached networks and a simulated batch transport.
         self.record(self.survey())
-        fixture = self.rec
-        envelope = fixture / "survey.json"
-        envelope.write_text(json.dumps({
-            "requests": [member for report in self.envelopes for member in report["requests"]]}))
+        self.record(self.grid())
         repo = self.root / "runner"
         replay = repo / "sim/program-current-routed"
         replay.mkdir(parents=True)
@@ -705,37 +789,55 @@ from pathlib import Path
 def arg(name):
     return sys.argv[sys.argv.index(name) + 1]
 
-fixture = Path(os.environ["REPLAY_NETWORK_FIXTURE"])
+fixture = Path(os.environ["REPLAY_FLEET_FIXTURE"]) / "networks"
 out = Path(arg("--out") + ".json")
 out.parent.mkdir(parents=True, exist_ok=True)
-if out.name.startswith("refined-") and os.environ["REPLAY_FAIL_STAGE"] == "extract":
-    print("refinement failed", file=sys.stderr)
-    sys.exit(23)
-if arg("--mode") == "all":
-    out.write_bytes((fixture / "all.json").read_bytes())
-elif (arg("--row"), arg("--col")) == ("31", "7"):
-    out.write_bytes((fixture / "worst.json").read_bytes())
-else:
-    net = json.loads((fixture / "all.json").read_text())
-    net.update(mode="address", address=[int(arg("--row")), int(arg("--col"))])
+if out.name.startswith("refined-"):
+    if os.environ["REPLAY_FAIL_STAGE"] == "extract":
+        print("refinement failed", file=sys.stderr)
+        sys.exit(23)
     if os.environ["REPLAY_FAIL_STAGE"] == "bench":
+        net = json.loads((fixture / out.name).read_text())
         net["address"] = [-1, -1]  # let the real PVT bench reject this extraction
-    out.write_text(json.dumps(net))
+        out.write_text(json.dumps(net))
+        sys.exit(0)
+out.write_bytes((fixture / out.name).read_bytes())
 """,
             "klt": """#!/usr/bin/env python3
-import os, shutil, sys
+import json, os, shutil, sys
 from pathlib import Path
 
 if sys.argv[1:] == ["--version"]:
     print("test klt")
     sys.exit(0)
 stage = Path(sys.argv[sys.argv.index("-o") + 1])
-if stage.name == "pvt":
+failure = os.environ["REPLAY_FAIL_STAGE"]
+if stage.name == "pvt" and failure == "submit":
     print("preflight refused", file=sys.stderr)
     sys.exit(1)
 fixture = Path(os.environ["REPLAY_FLEET_FIXTURE"])
-shutil.copytree(fixture / "sets", stage.parent)
-print((fixture / "survey.json").read_text())
+stage.mkdir(parents=True)
+entries, aggregate = [], []
+for arg in sys.argv:
+    if not arg.endswith(".request.json"):
+        continue
+    request = Path(arg)
+    stem = request.name.removesuffix(".request.json")
+    directory = stage / stem
+    status = "pending"
+    if failure != "interrupted-survey" or stem in ("controls.decks.part00", "all.decks.part06"):
+        shutil.copytree(fixture / "sets" / request.parent.name / stem, directory)
+        # klt can be interrupted between closing report.json and updating this status.
+        status = "running" if failure == "interrupted-survey" else "pass"
+        if failure == "truncated-member" and stem == "pvt.decks.part01":
+            (directory / "report.json").write_text('{"units": [')
+    entries.append({"index": len(entries), "request": arg, "dir": str(directory), "status": status})
+    aggregate.append({"request": arg, "status": status, "report": str(directory / "report.json")})
+(stage / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": entries}))
+if failure == "interrupted-survey":
+    print('{"requests": [')
+    sys.exit(137)
+print(json.dumps({"requests": aggregate}))
 """,
         }
         for name, script in scripts.items():
@@ -743,14 +845,27 @@ print((fixture / "survey.json").read_text())
             path.write_text(script)
             path.chmod(0o755)
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CIEL_ROOT": str(ciel),
-               "REPLAY_NETWORK_FIXTURE": str(DELIVERED / "networks"), "REPLAY_FLEET_FIXTURE": str(fixture),
+               "REPLAY_FLEET_FIXTURE": str(self.rec),
                "REPLAY_FAIL_STAGE": stage}
         run = subprocess.run(["bash", str(replay / "run.sh")], cwd=repo, env=env, capture_output=True, text=True)
         self.assertEqual(run.returncode, expected_rc, run.stdout + run.stderr)
         record, = (replay / "records").iterdir()
-        self.assertFalse((record / "set-report-pvt.json").exists())
-        out = summarize.load(record / "record.json")["result"]
-        if stage == "submit":
+        saved = summarize.load(record / "record.json")
+        out = saved["result"]
+        if stage == "interrupted-survey":
+            self.assertFalse((record / "set-report-survey.json").exists())
+            self.assertTrue((record / "klt-survey.stdout").read_text())
+            self.assertEqual(out["submission_exit_codes"], {"survey": 137})
+            self.assertIn("survey/klt exited 137", out["missing_units"])
+            self.assertTrue(any(path.endswith("sets/survey/set-manifest.json") for path in saved["submissions"]))
+            self.assertEqual(len(out["controls"]["driver_supply_effect_ma"]), 4)
+        elif stage == "truncated-member":
+            self.assertEqual(out["submission_exit_codes"], {"survey": 0, "pvt": 0})
+            self.assertIn("pvt/pvt.decks.part01.request.json: unreadable member report", out["missing_units"])
+            count = sum(point["cases"] for c, b in summarize.PAIRS
+                        for point in out["results"][c]["by_body_connection"][b]["worst_address_program_grid"].values())
+            self.assertEqual(count, 540 - 4 * 9)
+        elif stage == "submit":
             self.assertTrue((record / "klt-pvt.stdout").exists())
             self.assertEqual(out["submission_exit_codes"], {"pvt": 1, "survey": 0})
             self.assertIn("pvt/klt exited 1", out["missing_units"])
@@ -761,8 +876,9 @@ print((fixture / "survey.json").read_text())
             self.assertTrue((record / "prepare-pvt.stderr").read_text())
         self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.0)
         self.assertFalse(out["complete"])
-        self.assertEqual(sum(out["results"][c]["by_body_connection"][b]["all_address_cases"]
-                             for c, b in summarize.PAIRS), 1024)
+        count = sum(out["results"][c]["by_body_connection"].get(b, {}).get("all_address_cases", 0)
+                    for c, b in summarize.PAIRS)
+        self.assertEqual(count, 128 if stage == "interrupted-survey" else 1024)
         self.assertEqual(out, summarize.load(repo / "layout/program-current.json"))
         replayed = subprocess.run([sys.executable, "-I", str(replay / "summarize.py"), str(record),
                                    "--read", "--root", str(repo)], cwd=repo, capture_output=True, text=True)

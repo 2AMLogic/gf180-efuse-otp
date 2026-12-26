@@ -59,7 +59,7 @@ submit() {
   klt sim --batch-set "$@" --max-in-flight 4 --capacity-retries 3 --wait-for-capacity 600 \
     -o "$rec/sets/$stage" --format json > "$rec/set-report-$stage.json" 2> "$rec/klt-$stage.err" || rc=$?
   # Preflight or transport failure can leave empty/non-JSON stdout. Keep it as
-  # a raw log so the final summary can still consume earlier valid envelopes.
+  # a raw log. The reader recovers collected reports from the stage manifest.
   if ! jq -e -s 'length == 1 and (.[0] | type == "object" and (.requests | type == "array")
       and all(.requests[]; type == "object" and (.request | type == "string")
           and (.status | type == "string") and (.report | type == "null" or type == "string")))' \

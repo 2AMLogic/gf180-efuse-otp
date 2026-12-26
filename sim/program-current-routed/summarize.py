@@ -51,6 +51,17 @@ def load(path):
     return json.loads(Path(path).read_text())
 
 
+def read_collection(path, field):
+    """An interrupted klt write may leave a partial JSON document."""
+    try:
+        data = load(path)
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get(field), list):
+        return data
+    return None
+
+
 def measure(stdout):
     """Read each ngspice measurement once. A repeated case cannot fill a gap."""
     values = {}
@@ -108,30 +119,61 @@ class RecordNetworks:
             raise ValueError("control and survey extractions use different streams")
         self.refined = {}
 
-    def source(self, group, name):
-        if group == "controls" and name in probe_record.NAMES:
-            return self.control
-        if group == "all" and name.startswith("all_") and self.survey:
-            return self.survey
+    def expected_deck(self, group, name):
+        """Render the portable deck for this unit from the record's extraction."""
+        if group == "controls" and name == "controls":
+            addr = ",".join(map(str, self.control.data["address"]))
+            return bench.build_controls(self.control, addr, False)[0][1]
+        if group == "controls" and name == "schematic20":
+            return bench.build_schematic(False, self.control)[0][1]
+        if group == "all" and self.survey:
+            match = re.fullmatch(r"all_(nom|high)_(source|rail)_c([0-7])", name)
+            if match:
+                corner, body, col = match.groups()
+                return bench.survey_deck(self.survey, corner, body, int(col), False)[1]
         if group == "pvt":
-            _, _, _, addr = pvt_deck_case(name)
+            pair, process, temp, addr = pvt_deck_case(name)
+            if (pair not in PAIRS or process not in bench.PVT_PROCESS
+                    or temp not in bench.PVT_TEMP_C or addr not in ADDRESSES):
+                raise ValueError(f"{name}: unknown PVT stimulus or address")
+            address = f"{addr[0]},{addr[1]}"
             if addr not in self.refined:
-                network = bench.Extraction.read(self.directory / f"refined-{addr[0]},{addr[1]}.json")
+                network = bench.Extraction.read(self.directory / f"refined-{address}.json")
                 if (network.data["sha256"] != self.control.data["sha256"]
                         or network.data["mode"] != "address" or tuple(network.data["address"]) != addr):
                     raise ValueError(f"{name}: refined network has the wrong stream or address")
                 self.refined[addr] = network
-            return self.refined[addr]
-        raise ValueError(f"{group}/{name}: no matching source extraction")
+            unit, text = bench.pvt_deck(self.refined[addr], address, *pair, process, temp, False)
+            if unit == name:
+                return text
+        raise ValueError(f"{group}/{name}: no matching bench unit")
 
 
-# Only these two historical fleet controls predate in-deck source identities.
-# They remain readable with their exact network and deck bytes in archive mode.
+# These two historical fleet controls predate in-deck identities. Archive
+# mode recognizes only the original network, input decks and simulator logs.
 OLD_NETWORK_SHA = "89742a3584a890ccd684dc6c2907de8da954687fef835c9bfcb64d272b59f2b0"
-OLD_CONTROL_DECKS = {
-    "controls": "25c949f4c0f8a60de53bbec3aef18e34e916179851734b48c88ad879518183d6",
-    "schematic20": "8502ab50dc0f20b1c41f704ceb83037eec7ed8f93251e15d31434ec5f648250d",
+OLD_CONTROL_HASHES = {
+    "controls": ("25c949f4c0f8a60de53bbec3aef18e34e916179851734b48c88ad879518183d6",
+                 "fe2c30b300fad2673847bc44a907f8302956ad1ca478bb94d1f98a064514658a"),
+    "schematic20": ("8502ab50dc0f20b1c41f704ceb83037eec7ed8f93251e15d31434ec5f648250d",
+                    "57b226864d682ec96978fd8afc509018052777774339044988fd87dda29cf98f"),
 }
+
+
+def fleet_measurements(name, deck, output, stdout_sha):
+    if stdout_sha is not None and hashlib.sha256(output).hexdigest() != stdout_sha:
+        raise ValueError(f"{name}: stdout_sha256 disagrees with collected output")
+    stdout = output.decode()
+    # ngspice lowercases and echoes the circuit title, including the
+    # generated identity, and prints the temperature used for this analysis.
+    title = deck.partition(b"\n")[0].decode().lower()
+    if re.findall(r"^Circuit: (.*)$", stdout, re.MULTILINE) != [title]:
+        raise ValueError(f"{name}: simulator circuit title disagrees with the expected deck")
+    temp = float(re.search(rb"^\.temp (\S+)$", deck, re.MULTILINE)[1])
+    measured = re.findall(r"^Doing analysis at TEMP = (\S+) and TNOM =", stdout, re.MULTILINE)
+    if len(measured) != 1 or float(measured[0]) != temp:
+        raise ValueError(f"{name}: simulator temperature disagrees with the expected deck")
+    return measure(stdout)
 
 
 def member_decks(rec, member, env, missing, revision, networks, historical):
@@ -156,12 +198,17 @@ def member_decks(rec, member, env, missing, revision, networks, historical):
     # The checkout itself may also live beneath a directory named sets.
     sets_root = next(parent for parent in path.parents if parent.name == "sets")
     report_path = rec / "sets" / path.relative_to(sets_root)
-    if member["status"] != "pass":
-        missing.append(f"{group}/{request.name}")
-    if not report_path.is_file():
+    report = read_collection(report_path, "units")
+    if report is None or any(not isinstance(unit, dict) or not isinstance(unit.get("id"), str)
+                             or not isinstance(unit.get("status"), str) for unit in report["units"]):
+        missing.append(f"{group}/{request.name}: unreadable member report")
         missing.extend(expected)
         return {}
-    report = load(report_path)
+    status = member["status"]
+    if status in ("pending", "running"):
+        status = report.get("status", status)  # the manifest update may not have landed
+    if status != "pass":
+        missing.append(f"{group}/{request.name}")
     bench_record.collect_env(report, env["backends"], env["jobs"], env["engines"])
     found = {}
     for unit in report["units"]:
@@ -178,24 +225,75 @@ def member_decks(rec, member, env, missing, revision, networks, historical):
         actual = hashlib.sha256(deck).hexdigest()
         if unit.get("deck_sha256") != actual:
             raise ValueError(f"{request.name}/{name}: deck_sha256 disagrees with {filename}")
-        source = networks.source(group, name)
-        legacy = (historical and source.sha256 == OLD_NETWORK_SHA and OLD_CONTROL_DECKS.get(name) == actual)
-        _, _, body = deck.partition(b"\n")  # skip the SPICE title
-        if not legacy and not body.startswith(source.deck_stamp(name).encode() + b"\n"):
-            raise ValueError(f"{group}/{name}: deck source disagrees with the stream or network")
+        stdout_sha = unit.get("stdout_sha256")
+        if historical:
+            if group != "controls" or networks.control.sha256 != OLD_NETWORK_SHA or name not in OLD_CONTROL_HASHES:
+                raise ValueError(f"{name}: unknown historical extraction or unit")
+            expected_deck_sha, stdout_sha = OLD_CONTROL_HASHES[name]
+            if actual != expected_deck_sha:
+                raise ValueError(f"{name}: historical deck hash disagrees with archive")
+        elif deck != networks.expected_deck(group, name).encode():
+            raise ValueError(f"{group}/{name}: deck source or stimulus disagrees with the generated bench")
         if not worker_matches(report, name, revision):
             missing.append(f"{name}/worker PDK does not match the pinned revision")
             continue
-        stdout = Path(unit["stdout"])
+        stdout = Path(unit.get("stdout") or "")
         if stdout.parent != Path(name):
             raise ValueError(f"{name}: unexpected stdout path {stdout}")
         log = report_path.parent / stdout
-        if not log.is_file():
+        try:
+            output = log.read_bytes()
+        except OSError:
             missing.append(f"{name}/missing stdout")
             continue
-        found[name] = measure(log.read_text())
+        found[name] = fleet_measurements(name, deck, output, stdout_sha)
     missing.extend(expected)
     return found
+
+
+def read_submissions(rec, set_reports):
+    """Recover members absent from aggregate reports using klt's stage manifest."""
+    paths = ([Path(p).resolve() for p in set_reports] if set_reports
+             else sorted(rec.glob("set-report*.json")))
+    missing = []
+    for stage in ("survey", "pvt"):
+        aggregate = rec / f"set-report-{stage}.json"
+        manifest = rec / "sets" / stage / "set-manifest.json"
+        if manifest.is_file() and (not set_reports or aggregate in paths):
+            paths.append(manifest)
+            if not aggregate.is_file():
+                missing.append(f"{stage}/missing batch-set envelope")
+
+    members = []
+    indexed = {}
+    for path in paths:
+        manifest = path.name == "set-manifest.json"
+        data = read_collection(path, "requests")
+        if data is None:
+            missing.append(f"{path.name}: unreadable batch-set index")
+            continue
+        for entry in data["requests"]:
+            if (not isinstance(entry, dict) or not isinstance(entry.get("request"), str)
+                    or not isinstance(entry.get("status"), str)
+                    or (manifest and not isinstance(entry.get("dir"), str))
+                    or (entry.get("report") is not None and not isinstance(entry["report"], str))):
+                missing.append(f"{path.name}: unreadable member entry")
+                continue
+            request = Path(entry["request"])
+            key = (request.parent.name, request.name)
+            if manifest:
+                # klt writes the member report in this directory before
+                # updating its status and writing the aggregate envelope.
+                report = str(Path(entry["dir"]) / "report.json")
+                if key in indexed:
+                    member = indexed[key]
+                    if not member.get("report"):
+                        member["report"] = report
+                    continue
+                entry = dict(entry, report=report)
+            members.append(entry)
+            indexed[key] = entry
+    return paths, [{"requests": members}] if paths else [], missing
 
 
 def units(rec, envelopes, networks, revision=bench.PDK_REVISION, *, historical=False):
@@ -338,7 +436,7 @@ def comparison(ctl):
                                                JUDGE_4UM_SELECT_HIGH_MA),
     }
 
-def summarize(rec, envelopes, args):
+def summarize(rec, envelopes, args, submission_errors=()):
     networks = RecordNetworks(rec)
     control = networks.control.data
     control_addr = tuple(control["address"])
@@ -347,6 +445,7 @@ def summarize(rec, envelopes, args):
     historical = (getattr(args, "read", False) and control["sha256"] == JUDGE_STREAM
                   and rec.name == "20261225T222900Z-f6eeac7")
     decks, env, missing = units(rec, envelopes, networks, args.pdk_rev, historical=historical)
+    missing.extend(submission_errors)
     submission_exit_codes = {
         path.name.removeprefix("klt-").removesuffix(".exit-code"): int(path.read_text())
         for path in sorted(rec.glob("klt-*.exit-code"))}
@@ -629,8 +728,7 @@ def main(argv=None):
     args.root = root
     if not rec.is_relative_to(root):
         ap.error("the record must live inside the repository")
-    paths = [Path(p).resolve() for p in args.set_report] if args.set_report else sorted(rec.glob("set-report*.json"))
-    envelopes = [load(p) for p in paths]
+    paths, envelopes, submission_errors = read_submissions(rec, args.set_report)
     if args.read:
         if args.select or args.write:
             ap.error("--read cannot write a selection or a result")
@@ -642,7 +740,7 @@ def main(argv=None):
         args.probe = (rec / "probes").is_dir()
         if args.probe:
             args.ngspice, = saved["engine_versions"]
-        out, _ = summarize(rec, envelopes, args)
+        out, _ = summarize(rec, envelopes, args, submission_errors)
         if args.probe and out.get("probe_provenance_sha256") != saved.get("result", {}).get("probe_provenance_sha256"):
             raise ValueError("standalone probe manifest disagrees with the saved record")
         print(json.dumps(out, indent=2))
@@ -660,7 +758,7 @@ def main(argv=None):
         ap.error("a new record requires the pinned PDK revision")
     if args.probe:
         args.klt = None
-    out, env = summarize(rec, envelopes, args)
+    out, env = summarize(rec, envelopes, args, submission_errors)
     if args.write and out["sha256"] != (root / "layout/efuse_otp_array.gds.sha256").read_text().split()[0]:
         ap.error("the measured stream does not match the delivered GDS")
     record = bench_record.header(args, env["backends"], env["jobs"], env["engines"])

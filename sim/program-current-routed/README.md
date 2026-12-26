@@ -17,8 +17,11 @@ are an explicit diagnostic. Each measurement run saves its results under
 `records/<stamp>-<pdk>/`. A successful fleet submission can still have
 missing measurements. The runner exits 4 for incomplete requested measurements
 and preserves the fleet exit code when submission fails. If a stage fails
-before producing a batch-set envelope, its raw stdout, stderr and exit code
-are saved and the record is finalized from the available stages. If refining a
+before producing a complete batch-set envelope, the runner saves its raw
+stdout, stderr and exit code. The reader uses `sets/<stage>/set-manifest.json`
+to locate collected member reports. An unreadable member is listed in
+`missing_units`. Verified observations from its siblings and earlier stages
+still contribute to coverage and the measured minimum. If refining a
 winner or generating its PVT decks fails, the runner saves the preparation
 logs and exit code, publishes the measured survey, and returns that code.
 A controls-only run
@@ -57,11 +60,13 @@ supersede the same-stream primary diagnostic and its retained measurement.
    and generates the 135-point PVT/fuse grid for each pair. Each deck ID
    includes its physical address.
 4. For every fleet unit the reader resolves its ID and deck filename in the
-   submitted request and checks the deck bytes against the reported `deck_sha256`.
-   A SPICE comment in those bytes binds the unit ID, GDS hash and SHA-256 of
-   the exact extraction file used to generate the deck. The reader checks
-   this identity against the fixed-address, all-address or selected refined
-   network before reading stdout under the record's own `sets/` tree. Requests
+   submitted request. It regenerates the complete portable deck from the
+   fixed-address, all-address or selected refined extraction, compares the
+   submitted bytes, and checks the worker's `deck_sha256`. The circuit title
+   contains the unit ID and a hash of the deck body, which includes the
+   stimulus, GDS hash and extraction hash. Before counting measurements, the
+   reader checks the title and temperature printed by ngspice in that unit's
+   stdout. It also verifies the stdout digest when the worker supplies one. Requests
    enable klt's `options.require_pdk_match` and pin the normalized SOURCES
    stamp through `models.pdk_expect`. The reader also requires the executing
    worker's matching GF180 D stamp, checking each shard separately in a split

@@ -30,6 +30,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from itertools import product
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -155,7 +156,7 @@ def deck(unit, title, process, temp_c, instances, local, source):
         pin = json.loads(Path("sim/pdk.json").read_text())["open_pdks_revision"]
         design = f"{root}/ciel/gf180mcu/versions/{pin}/{PDK}/libs.tech/ngspice/design.ngspice"
         lib = f"{root}/ciel/gf180mcu/versions/{pin}/{PDK}/libs.tech/ngspice/sm141064.ngspice"
-    out = [f"* {title}"]
+    out = []
     if source is not None:
         out.append(source.deck_stamp(unit))
     out += [f".include {design}", f".lib {lib} {process}", f".temp {temp_c}",
@@ -167,55 +168,52 @@ def deck(unit, title, process, temp_c, instances, local, source):
         fuse = re.search(r"rf=(\d+)", inst).group(1)
         out.append(measurements(name, fuse, f"x_{name}", routed="Rroute " not in inst))
     out += [".end", ""]
-    return unit, "\n".join(out)
+    body = "\n".join(out)
+    # ngspice echoes its first input line as "Circuit:" in batch stdout.
+    # The body includes the portable stimulus, unit ID and extraction stamp.
+    identity = hashlib.sha256(body.encode()).hexdigest()
+    return unit, f"* {title} | {unit} {identity}\n{body}"
 
 
 def net_of(network, addr, corner):
     return network.data["networks"][corner][addr]["reduced_edge_ohm"]
 
 
+def survey_deck(network, corner, body, col, local):
+    inst = []
+    for row in range(32):
+        addr = f"{row},{col}"
+        name = f"r{row}c{col}"
+        inst.append((name, address(name, net_of(network, addr, corner), body, "local",
+                                   BINDING["vdd33"], BINDING["vprog"], BINDING["fuse_ohm"], W_SELECT)))
+    return deck(f"all_{corner}_{body}_c{col}", f"all addresses column {col}, {corner}, {body}-tied bodies",
+                BINDING["process"], BINDING["temp_c"], inst, local, network)
+
+
 def build_all(network, local):
-    """256 addresses, both interconnect corners, both body connections, local
-    supplies, binding stimulus: one deck per (corner, body, physical column)."""
-    decks = []
-    for corner in CORNERS:
-        for body in BODIES:
-            for col in range(8):
-                inst = []
-                for row in range(32):
-                    addr = f"{row},{col}"
-                    name = f"r{row}c{col}"
-                    inst.append((name, address(
-                        name, net_of(network, addr, corner), body, "local", BINDING["vdd33"],
-                        BINDING["vprog"], BINDING["fuse_ohm"], W_SELECT)))
-                decks.append(deck(f"all_{corner}_{body}_c{col}",
-                                  f"all addresses column {col}, {corner}, {body}-tied bodies",
-                                  "ss", 125, inst, local, network))
-    return decks
+    """The binding stimulus for all addresses, one deck per column, corner and body."""
+    return [survey_deck(network, corner, body, col, local)
+            for corner, body, col in product(CORNERS, BODIES, range(8))]
+
+
+def pvt_deck(network, addr, corner, body, process, temp, local):
+    row, col = addr.split(",")
+    edges = net_of(network, addr, corner)
+    inst = []
+    for (vdd, vprog), fuse in product(PVT_SUPPLY, FUSE_OHM):
+        name = f"v{str(vprog).replace('.', 'p')}_r{fuse}"
+        inst.append((name, address(name, edges, body, "local", vdd, vprog, fuse, W_SELECT)))
+    return deck(f"pvt_{corner}_{body}_{process}_{temp}_r{row}c{col}",
+                f"PVT grid {addr}, {corner}, {body}", process, temp, inst, local, network)
 
 
 def build_pvt(networks, selection, local):
-    """The measured survey minimum over the 135-point PVT/fuse grid, per interconnect
-    corner and body connection, local supplies: one deck per (corner, body,
-    process, temperature) holding the nine supply x fuse points."""
+    """The 135-point PVT/fuse grid at each pair's survey minimum."""
     decks = []
-    for corner in CORNERS:
-        for body in BODIES:
-            addr = selection[f"{corner}_{body}"]
-            row, col = addr.split(",")
-            edges = net_of(networks[addr], addr, corner)
-            for process in PVT_PROCESS:
-                for temp in PVT_TEMP_C:
-                    inst = []
-                    for vdd, vprog in PVT_SUPPLY:
-                        for fuse in FUSE_OHM:
-                            name = f"v{str(vprog).replace('.', 'p')}_r{fuse}"
-                            inst.append((name, address(
-                                name, edges, body, "local",
-                                vdd, vprog, fuse, W_SELECT)))
-                    decks.append(deck(f"pvt_{corner}_{body}_{process}_{temp}_r{row}c{col}",
-                                      f"PVT grid {addr}, {corner}, {body}", process, temp,
-                                      inst, local, networks[addr]))
+    for corner, body in product(CORNERS, BODIES):
+        addr = selection[f"{corner}_{body}"]
+        decks.extend(pvt_deck(networks[addr], addr, corner, body, process, temp, local)
+                     for process, temp in product(PVT_PROCESS, PVT_TEMP_C))
     return decks
 
 
