@@ -227,8 +227,11 @@ verification/run.sh --post-route-sdf --module test_efuse_otp_ctrl_100ns_clkonly 
   --reports "$out"                                                           # 100 ns clock only
 ```
 
-Each run writes `DIR/<tag>.report.json` and its artifacts under `DIR/<tag>/`;
-compare the `status`, `passed_count`, every `tests[].name`/`status`/`sim_time_ns`
+The committed bench writes `DIR/<tag>.report.json` and artifacts under
+`DIR/<tag>/`. For the two diagnostic copies, look under `DIR/diagnostics/`.
+The corresponding requests are in `verification/build/requests/` and its
+`diagnostics/` subdirectory. Compare the `status`, `passed_count`, every
+`tests[].name`/`status`/`sim_time_ns`
 and the `environment.sdf` block against the committed reports, ignoring
 `tests[].real_time_s`. The runner exits 1 for every one of these runs today.
 

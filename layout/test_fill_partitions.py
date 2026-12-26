@@ -55,13 +55,13 @@ class DensityTests(unittest.TestCase):
                 self.assertIn(f"[{failed_rule}, FAIL]", result.stderr)
                 self.assertEqual((output.read_bytes(), report.read_bytes()), good)
 
-    def test_failed_fill_preserves_published_controller(self):
+    def test_controller_publication_and_failed_fill_rollback(self):
         layout = self.root / "layout"
         layout.mkdir()
         for script in ("pnr.sh", "dbu_export.py", "fill_partitions.py"):
             shutil.copy(LAYOUT / script, layout)
-        (layout / "pnr-request.json").write_text(
-            '{"post_route_spef":true,"post_route_sdf":true}\n')
+        request = layout / "pnr-request.json"
+        request.write_text('{"post_route_spef":true,"post_route_sdf":true}\n')
         # Replay P&R responses and run both geometry stages with the real interpreter.
         signoff = self.root / "signoff"
         signoff.mkdir()
@@ -116,6 +116,31 @@ class DensityTests(unittest.TestCase):
         self.assertEqual(set(layout.iterdir()), files)
         for name, contents in published.items():
             self.assertEqual((layout / name).read_bytes(), contents, name)
+
+        # A failed route with fewer outputs must also preserve the old pair.
+        request.write_text('{"post_route_spef":true}\n')
+        response["spef_sta"]["sdf_path"] = None
+        (self.root / "route.json").write_text(json.dumps(response))
+        failed = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        self.assertEqual(failed.returncode, 5, failed.stderr)
+        for name, contents in published.items():
+            self.assertEqual((layout / name).read_bytes(), contents, name)
+
+        write_stream(self.route)
+        for retired in ("efuse_otp_ctrl.sdf", "efuse_otp_ctrl.spef"):
+            if retired.endswith(".spef"):
+                request.write_text("{}\n")
+                response["spef_sta"] = None
+                (self.root / "route.json").write_text(json.dumps(response))
+            result = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((layout / "efuse_otp_ctrl.asbuilt.v").read_bytes(), netlist.read_bytes())
+            self.assertFalse((layout / retired).exists())
+            self.assertFalse((layout / f"{retired}.sha256").exists())
+            check = subprocess.run([*cmd, "--check"], env=env, capture_output=True, text=True)
+            self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertEqual(set(layout.iterdir()), files - {
+            layout / f"{name}{suffix}" for name in timing_sources for suffix in ("", ".sha256")})
 
     def test_metal2_third_pass_reaches_floor(self):
         """Bands too narrow for a 3 um square: only Metal2's third pass reaches M2.4 (#365)."""

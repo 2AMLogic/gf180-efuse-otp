@@ -56,8 +56,9 @@ zero-delay control on the same netlist. Both take the `32x8_nom` row's
 expected counts and no parameter overrides (the as-built netlist is that
 fixed elaboration; klt rejects `parameters` together with `options.sdf`), and
 resolve the matching 7-track cell models and `primitives.v` from `PDK_ROOT`
-(default `~/.ciel`) through the request's `pdk` block, with `FUNCTIONAL` and
-`USE_POWER_PINS` undefined. `--module` with `--search-path` selects another
+(default `~/.ciel`) through the request's `pdk` block. SDF runs leave
+`FUNCTIONAL` and `USE_POWER_PINS` undefined. For the zero-delay control,
+klt derives `FUNCTIONAL`. `--module` with `--search-path` selects another
 testbench module for these runs only. Requests name `$REPO_ROOT/...`, which
 `run_cfg` exports and klt expands, so they are the same bytes in any checkout.
 `--reports DIR` must be an absolute path (`run.sh` changes directory).
@@ -67,7 +68,14 @@ The committed result and why it is uncited:
 A post-route run exits 0 only if every `@cocotb.test()` of the committed bench
 is reported as passed (a filtered run is not a verdict) and, with the SDF,
 `environment.sdf.annotated` is `true`. `--post-route-sdf` and
-`--post-route-gl` cannot be combined. Every post-route run exits 1 today.
+`--post-route-gl` cannot be combined. The five recorded runs exit 1.
+
+The runner publishes the request, report and artifacts for a complete suite,
+including failed tests. It rejects `COCOTB_TEST_FILTER` and `COCOTB_TESTCASE`
+and discards incomplete results before replacing any evidence. Changing the
+module or search path puts reports and artifacts in `DIR/diagnostics/` and
+requests in `build/requests/diagnostics/`, even for a copy of the bench
+with the same module name.
 
 ## Negative control
 
@@ -83,7 +91,7 @@ CI runs both modes in the `controller` job of `.github/workflows/ci.yml`.
 
 ## Reports
 
-Every run writes one klt report per parameter set. By default they go to
+Each RTL run writes one klt report per parameter set. By default they go to
 `verification/build/` (gitignored) along with the generated requests
 (`build/requests/`) and klt's run artifacts; `run.sh --reports DIR` puts the
 reports in `DIR` instead.
