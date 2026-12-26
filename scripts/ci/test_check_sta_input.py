@@ -34,7 +34,7 @@ exit "${FAKE_GRADE_RC:-3}"
 
 def regrade(input_verified, kind="sta"):
     citation = {"file": REPORT, "kind": kind, "check_status": "ok",
-                "content_hash": "sha256:ddba55a3", "input_verified": input_verified,
+                "content_hash": "sha256:" + DEF_SHA256, "input_verified": input_verified,
                 "exit_status": 0}
     return {"schema_version": 1, "items": [
         {"tier": "T1", "id": 5, "partition": "digital", "status": "met",
@@ -400,6 +400,46 @@ class TestReader(unittest.TestCase):
         p = self.read(scratch(verdict=True, second=True))
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn(f"input_verified true: {REPORT}, {OTHER})\n", p.stdout)
+
+    def test_every_citation_of_one_file_is_checked(self):
+        # klt allows several JSON pointers into one file, one citation each.
+        for got in (False, None, MISSING):
+            for args in ((), ("--negative-control",)):
+                with self.subTest(got=got, args=args):
+                    graded = regrade(not args)
+                    row = graded["items"][0]
+                    extra = dict(row["citation"], input_verified=got)
+                    if got is MISSING:
+                        del extra["input_verified"]
+                    elif args and got is False:
+                        extra["input_verified"] = True
+                    row["citations"] = row["citations"] + [extra]
+                    p = self.read(json.dumps(graded), *args)
+                    self.assertEqual(p.returncode, 1, p.stdout)
+                    self.assertIn(f"{REPORT}{' still' if args and got is False else ':'} input_verified", p.stderr)
+                    self.assertNotIn("OK:", p.stdout)
+
+    def test_verified_input_that_is_not_the_committed_def_fails(self):
+        # input_verified true only binds a report to its own declared input.
+        other = "sha256:" + hashlib.sha256(b"another route").hexdigest()
+        for got in (other, None, MISSING):
+            for name in (REPORT, OTHER):
+                with self.subTest(got=got, file=name):
+                    graded = regrade(True)
+                    row = graded["items"][0]
+                    extra = dict(row["citation"], file=name, content_hash=got)
+                    if got is MISSING:
+                        del extra["content_hash"]
+                    row["citations"] = row["citations"] + [extra]
+                    p = self.read(json.dumps(graded))
+                    self.assertEqual(p.returncode, 1, p.stdout)
+                    self.assertIn(f"{name}: content_hash", p.stderr)
+                    self.assertNotIn("OK:", p.stdout)
+
+    def test_unreadable_committed_def_is_not_a_pass(self):
+        p = self.read(json.dumps(regrade(True)), "--committed", "layout/absent.def")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("cannot read the committed routed DEF", p.stderr)
 
     def test_no_sta_citation_fails(self):
         p = self.read(json.dumps(regrade(True, kind="functional-verification")))

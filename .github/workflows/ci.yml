@@ -124,12 +124,13 @@ jobs:
 
       - name: Re-grade signoff record
         # The re-grade must reproduce the committed record byte for byte, and
-        # its own item 5 (digital) row must bind the sta citation to the DEF
-        # its report declares. The cited klt sta report records the committed
+        # its own item 5 (digital) row must bind every sta citation to the
+        # committed routed DEF. The cited klt sta report records the committed
         # layout/efuse_otp_ctrl.def, which every checkout has, so the grader
         # verifies that input on this unmodified checkout, and
-        # scripts/ci/check_sta_input.py reads the boolean input_verified true
-        # off the re-grade just produced. The row status proves nothing here:
+        # scripts/ci/check_sta_input.py requires, on the re-grade just produced,
+        # the boolean input_verified true and a content_hash equal to that
+        # DEF's sha256. The row status proves nothing here:
         # it reads met for a substituted DEF too.
         run: |
           . signoff/klt.sh
