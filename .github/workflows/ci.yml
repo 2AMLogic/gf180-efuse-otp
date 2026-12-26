@@ -123,6 +123,15 @@ jobs:
           python3 scripts/ci/check_sim_append_only.py --base "$base"
 
       - name: Re-grade signoff record
+        # The re-grade must reproduce the committed record byte for byte, and
+        # its own item 5 (digital) row must bind every sta citation to the
+        # committed routed DEF. The cited klt sta report records the committed
+        # layout/efuse_otp_ctrl.def, which every checkout has, so the grader
+        # verifies that input on this unmodified checkout, and
+        # scripts/ci/check_sta_input.py requires, on the re-grade just produced,
+        # the boolean input_verified true and a content_hash equal to that
+        # DEF's sha256. The row status proves nothing here:
+        # it reads met for a substituted DEF too.
         run: |
           . signoff/klt.sh
           rc=0
@@ -134,19 +143,7 @@ jobs:
             exit 1
           fi
           cmp "$RUNNER_TEMP/regraded.json" signoff/block-manifest.signoff.json
-
-      - name: STA input binding
-        # The klt sta report cited for item 5 (digital) records its DEF at the
-        # gitignored P&R scratch path layout/.klt/place-and-route/, which a
-        # fresh checkout never has, so the re-grade above (and the committed
-        # record it compares) grades that citation input_verified null. This
-        # stages the committed layout/efuse_otp_ctrl.def at the recorded path,
-        # re-grades with the pinned klt into scratch and requires
-        # input_verified true on every sta citation of item 5 (digital). The
-        # row status proves nothing here: it reads met for a substituted DEF
-        # too. The staged copy is removed afterwards; nothing committed is
-        # rewritten.
-        run: signoff/check-sta-input.sh
+          python3 -I scripts/ci/check_sta_input.py "$RUNNER_TEMP/regraded.json"
 
       - name: STA input binding negative control
         # Proves the check gates on the grader's input verdict, not the row

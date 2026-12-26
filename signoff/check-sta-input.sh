@@ -19,9 +19,12 @@
 # cited report or its recorded path is missing or unusable: unavailable is a
 # failure, never a skip. A file already at a recorded path (what a local
 # layout/pnr.sh run leaves) is moved aside and restored byte for byte; a staged
-# copy is removed with the directories created for it. Run by the harness job
-# in CI, with --negative-control (it needs uv and the pinned klt, so not
-# scripts/ci/check_ci.sh). Self-test: scripts/ci/test_check_sta_input.py
+# copy is removed with the directories created for it. The harness job in CI
+# runs only --negative-control: its re-grade step reads the positive verdict
+# off the re-grade it already produced, through scripts/ci/check_sta_input.py
+# (the reader this script shares). The plain mode is for a local run or a
+# report that cites a scratch path. It needs uv and the pinned klt, so not
+# scripts/ci/check_ci.sh. Self-test: scripts/ci/test_check_sta_input.py
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=klt.sh
@@ -163,53 +166,11 @@ if [ "$rc" != 0 ] && [ "$rc" != 3 ]; then
   exit 2
 fi
 
-want=true
-[ "$mode" = check ] || want=false
-python3 -I - "$work/regraded.json" "$want" "$def" "${recorded[@]}" <<'PY'
-import json, sys
-
-path, want, committed = sys.argv[1:4]
-where = ", ".join(sys.argv[4:])
-try:
-    with open(path, encoding="utf-8") as stream:
-        graded = json.load(stream)
-except (OSError, ValueError) as e:
-    sys.exit("FAIL: klt signoff produced no JSON report: %s" % e)
-items = graded.get("items") if isinstance(graded, dict) else None
-if not isinstance(items, list):
-    sys.exit("FAIL: klt signoff produced no item rows")
-rows = [i for i in items if isinstance(i, dict) and str(i.get("id")) == "5"
-        and i.get("partition") == "digital"]
-if len(rows) != 1:
-    sys.exit("FAIL: expected one item 5 digital row in the re-grade, found %d" % len(rows))
-expected = want == "true"
-checked, bad = [], []
-for citation in [rows[0].get("citation")] + (rows[0].get("citations") or []):
-    if not isinstance(citation, dict) or citation.get("kind") != "sta" or citation.get("file") in checked:
-        continue
-    checked.append(citation["file"])
-    got = citation.get("input_verified")
-    if got is expected:
-        continue
-    if got is None:
-        bad.append("%s: input_verified null (the grader was not shown its DEF at %s)"
-                   % (citation["file"], where))
-    elif got is True:
-        bad.append("negative control: %s still input_verified true (the staged DEF at %s "
-                   "still hashes to the report's declared input)" % (citation["file"], where))
-    else:
-        bad.append("%s: input_verified %s (the DEF at %s is not the report's declared input)"
-                   % (citation["file"], json.dumps(got), where))
-if not checked:
-    sys.exit("FAIL: the re-grade lists no kind: sta citation for item 5 digital")
-if bad:
-    for b in bad:
-        print("FAIL:", b, file=sys.stderr)
-    sys.exit(1)
-if expected:
-    print("OK: item 5 digital sta citations bound to %s (input_verified true: %s)"
-          % (committed, ", ".join(checked)))
-else:
-    print("OK: negative control: a different DEF at %s reads input_verified false (%s)"
-          % (where, ", ".join(checked)))
-PY
+# Every kind: sta citation of item 5 digital reads input_verified true, or
+# false for the negative control's moved DEF.
+if [ "$mode" = check ]; then
+  python3 -I scripts/ci/check_sta_input.py "$work/regraded.json" --committed "$def" --staged "${recorded[@]}"
+else
+  python3 -I scripts/ci/check_sta_input.py "$work/regraded.json" --negative-control \
+    --committed "$def" --staged "${recorded[@]}"
+fi
