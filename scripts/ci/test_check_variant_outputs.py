@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -13,9 +14,21 @@ from pathlib import Path
 import check_variant_outputs as cvo
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DRIVER = "rtl/variant-2x2/run.sh"
+# Each variant's driver, keyed by path with the variant directory stem it
+# runs. Both source HELPER for synthesis, place and route and STA; the bench
+# is each driver's own.
+DRIVERS = {"rtl/variant-2x2/run.sh": "variant-2x2",
+           "rtl/variant-8x8/run.sh": "variant-8x8"}
+HELPER = "rtl/lib/variant_stages.sh"
 CHECKER = "scripts/ci/check_variant_outputs.py"
-VARIANT_DIRS = ("layout/variant-2x2", "sta/variant-2x2", "verification/variant-2x2")
+STUB_LOG = "stages.log"
+# What each driver's own bench looks like in the stage log, write mode then
+# --check mode. The 2 x 2 driver re-gates its committed bench reports inline,
+# so it reaches no bench stand-in when checking.
+BENCH = {"variant-2x2": ("verification/run.sh --only 2x2_min,2x2_nom,2x2_max "
+                         "--reports <scratch>/fv", None),
+         "variant-8x8": ("verify_8x8.py", "verify_8x8.py --check")}
+PATH_KINDS = ("def", "asbuilt", "asbuilt_sha", "gds", "gds_sha", "sta_report")
 
 DEF = b"DESIGN efuse_otp_ctrl ;\nEND DESIGN\n"
 ASBUILT = b"module efuse_otp_ctrl; endmodule\n"
@@ -67,13 +80,31 @@ def make_tree(case, files):
     return root
 
 
-# Stand-ins for what rtl/variant-2x2/run.sh calls: the pinned-klt facets of
-# signoff/klt.sh and the four 32 x 8 stage scripts it points at the variant
-# directories. Each reads in --check mode and publishes only in a write run.
+# Stand-ins for what the drivers call: the pinned-klt facets of signoff/klt.sh,
+# the four 32 x 8 stage scripts rtl/lib/variant_stages.sh points at the variant
+# directories, the dbu check it runs through the pinned python, and the 8 x 8
+# driver's own verifier. Each reads in --check mode and publishes only in a
+# write run, and each appends its argv to $STUB_LOG, so a test can see which
+# stages a run reached.
+
+
+def stand_in(name, body):
+    """A bash stand-in that logs "<name> <argv>" before running body."""
+    return f'#!/usr/bin/env bash\necho "{name} $*" >> "$STUB_LOG"\n{body}'
+
+
+def py_stand_in(name):
+    """A python stand-in that logs "<name> <argv>" and exits 0."""
+    return f'''import os, sys
+with open(os.environ["STUB_LOG"], "a") as log:
+    log.write(" ".join(["{name}", *sys.argv[1:]]) + "\\n")
+'''
+
+
 KLT_SH = 'klt() { "$@"; }\nklt_python() { "$TEST_PYTHON" "$@"; }\n'
-REGEN_GL = "#!/usr/bin/env bash\n"
-PNR = """#!/usr/bin/env bash
-dir=layout mode=write
+REGEN_GL = stand_in("regen-gl.sh", "")
+DBU = py_stand_in("dbu_export.py")
+PNR = stand_in("pnr.sh", """dir=layout mode=write
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) dir=$2; shift 2 ;;
@@ -86,9 +117,8 @@ printf 'DESIGN efuse_otp_ctrl ;\\nEND DESIGN\\n' > "$dir/efuse_otp_ctrl.def"
 printf 'module efuse_otp_ctrl; endmodule\\n' > "$dir/efuse_otp_ctrl.asbuilt.v"
 : > "$dir/efuse_otp_ctrl.gds"
 (cd "$dir" && sha256sum efuse_otp_ctrl.gds > efuse_otp_ctrl.gds.sha256)
-"""
-STA = """#!/usr/bin/env bash
-report="" def="" mode=write
+""")
+STA = stand_in("sta/run.sh", """report="" def="" mode=write
 while [ $# -gt 0 ]; do
   case "$1" in
     --report) report=$2; shift 2 ;;
@@ -99,6 +129,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ "$mode" = check ] && exit 0
+[ -z "${STA_FAIL:-}" ] || { echo '{"status": "error"}' > "$report"; exit 1; }
 python3 -I -c '
 import hashlib, json, sys
 print(json.dumps({"def_path": {"path": sys.argv[1], "scope": "repo"},
@@ -107,9 +138,8 @@ print(json.dumps({"def_path": {"path": sys.argv[1], "scope": "repo"},
                       "content_hash": "sha256:" + hashlib.sha256(
                           open(sys.argv[1], "rb").read()).hexdigest()}}}))
 ' "$def" > "$report"
-"""
-FV = """#!/usr/bin/env bash
-while [ $# -gt 0 ]; do
+""")
+FV = stand_in("verification/run.sh", """while [ $# -gt 0 ]; do
   case "$1" in
     --reports) reports=$2; shift 2 ;;
     --only) sets=$2; shift 2 ;;
@@ -122,41 +152,89 @@ for set in ${sets//,/ }; do
   printf ' "failed_count": 0, "test_count": 1,\\n' >> "$reports/$set.report.json"
   printf ' "tests": [{"status": "passed"}]}\\n' >> "$reports/$set.report.json"
 done
-"""
+""")
+VERIFY_8X8 = py_stand_in("verify_8x8.py")
 
 
-def make_driver_tree(case):
-    """The real rtl/variant-2x2/run.sh and checker, on the stand-ins above."""
+def make_driver_tree(case, driver):
+    """One real driver, the helper it sources and the checker, on the stand-ins
+    above, with the driver's variant directories created and empty."""
     root = Path(tempfile.mkdtemp())
     case.addCleanup(shutil.rmtree, root, ignore_errors=True)
-    stand_ins = {"signoff/klt.sh": KLT_SH, "layout/dbu_export.py": "",
+    stand_ins = {"signoff/klt.sh": KLT_SH, "layout/dbu_export.py": DBU,
                  "rtl/regen-gl.sh": REGEN_GL, "layout/pnr.sh": PNR,
-                 "sta/run.sh": STA, "verification/run.sh": FV}
+                 "sta/run.sh": STA, "verification/run.sh": FV,
+                 "verification/variant-8x8/verify_8x8.py": VERIFY_8X8}
     for rel, text in stand_ins.items():
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
         p.chmod(0o755)
-    for rel in (DRIVER, CHECKER):
+    for rel in (driver, HELPER, CHECKER):
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / rel, p)
-    for d in VARIANT_DIRS:
-        (root / d).mkdir()
+    variant = DRIVERS[driver]
+    for d in (f"layout/{variant}", f"sta/{variant}", f"verification/{variant}"):
+        (root / d).mkdir(exist_ok=True)
     return root
 
 
-def run_driver(root, *args):
-    result = subprocess.run(["bash", DRIVER, *args], cwd=root, capture_output=True,
-                            text=True, check=False,
-                            env=dict(os.environ, TEST_PYTHON=sys.executable))
+def run_driver(root, driver, *args, sta_fail=False):
+    """(exit code, output) for one run of driver in the root's tree. The
+    driver's scratch directory is kept under the tree, and each stand-in
+    appends its argv to root's stage log, which is emptied first. sta_fail
+    makes the STA stage fail its write-mode run."""
+    scratch = root / "scratch"
+    scratch.mkdir(exist_ok=True)
+    log = root / STUB_LOG
+    log.write_text("")
+    env = dict(os.environ, TEST_PYTHON=sys.executable, STUB_LOG=str(log),
+               TMPDIR=str(scratch))
+    if sta_fail:
+        env["STA_FAIL"] = "1"
+    result = subprocess.run(["bash", driver, *args], cwd=root, capture_output=True,
+                            text=True, check=False, env=env)
     return result.returncode, result.stdout + result.stderr
 
 
-def published(root):
-    """Every file the driver publishes, with the mtime a rewrite would move."""
+def reached(root):
+    """The stand-ins the last driver run reached, one "<script> <argv>" per
+    line in order, with the driver's scratch directory as <scratch>."""
+    text = (root / STUB_LOG).read_text()
+    text = re.sub(re.escape(str(root)) + r"/scratch/tmp\.[A-Za-z0-9]+", "<scratch>", text)
+    return text.splitlines()
+
+
+def stage_argv(variant, check):
+    """What the shared sequence asks of each stage, in order: the variant's
+    own request and directories; in write mode the declared dbu of the
+    published GDS and the STA report timed into scratch, in --check mode the
+    STA report re-gated in place."""
+    flag = " --check" if check else ""
+    stages = [f"regen-gl.sh --dir rtl/{variant}{flag}",
+              f"pnr.sh --dir layout/{variant}{flag}"]
+    if not check:
+        stages.append(f"dbu_export.py --assert-dbu layout/{variant}/efuse_otp_ctrl.gds")
+    report = (f"sta/{variant}/sta-100ns.report.json" if check
+              else "<scratch>/sta-100ns.report.json")
+    stages.append(f"sta/run.sh --request sta/{variant}/sta-100ns.json --report {report}{flag}"
+                  f" --expect-def layout/{variant}/efuse_otp_ctrl.def")
+    return stages
+
+
+def published(root, driver):
+    """Every file in the driver's variant directories, with the mtime a
+    rewrite would move."""
+    variant = DRIVERS[driver]
+    dirs = [f"{kind}/{variant}" for kind in ("layout", "sta", "verification")]
     return {f"{d}/{p.name}": (p.read_bytes(), p.stat().st_mtime_ns)
-            for d in VARIANT_DIRS for p in sorted((root / d).iterdir())}
+            for d in dirs for p in sorted((root / d).iterdir())}
+
+
+def outputs(driver):
+    """{kind: path} for the driver's variant, as cvo.variant_paths orders them."""
+    return dict(zip(PATH_KINDS, cvo.variant_paths(DRIVERS[driver])))
 
 
 class Test(unittest.TestCase):
@@ -277,26 +355,76 @@ class Test(unittest.TestCase):
         self.assertEqual(out.count("FAIL: "), 1, out)
         self.assertIn(f"FAIL: {cvo.GDS}: ", out)
 
-    def test_driver_publishes_the_sidecar_and_check_mode_only_reads(self):
-        root = make_driver_tree(self)
-        rc, out = run_driver(root)
-        self.assertEqual(rc, 0, out)
-        self.assertEqual((root / cvo.ASBUILT_SHA256).read_text(), sidecar())
-        clean = published(root)
-        rc, out = run_driver(root, "--check")
-        self.assertEqual(rc, 0, out)
-        self.assertIn(f"{cvo.GDS_SHA256} -> {cvo.GDS}", out)
-        self.assertEqual(published(root), clean)
+    def test_each_driver_runs_the_shared_stages_on_its_own_variant(self):
+        for driver, variant in DRIVERS.items():
+            with self.subTest(driver=driver):
+                root = make_driver_tree(self, driver)
+                p = outputs(driver)
+                rc, out = run_driver(root, driver)
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(reached(root), stage_argv(variant, check=False)
+                                 + [BENCH[variant][0]])
+                self.assertEqual((root / p["asbuilt_sha"]).read_text(), sidecar())
+                self.assertIn(p["sta_report"], published(root, driver))
 
-        for output in OUTPUTS:
-            with self.subTest(output=output):
-                with (root / output).open("ab") as stream:
-                    stream.write(b"\n")
-                drifted = published(root)
-                rc, out = run_driver(root, "--check")
+                clean = published(root, driver)
+                rc, out = run_driver(root, driver, "--check")
+                self.assertEqual(rc, 0, out)
+                self.assertIn(f"{p['gds_sha']} -> {p['gds']}", out)
+                bench = BENCH[variant][1]
+                self.assertEqual(reached(root), stage_argv(variant, check=True)
+                                 + ([bench] if bench else []))
+                # Check mode rewrites nothing: neither the outputs nor the evidence.
+                self.assertEqual(published(root, driver), clean)
+
+    def test_invalid_argument_exits_2_before_any_stage(self):
+        for driver in DRIVERS:
+            with self.subTest(driver=driver):
+                root = make_driver_tree(self, driver)
+                rc, out = run_driver(root, driver, "--bogus")
+                self.assertEqual(rc, 2, out)
+                self.assertIn(f"usage: {driver} [--check]", out)
+                self.assertEqual(reached(root), [])
+
+    def test_drift_in_any_output_fails_check_before_the_bench(self):
+        for driver, variant in DRIVERS.items():
+            with self.subTest(driver=driver):
+                root = make_driver_tree(self, driver)
+                rc, out = run_driver(root, driver)
+                self.assertEqual(rc, 0, out)
+                p = outputs(driver)
+                clean = published(root, driver)
+                for kind in ("def", "asbuilt", "gds"):
+                    output = p[kind]
+                    with self.subTest(output=output):
+                        with (root / output).open("ab") as stream:
+                            stream.write(b"\n")
+                        drifted = published(root, driver)
+                        rc, out = run_driver(root, driver, "--check")
+                        self.assertEqual(rc, 1, out)
+                        self.assertEqual(out.count("FAIL: "), 1, out)
+                        self.assertIn(f"FAIL: {output}: ", out)
+                        # The outputs are gated as they stand, before STA or
+                        # the bench is asked to vouch for anything.
+                        self.assertEqual(reached(root), stage_argv(variant, check=True)[:2])
+                        # A check that repaired its own reference would bless the drift.
+                        self.assertEqual(published(root, driver), drifted)
+                        (root / output).write_bytes(clean[output][0])
+
+    def test_failed_write_mode_sta_keeps_the_published_report(self):
+        for driver, variant in DRIVERS.items():
+            with self.subTest(driver=driver):
+                root = make_driver_tree(self, driver)
+                rc, out = run_driver(root, driver)
+                self.assertEqual(rc, 0, out)
+                report = outputs(driver)["sta_report"]
+                clean = published(root, driver)[report]
+                rc, out = run_driver(root, driver, sta_fail=True)
                 self.assertEqual(rc, 1, out)
-                self.assertEqual(out.count("FAIL: "), 1, out)
-                self.assertIn(f"FAIL: {output}: ", out)
-                # A check that repaired its own reference would bless the drift.
-                self.assertEqual(published(root), drifted)
-            (root / output).write_bytes(clean[output][0])
+                # The run stopped at STA: the report it timed into scratch
+                # was never moved into place, and the bench never ran.
+                self.assertEqual(reached(root), stage_argv(variant, check=False))
+                self.assertEqual(published(root, driver)[report], clean)
+                # The report still published vouches for the tree as it stands.
+                rc, out = run_driver(root, driver, "--check")
+                self.assertEqual(rc, 0, out)

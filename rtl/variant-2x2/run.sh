@@ -22,14 +22,18 @@
 # own stage scripts pointed at those directories (rtl/regen-gl.sh --dir,
 # layout/pnr.sh --dir, sta/run.sh --request) and verification/run.sh --only,
 # so every gate is the one the 32 x 8 flow asserts; the 32 x 8 flow's own files
-# are never written. Needs yosys, openroad and Icarus 13.0 on PATH and the
-# gf180mcuD PDK (PDK_ROOT, default ~/.ciel).
+# are never written. Synthesis, place and route and STA are
+# rtl/lib/variant_stages.sh's sequence, shared with rtl/variant-8x8/run.sh.
+# Needs yosys, openroad and Icarus 13.0 on PATH and the gf180mcuD PDK
+# (PDK_ROOT, default ~/.ciel).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=../../signoff/klt.sh
 . signoff/klt.sh
+# shellcheck source=../lib/variant_stages.sh
+. rtl/lib/variant_stages.sh
 export PDK="${PDK:-gf180mcuD}" PDK_ROOT="${PDK_ROOT:-$HOME/.ciel}"
-V=rtl/variant-2x2 L=layout/variant-2x2 S=sta/variant-2x2 F=verification/variant-2x2
+F=verification/variant-2x2
 SETS=2x2_min,2x2_nom,2x2_max
 case "${1:-}" in
   "") mode="write" ;;
@@ -39,34 +43,8 @@ esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# ---- synthesis: rtl/regen-gl.sh's gate, on the 2 x 2 request
-if [ "$mode" = check ]; then
-  rtl/regen-gl.sh --dir "$V" --check
-else
-  rtl/regen-gl.sh --dir "$V"
-fi
-
-# ---- place and route: layout/pnr.sh's gate, on the 2 x 2 request
-if [ "$mode" = check ]; then
-  layout/pnr.sh --dir "$L" --check
-  python3 -I scripts/ci/check_variant_outputs.py
-else
-  layout/pnr.sh --dir "$L"
-  # layout/pnr.sh asserts the published stream's declared dbu only in --check
-  # mode; the variant has no attestation step, so a write run asserts it here.
-  klt_python -I layout/dbu_export.py --assert-dbu "$L/efuse_otp_ctrl.gds"
-  (cd "$L" && sha256sum efuse_otp_ctrl.asbuilt.v > efuse_otp_ctrl.asbuilt.v.sha256)
-fi
-
-# ---- STA: sta/run.sh's 100 ns gate, on the 2 x 2 request
-if [ "$mode" = check ]; then
-  sta/run.sh --request "$S/sta-100ns.json" --report "$S/sta-100ns.report.json" --check \
-    --expect-def "$L/efuse_otp_ctrl.def"
-else
-  sta_report=$tmp/sta-100ns.report.json
-  sta/run.sh --request "$S/sta-100ns.json" --report "$sta_report" --expect-def "$L/efuse_otp_ctrl.def"
-  mv "$sta_report" "$S/sta-100ns.report.json"
-fi
+# ---- synthesis, place and route, STA: the sequence both variants share
+variant_stages variant-2x2 "$mode" "$tmp"
 
 # ---- functional bench (the 2 x 2 rows of CONFIGS in verification/runner.py)
 if [ "$mode" = check ]; then

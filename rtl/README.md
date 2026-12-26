@@ -133,6 +133,11 @@ rtl/variant-2x2/run.sh --check   # netlist compared as rtl/regen-gl.sh --check d
                                  # and bench reports re-gated (not replayed)
 ```
 
+Synthesis, place and route and STA are one sequence, `variant_stages` in
+`rtl/lib/variant_stages.sh`, which this driver and `rtl/variant-8x8/run.sh`
+(the 8 × 8 variant's controller flow) each run on their own variant
+directories; the bench stage stays in each driver.
+
 `rtl/variant-2x2/synth-request.json` is `synth-request.json` with those
 parameters and `../efuse_otp_ctrl.v` as its source, through the same gate as
 `regen-gl.sh`. The mapped netlist `rtl/variant-2x2/efuse_otp_ctrl.gl.v` (649
