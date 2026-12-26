@@ -1,0 +1,42 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "gf180mcuD",
+  "pdk_expect": {
+   "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"
+  }
+ },
+ "decks": [
+  {
+   "id": "all_high_source_c4",
+   "deck": "all_high_source_c4.spice",
+   "timeout_s": 300
+  },
+  {
+   "id": "all_high_source_c5",
+   "deck": "all_high_source_c5.spice",
+   "timeout_s": 300
+  },
+  {
+   "id": "all_high_source_c6",
+   "deck": "all_high_source_c6.spice",
+   "timeout_s": 300
+  },
+  {
+   "id": "all_high_source_c7",
+   "deck": "all_high_source_c7.spice",
+   "timeout_s": 300
+  }
+ ],
+ "options": {
+  "timeout_s": 300,
+  "max_workers": 2,
+  "require_pdk_match": true,
+  "ngspice_init": [
+   "echo routed-program-current default ngspice settings"
+  ]
+ },
+ "batch": {
+  "capacity_wait_s": 600
+ }
+}

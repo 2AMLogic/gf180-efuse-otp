@@ -43,8 +43,8 @@ TOP_M4_SIG_W = 0.50  # M4 signal bus width (>= 0.28 M4.1; >= 0.12 via enclosure)
 TOP_M5_SIG_W = 0.80  # M5 signal drop width (>= 0.44 9K MT.1; >= 0.5625 um^2 MT.4)
 TOP_TRUNK_W = 10.0  # per-column vertical M5 trunks (bl, vss, vprog; <= 10 um avoids MT.2b)
 TOP_RD_RAIL_W = 2.0  # west vertical M4/M5 supply rails over efuse_rowdrv
-TOP_BL_BAR_W = 4.0  # per-column horizontal M4 bl jumper over efuse_coldrv
-TOP_VPROG_BAR_W = 1.60  # per-column horizontal M4 vprog jumper over efuse_coldrv
+TOP_BL_BAR_W = 6.0  # per-column horizontal M4 bl jumper over efuse_coldrv
+TOP_VPROG_BAR_W = 2.40  # per-column horizontal M4 vprog jumper over efuse_coldrv
 TOP_VDD_FEED_W = 1.20  # per-column vertical M5 vdd33 feeder
 TOP_VSS_COL_X = (24.0, 34.0)  # column-local M5 vss trunk x span (beside bitcell vss exit)
 TOP_VPROG_COL_X = (60.0, 70.0)  # column-local M5 vprog feeder x span
@@ -346,8 +346,8 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
             _m2_to_m4_strip(b, cell, _via_span(x_cd + mx + 1.20, 4), y_bl_track)
         x_bar1 = gs(x_cd + mdrv_dx[-1] + 1.20 + 3 * TOP_VIA_PITCH + LS_W3 / 2 + 0.20)
         b._box(cell, TOP_M4, x_col, y_bl_bar0, x_bar1, y_bl_bar1)
-        _via_grid(b, cell, TOP_VIA4, _via_span(x_col + 1.50, 5),
-                  _via_center_span(y_bl_track, 3))
+        _via_grid(b, cell, TOP_VIA4, _via_span(x_col + 1.50, 12),
+                  _via_center_span(y_bl_track, 8))
         b._label(cell, f"bl[{c}]", gs(x_cd + cd_lbl["bl"][0]),
                  gs(dy_cd + cd_lbl["bl"][1]))
         b._label(cell, f"col_sel[{c}]", gs(x_cd + cd_lbl["col_sel"][0]),
@@ -405,7 +405,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
         # vss trunk
         vx0, vx1 = gs(x_col + TOP_VSS_COL_X[0]), gs(x_col + TOP_VSS_COL_X[1])
         b._box(cell, TOP_M5, vx0, vss_by0, vx1, y_vss_top)
-        row_vss_xs = _via_span(x_col + 24.50, 8)
+        row_vss_xs = _via_span(x_col + 24.50, 15)
         row_east = gs(dx_row + b.size(b.cells["efuse_row"])[0])
         for r in range(rows):
             y_r_vss = gs(dy_row + r * step_y + sum(ROW_VSS_RAIL_Y) / 2)
@@ -428,8 +428,8 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
             _m2_to_m5_strip(b, cell, row_vss_xs, src_y)
         _m2_to_m5_strip(b, cell, _via_span(x_cd + 24.00, 6), y_cd_vss)
         _via_grid(b, cell, TOP_VIA4,
-                  _via_center_span((vx0 + vx1) / 2, 6),
-                  _via_center_span((vss_by0 + vss_by1) / 2, 6))
+                  _via_center_span((vx0 + vx1) / 2, 12),
+                  _via_center_span((vss_by0 + vss_by1) / 2, 12))
 
         # vprog feeder
         px0, px1 = gs(x_col + TOP_VPROG_COL_X[0]), gs(x_col + TOP_VPROG_COL_X[1])
@@ -443,10 +443,10 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
                y_cd_vp + TOP_VPROG_BAR_W / 2)
         _via_grid(b, cell, TOP_VIA4,
                   _via_center_span((px0 + px1) / 2, 10),
-                  _via_center_span(y_cd_vp, 2))
+                  _via_center_span(y_cd_vp, 3))
         _via_grid(b, cell, TOP_VIA4,
-                  _via_center_span((px0 + px1) / 2, 6),
-                       _via_center_span((vp_by0 + vp_by1) / 2, 6))
+                  _via_center_span((px0 + px1) / 2, 12),
+                       _via_center_span((vp_by0 + vp_by1) / 2, 12))
 
         # Contact the three individual driver straps. The source drops
         # to the supply bar on M4. Drain metal rises on M3 so it can
@@ -513,7 +513,7 @@ def route_array_top(b, cell, row_xy, rd_xy, cd_xy, sa_xy, step_x, step_y, rows, 
                               px1, y + TOP_VPROG_BAR_W / 2)
                     _via_grid(b, cell, TOP_VIA4,
                                    _via_center_span((px0 + px1) / 2, 10),
-                                   _via_center_span(y, 2))
+                                   _via_center_span(y, 3))
 
     # Three south horizontal main M4 supply buses tying all columns & west rails
     b._box(cell, TOP_M4, rd_rail_x["vss"] - TOP_RD_RAIL_W / 2, vss_by0,

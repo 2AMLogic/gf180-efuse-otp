@@ -24,7 +24,12 @@ sys.path.insert(0, str(HERE.parents[1] / "scripts/ci"))
 import check_report_inputs
 
 ARCHIVE = HERE / "records/20261225T222900Z-f6eeac7"
+# The legacy archive (no execution manifest) and the current stream's controls record.
 DELIVERED = HERE / "records/20261226T044339Z-f6eeac7"
+CURRENT = HERE / "records/20261226T124116Z-f6eeac7"
+# The 1115cba4 stream's binding values, replayed over the current stream's logs so the
+# shortfall paths stay under test; the current controls pass A2 (10.084 mA).
+SHORTFALL = {"high_rail_local": 9.98459, "high_rail_ideal": 10.0378, "high_rail_local_w4": 1.04143}
 WINNERS = {"nom_source": "1,3", "nom_rail": "8,5", "high_source": "31,7", "high_rail": "0,0"}
 WORKER = {
     "pdk": {"variant": bench.PDK, "stamp_scheme": "sources-sha256",
@@ -58,14 +63,16 @@ class Replay(unittest.TestCase):
         self.rec = self.root / "record"
         self.args = SimpleNamespace(root=self.root, pdk_rev=bench.PDK_REVISION, klt="test")
         self.envelopes = []
-        shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        shutil.copytree(CURRENT / "networks", self.rec / "networks")
         self.record(self.control_logs(passing=True))
 
     @staticmethod
     def control_logs(passing=False):
-        logs = {name: (DELIVERED / "probes" / f"{name}.stdout").read_text()
+        logs = {name: (CURRENT / "probes" / f"{name}.stdout").read_text()
                 for name in probe.NAMES}
         # Passing controls isolate whether the surveyed or PVT minimum decides A2.
+        for key, current_ma in SHORTFALL.items():
+            logs["controls"] = with_fuse_current(logs["controls"], key, current_ma)
         if passing:
             logs["controls"] = with_fuse_current(logs["controls"], "high_rail_local", 10.01)
         return logs
@@ -197,7 +204,7 @@ class Replay(unittest.TestCase):
         logs = logs or self.control_logs()
         exit_codes = exit_codes or {}
         if not (record / "networks/worst.json").exists():
-            shutil.copytree(DELIVERED / "networks", record / "networks")
+            shutil.copytree(CURRENT / "networks", record / "networks")
         net = bench.Extraction.read(record / "networks/worst.json")
         addr = ",".join(map(str, net.data["address"]))
         bench.write_request(bench.build_controls(net, addr, False) + bench.build_schematic(False, net),
@@ -439,7 +446,7 @@ class Replay(unittest.TestCase):
     def test_standalone_rejects_regenerated_decks_with_wrong_via_resistance(self):
         self.rec = self.root / "wrong-via"
         self.envelopes = []
-        shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        shutil.copytree(CURRENT / "networks", self.rec / "networks")
         path = self.rec / "networks/worst.json"
         net = summarize.load(path)
         net["coefficients_ohm"]["high"]["via"] = 4.5
@@ -453,7 +460,7 @@ class Replay(unittest.TestCase):
     def test_coarse_controls_do_not_bind_fleet_or_standalone_results(self):
         self.rec = self.root / "coarse"
         self.envelopes = []
-        shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        shutil.copytree(CURRENT / "networks", self.rec / "networks")
         path = self.rec / "networks/worst.json"
         path.write_text(json.dumps(dict(summarize.load(path), mesh_cell_um=2)))
         logs = self.control_logs(passing=True)
@@ -531,7 +538,7 @@ class Replay(unittest.TestCase):
         self.save_reports()
         # Leave the request, deck, worker digest, stamp and stdout together.
         # Substituting only the source extraction used to relabel these units.
-        shutil.copyfile(DELIVERED / "networks/worst.json", directory / "worst.json")
+        shutil.copyfile(CURRENT / "networks/worst.json", directory / "worst.json")
         self.assertEqual(self.write_summary(self.rec, "--controls-only"), 4)
         out = summarize.load(self.rec / "record.json")["result"]
         self.assert_unit_missing("controls", "deck source", out)
@@ -765,7 +772,8 @@ class Replay(unittest.TestCase):
         self.assertEqual(summarize.load(layout), summarize.load(replacement / "record.json")["result"])
 
     def test_unbound_probe_logs_cannot_be_published_or_replayed(self):
-        shutil.copytree(DELIVERED / "probes", self.rec / "probes")
+        shutil.copytree(CURRENT / "probes", self.rec / "probes")
+        (self.rec / "probes" / "provenance.json").unlink()
         with self.assertRaisesRegex(ValueError, "execution provenance"):
             self.write_summary(self.rec, "--probe", "--ngspice", "47")
         self.assertFalse((self.rec / "record.json").exists())
@@ -778,7 +786,7 @@ class Replay(unittest.TestCase):
 
     def test_probe_identity_checks_stream_network_decks_and_output(self):
         older = self.root / "other"
-        shutil.copytree(DELIVERED / "networks", older / "networks")
+        shutil.copytree(CURRENT / "networks", older / "networks")
         gds = self.root / "other.gds"
         gds.write_bytes(b"another stream")
         path = older / "networks/worst.json"
@@ -932,7 +940,7 @@ class Replay(unittest.TestCase):
     def start_campaign(self, name, survey_min, grid_min):
         if name:
             self.rec = self.root / name
-            shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+            shutil.copytree(CURRENT / "networks", self.rec / "networks")
             self.envelopes = []
             self.record(self.control_logs(passing=True))
         self.record(self.survey(minimum=survey_min))

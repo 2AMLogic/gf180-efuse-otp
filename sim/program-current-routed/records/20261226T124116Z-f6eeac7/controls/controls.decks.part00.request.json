@@ -1,0 +1,32 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "gf180mcuD",
+  "pdk_expect": {
+   "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67"
+  }
+ },
+ "decks": [
+  {
+   "id": "controls",
+   "deck": "controls.spice",
+   "timeout_s": 300
+  },
+  {
+   "id": "schematic20",
+   "deck": "schematic20.spice",
+   "timeout_s": 300
+  }
+ ],
+ "options": {
+  "timeout_s": 300,
+  "max_workers": 2,
+  "require_pdk_match": true,
+  "ngspice_init": [
+   "echo routed-program-current default ngspice settings"
+  ]
+ },
+ "batch": {
+  "capacity_wait_s": 600
+ }
+}

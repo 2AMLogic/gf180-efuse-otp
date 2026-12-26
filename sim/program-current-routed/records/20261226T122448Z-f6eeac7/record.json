@@ -1,0 +1,782 @@
+{
+ "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+ "variant_pinned": "gf180mcuC",
+ "variant_simulated": "gf180mcuD (fleet image; sm141064.ngspice, sm141064.spice, design.ngspice byte-identical to gf180mcuC, checked by run.sh)",
+ "timestamp_utc": "20261226T122448Z",
+ "engine_versions": [
+  "47"
+ ],
+ "klt_version": "klt 0.10.13.dev160+g4218af15a28a",
+ "tool_versions": {
+  "klt_sim": "klt 0.10.13.dev160+g4218af15a28a",
+  "ngspice": [
+   "47"
+  ]
+ },
+ "backend": [
+  {}
+ ],
+ "remote_job_ids": [
+  "klt-sim-5be92d00bad5",
+  "klt-sim-730eca6a8caa"
+ ],
+ "dut": "layout/efuse_otp_array.gds, the routed 32 x 8 array, selected program path",
+ "corners": {
+  "interconnect": [
+   "nom",
+   "high"
+  ],
+  "process": [
+   "typical",
+   "ff",
+   "ss",
+   "fs",
+   "sf"
+  ],
+  "temperature_c": [
+   -40,
+   25,
+   125
+  ],
+  "supply_v": {
+   "vdd33": [
+    2.97,
+    3.3,
+    3.63
+   ],
+   "vprog": [
+    4.5,
+    5.0,
+    5.5
+   ]
+  },
+  "fuse_ohm": [
+   140,
+   200,
+   260
+  ],
+  "body_connection": [
+   "source",
+   "rail"
+  ],
+  "driver_supplies": [
+   "local_tap",
+   "external_pin"
+  ]
+ },
+ "requirement": "A2 requires >= 10 mA through the selected fuse at the worst corner, with the gate drivers on their routed local supplies (spec section 2, decision 0002).",
+ "assumptions": "The PDK Magic tech file supplies the interconnect coefficients. The archived bench uses a fixed fuse resistance.",
+ "submissions": [
+  "sim/program-current-routed/records/20261226T122448Z-f6eeac7/sets/survey/set-manifest.json"
+ ],
+ "complete": false,
+ "result": {
+  "gds": "layout/efuse_otp_array.gds",
+  "sha256": "3daff4ff07b9d53c37cdff658369d07d7dd033dbc23575ffe9222bd6d2f583e5",
+  "method": "Linear 2-D sheet conductance on M1-M5 (GEOS constrained Delaunay triangulation of grid-clipped sheets), finite via and device contact resistances, Schur-reduced multiport networks in the archived selected-state bench (sim/corner-verification 20261123T205019Z-f6eeac7). Gate drivers use the solved local supplies. Independent DC diagnostic.",
+  "reproduction": "bash sim/program-current-routed/run.sh",
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice_version": "47",
+  "klt_version": "klt 0.10.13.dev160+g4218af15a28a",
+  "record": "sim/program-current-routed/records/20261226T122448Z-f6eeac7",
+  "extraction": {
+   "mesh_cell_um": 0.5,
+   "nodes": 1074749,
+   "mesher": "GEOS constrained Delaunay triangulation of grid-clipped sheets",
+   "via_cuts_in_stream": [
+    14567,
+    12695,
+    11833,
+    14236
+   ],
+   "coefficients_ohm": {
+    "high": {
+     "ndiff": 15.0,
+     "pdiff": 15.0,
+     "poly": 15.0,
+     "sheet_m1_m4": 0.104,
+     "sheet_m5": 0.049,
+     "via": 15.0
+    },
+    "nom": {
+     "ndiff": 6.3,
+     "pdiff": 5.2,
+     "poly": 8.0,
+     "sheet_m1_m4": 0.09,
+     "sheet_m5": 0.04,
+     "via": 4.5
+    }
+   },
+   "coefficient_source": "libs.tech/magic/gf180mcuD.tech 'Layer resistance' (180MCU_YI-141-EP059-01_10)",
+   "probe_um": 0.2,
+   "terminal_contacts": {
+    "cdvprog.c0": 1,
+    "cdvprog.c1": 1,
+    "cdvprog.c2": 1,
+    "cdvprog.c3": 1,
+    "cdvprog.c4": 1,
+    "cdvprog.c5": 1,
+    "cdvprog.c6": 1,
+    "cdvprog.c7": 1,
+    "cdvss.c0": 1,
+    "cdvss.c1": 1,
+    "cdvss.c2": 1,
+    "cdvss.c3": 1,
+    "cdvss.c4": 1,
+    "cdvss.c5": 1,
+    "cdvss.c6": 1,
+    "cdvss.c7": 1,
+    "fi": 4,
+    "fo": 4,
+    "mdd0": 75,
+    "mdd1": 75,
+    "mdd2": 75,
+    "mds0": 90,
+    "mds1": 90,
+    "mds2": 90,
+    "rdvprog.r0": 1,
+    "rdvprog.r1": 1,
+    "rdvprog.r10": 1,
+    "rdvprog.r11": 1,
+    "rdvprog.r12": 1,
+    "rdvprog.r13": 1,
+    "rdvprog.r14": 1,
+    "rdvprog.r15": 1,
+    "rdvprog.r16": 1,
+    "rdvprog.r17": 1,
+    "rdvprog.r18": 1,
+    "rdvprog.r19": 1,
+    "rdvprog.r2": 1,
+    "rdvprog.r20": 1,
+    "rdvprog.r21": 1,
+    "rdvprog.r22": 1,
+    "rdvprog.r23": 1,
+    "rdvprog.r24": 1,
+    "rdvprog.r25": 1,
+    "rdvprog.r26": 1,
+    "rdvprog.r27": 1,
+    "rdvprog.r28": 1,
+    "rdvprog.r29": 1,
+    "rdvprog.r3": 1,
+    "rdvprog.r30": 1,
+    "rdvprog.r31": 1,
+    "rdvprog.r4": 1,
+    "rdvprog.r5": 1,
+    "rdvprog.r6": 1,
+    "rdvprog.r7": 1,
+    "rdvprog.r8": 1,
+    "rdvprog.r9": 1,
+    "rdvss.r0": 1,
+    "rdvss.r1": 1,
+    "rdvss.r10": 1,
+    "rdvss.r11": 1,
+    "rdvss.r12": 1,
+    "rdvss.r13": 1,
+    "rdvss.r14": 1,
+    "rdvss.r15": 1,
+    "rdvss.r16": 1,
+    "rdvss.r17": 1,
+    "rdvss.r18": 1,
+    "rdvss.r19": 1,
+    "rdvss.r2": 1,
+    "rdvss.r20": 1,
+    "rdvss.r21": 1,
+    "rdvss.r22": 1,
+    "rdvss.r23": 1,
+    "rdvss.r24": 1,
+    "rdvss.r25": 1,
+    "rdvss.r26": 1,
+    "rdvss.r27": 1,
+    "rdvss.r28": 1,
+    "rdvss.r29": 1,
+    "rdvss.r3": 1,
+    "rdvss.r30": 1,
+    "rdvss.r31": 1,
+    "rdvss.r4": 1,
+    "rdvss.r5": 1,
+    "rdvss.r6": 1,
+    "rdvss.r7": 1,
+    "rdvss.r8": 1,
+    "rdvss.r9": 1,
+    "sd": 45,
+    "ss": 60,
+    "vprog": 1,
+    "vss": 1
+   },
+   "local_taps_um": {
+    "column_driver": {
+     "vprog": [
+      [
+       10.155,
+       -16.03
+      ],
+      [
+       145.295,
+       -16.03
+      ],
+      [
+       280.435,
+       -16.03
+      ],
+      [
+       415.575,
+       -16.03
+      ],
+      [
+       550.715,
+       -16.03
+      ],
+      [
+       685.855,
+       -16.03
+      ],
+      [
+       820.995,
+       -16.03
+      ],
+      [
+       956.135,
+       -16.03
+      ]
+     ],
+     "vss": [
+      [
+       10.23,
+       -28.03
+      ],
+      [
+       145.37,
+       -28.03
+      ],
+      [
+       280.51,
+       -28.03
+      ],
+      [
+       415.65,
+       -28.03
+      ],
+      [
+       550.79,
+       -28.03
+      ],
+      [
+       685.93,
+       -28.03
+      ],
+      [
+       821.07,
+       -28.03
+      ],
+      [
+       956.21,
+       -28.03
+      ]
+     ]
+    },
+    "row_driver": {
+     "vprog": [
+      [
+       -10.815,
+       14.08
+      ],
+      [
+       -10.815,
+       36.0
+      ],
+      [
+       -10.815,
+       57.92
+      ],
+      [
+       -10.815,
+       79.84
+      ],
+      [
+       -10.815,
+       101.76
+      ],
+      [
+       -10.815,
+       123.68
+      ],
+      [
+       -10.815,
+       145.6
+      ],
+      [
+       -10.815,
+       167.52
+      ],
+      [
+       -10.815,
+       189.44
+      ],
+      [
+       -10.815,
+       211.36
+      ],
+      [
+       -10.815,
+       233.28
+      ],
+      [
+       -10.815,
+       255.2
+      ],
+      [
+       -10.815,
+       277.12
+      ],
+      [
+       -10.815,
+       299.04
+      ],
+      [
+       -10.815,
+       320.96
+      ],
+      [
+       -10.815,
+       342.88
+      ],
+      [
+       -10.815,
+       364.8
+      ],
+      [
+       -10.815,
+       386.72
+      ],
+      [
+       -10.815,
+       408.64
+      ],
+      [
+       -10.815,
+       430.56
+      ],
+      [
+       -10.815,
+       452.48
+      ],
+      [
+       -10.815,
+       474.4
+      ],
+      [
+       -10.815,
+       496.32
+      ],
+      [
+       -10.815,
+       518.24
+      ],
+      [
+       -10.815,
+       540.16
+      ],
+      [
+       -10.815,
+       562.08
+      ],
+      [
+       -10.815,
+       584.0
+      ],
+      [
+       -10.815,
+       605.92
+      ],
+      [
+       -10.815,
+       627.84
+      ],
+      [
+       -10.815,
+       649.76
+      ],
+      [
+       -10.815,
+       671.68
+      ],
+      [
+       -10.815,
+       693.6
+      ]
+     ],
+     "vss": [
+      [
+       -10.74,
+       2.08
+      ],
+      [
+       -10.74,
+       24.0
+      ],
+      [
+       -10.74,
+       45.92
+      ],
+      [
+       -10.74,
+       67.84
+      ],
+      [
+       -10.74,
+       89.76
+      ],
+      [
+       -10.74,
+       111.68
+      ],
+      [
+       -10.74,
+       133.6
+      ],
+      [
+       -10.74,
+       155.52
+      ],
+      [
+       -10.74,
+       177.44
+      ],
+      [
+       -10.74,
+       199.36
+      ],
+      [
+       -10.74,
+       221.28
+      ],
+      [
+       -10.74,
+       243.2
+      ],
+      [
+       -10.74,
+       265.12
+      ],
+      [
+       -10.74,
+       287.04
+      ],
+      [
+       -10.74,
+       308.96
+      ],
+      [
+       -10.74,
+       330.88
+      ],
+      [
+       -10.74,
+       352.8
+      ],
+      [
+       -10.74,
+       374.72
+      ],
+      [
+       -10.74,
+       396.64
+      ],
+      [
+       -10.74,
+       418.56
+      ],
+      [
+       -10.74,
+       440.48
+      ],
+      [
+       -10.74,
+       462.4
+      ],
+      [
+       -10.74,
+       484.32
+      ],
+      [
+       -10.74,
+       506.24
+      ],
+      [
+       -10.74,
+       528.16
+      ],
+      [
+       -10.74,
+       550.08
+      ],
+      [
+       -10.74,
+       572.0
+      ],
+      [
+       -10.74,
+       593.92
+      ],
+      [
+       -10.74,
+       615.84
+      ],
+      [
+       -10.74,
+       637.76
+      ],
+      [
+       -10.74,
+       659.68
+      ],
+      [
+       -10.74,
+       681.6
+      ]
+     ]
+    }
+   }
+  },
+  "body_connections": {
+   "source": "each program PMOS body on its own extracted source group and the select NMOS body on its extracted source group",
+   "rail": "each program PMOS body on the external VPROG pin and the select NMOS body on the external VSS pin"
+  },
+  "driver_supply_model": {
+   "binding": "local_tap_driver_supplies",
+   "status": "incomplete_against_10_ma_with_local_driver_supplies",
+   "binding_group": null,
+   "binding_case": null,
+   "local_supply_nodes_v": {},
+   "margin_ua_vs_10_ma": null,
+   "shortfall_ua_vs_10_ma": null,
+   "minimum_with_local_supplies_ma": {
+    "binding_case": null,
+    "all_address_sweep": null,
+    "worst_address_135_point_grid": null
+   },
+   "ideal_supply_note": "external_pin_driver_supplies is a control that bypasses the shared rails.",
+   "tracking": "https://github.com/2AMLogic/gf180-efuse-otp/issues/407",
+   "nominal_corner_ma": {
+    "external_pin_driver_supplies": {},
+    "local_tap_driver_supplies": {}
+   },
+   "high_corner_ma": {
+    "external_pin_driver_supplies": {},
+    "local_tap_driver_supplies": {}
+   }
+  },
+  "coverage": {
+   "nom_source": {
+    "all_address_sweep": "not run",
+    "worst_address_135_point_grid": "not run"
+   },
+   "nom_rail": {
+    "all_address_sweep": "not run",
+    "worst_address_135_point_grid": "not run"
+   },
+   "high_source": {
+    "all_address_sweep": "not run",
+    "worst_address_135_point_grid": "not run"
+   },
+   "high_rail": {
+    "all_address_sweep": "not run",
+    "worst_address_135_point_grid": "not run"
+   }
+  },
+  "missing_units": [
+   "all_nom_source_c0/worker ngspice startup does not match the pinned settings",
+   "all_nom_source_c1/worker ngspice startup does not match the pinned settings",
+   "all_nom_source_c2/worker ngspice startup does not match the pinned settings",
+   "all_nom_source_c3/worker ngspice startup does not match the pinned settings",
+   "all/all.decks.part01.request.json: unreadable member report",
+   "all_nom_source_c4",
+   "all_nom_source_c5",
+   "all_nom_source_c6",
+   "all_nom_source_c7",
+   "all/all.decks.part02.request.json: unreadable member report",
+   "all_nom_rail_c0",
+   "all_nom_rail_c1",
+   "all_nom_rail_c2",
+   "all_nom_rail_c3",
+   "all_nom_rail_c4/worker ngspice startup does not match the pinned settings",
+   "all_nom_rail_c5/worker ngspice startup does not match the pinned settings",
+   "all_nom_rail_c6/worker ngspice startup does not match the pinned settings",
+   "all_nom_rail_c7/worker ngspice startup does not match the pinned settings",
+   "all/all.decks.part04.request.json: unreadable member report",
+   "all_high_source_c0",
+   "all_high_source_c1",
+   "all_high_source_c2",
+   "all_high_source_c3",
+   "all/all.decks.part05.request.json: unreadable member report",
+   "all_high_source_c4",
+   "all_high_source_c5",
+   "all_high_source_c6",
+   "all_high_source_c7",
+   "all/all.decks.part06.request.json: unreadable member report",
+   "all_high_rail_c0",
+   "all_high_rail_c1",
+   "all_high_rail_c2",
+   "all_high_rail_c3",
+   "all/all.decks.part07.request.json: unreadable member report",
+   "all_high_rail_c4",
+   "all_high_rail_c5",
+   "all_high_rail_c6",
+   "all_high_rail_c7",
+   "controls/controls.decks.part00.request.json: unreadable member report",
+   "controls",
+   "schematic20",
+   "survey/missing batch-set envelope",
+   "survey/klt exited 143",
+   "controls/nom_source_local: missing or invalid i_nom_source_local, v_fi_nom_source_local, v_fo_nom_source_local, v_wl_nom_source_local, v_col_sel_nom_source_local, v_rdvprog_nom_source_local, v_rdvs_nom_source_local, v_cdvprog_nom_source_local, v_cdvs_nom_source_local",
+   "controls/nom_source_ideal: missing or invalid i_nom_source_ideal, v_fi_nom_source_ideal, v_fo_nom_source_ideal, v_wl_nom_source_ideal, v_col_sel_nom_source_ideal, v_rdvprog_nom_source_ideal, v_rdvs_nom_source_ideal, v_cdvprog_nom_source_ideal, v_cdvs_nom_source_ideal",
+   "controls/nom_source_local_w4: missing or invalid i_nom_source_local_w4, v_fi_nom_source_local_w4, v_fo_nom_source_local_w4, v_wl_nom_source_local_w4, v_col_sel_nom_source_local_w4, v_rdvprog_nom_source_local_w4, v_rdvs_nom_source_local_w4, v_cdvprog_nom_source_local_w4, v_cdvs_nom_source_local_w4",
+   "controls/nom_rail_local: missing or invalid i_nom_rail_local, v_fi_nom_rail_local, v_fo_nom_rail_local, v_wl_nom_rail_local, v_col_sel_nom_rail_local, v_rdvprog_nom_rail_local, v_rdvs_nom_rail_local, v_cdvprog_nom_rail_local, v_cdvs_nom_rail_local",
+   "controls/nom_rail_ideal: missing or invalid i_nom_rail_ideal, v_fi_nom_rail_ideal, v_fo_nom_rail_ideal, v_wl_nom_rail_ideal, v_col_sel_nom_rail_ideal, v_rdvprog_nom_rail_ideal, v_rdvs_nom_rail_ideal, v_cdvprog_nom_rail_ideal, v_cdvs_nom_rail_ideal",
+   "controls/nom_rail_local_w4: missing or invalid i_nom_rail_local_w4, v_fi_nom_rail_local_w4, v_fo_nom_rail_local_w4, v_wl_nom_rail_local_w4, v_col_sel_nom_rail_local_w4, v_rdvprog_nom_rail_local_w4, v_rdvs_nom_rail_local_w4, v_cdvprog_nom_rail_local_w4, v_cdvs_nom_rail_local_w4",
+   "controls/high_source_local: missing or invalid i_high_source_local, v_fi_high_source_local, v_fo_high_source_local, v_wl_high_source_local, v_col_sel_high_source_local, v_rdvprog_high_source_local, v_rdvs_high_source_local, v_cdvprog_high_source_local, v_cdvs_high_source_local",
+   "controls/high_source_ideal: missing or invalid i_high_source_ideal, v_fi_high_source_ideal, v_fo_high_source_ideal, v_wl_high_source_ideal, v_col_sel_high_source_ideal, v_rdvprog_high_source_ideal, v_rdvs_high_source_ideal, v_cdvprog_high_source_ideal, v_cdvs_high_source_ideal",
+   "controls/high_source_local_w4: missing or invalid i_high_source_local_w4, v_fi_high_source_local_w4, v_fo_high_source_local_w4, v_wl_high_source_local_w4, v_col_sel_high_source_local_w4, v_rdvprog_high_source_local_w4, v_rdvs_high_source_local_w4, v_cdvprog_high_source_local_w4, v_cdvs_high_source_local_w4",
+   "controls/high_rail_local: missing or invalid i_high_rail_local, v_fi_high_rail_local, v_fo_high_rail_local, v_wl_high_rail_local, v_col_sel_high_rail_local, v_rdvprog_high_rail_local, v_rdvs_high_rail_local, v_cdvprog_high_rail_local, v_cdvs_high_rail_local",
+   "controls/high_rail_ideal: missing or invalid i_high_rail_ideal, v_fi_high_rail_ideal, v_fo_high_rail_ideal, v_wl_high_rail_ideal, v_col_sel_high_rail_ideal, v_rdvprog_high_rail_ideal, v_rdvs_high_rail_ideal, v_cdvprog_high_rail_ideal, v_cdvs_high_rail_ideal",
+   "controls/high_rail_local_w4: missing or invalid i_high_rail_local_w4, v_fi_high_rail_local_w4, v_fo_high_rail_local_w4, v_wl_high_rail_local_w4, v_col_sel_high_rail_local_w4, v_rdvprog_high_rail_local_w4, v_rdvs_high_rail_local_w4, v_cdvprog_high_rail_local_w4, v_cdvs_high_rail_local_w4",
+   "schematic20/route20: missing or invalid i_route20, v_fi_route20, v_fo_route20, v_wl_route20, v_col_sel_route20"
+  ],
+  "complete": false,
+  "worst_case": null,
+  "results": {
+   "nom": {
+    "effective_branch_ohm": {
+     "fi+mdd0+mdd1+mdd2": 8.049854,
+     "fo+sd": 4.228446,
+     "vprog+mds0+mds1+mds2": 6.363297,
+     "vss+ss": 6.043519
+    },
+    "reduced_edge_ohm": {
+     "cdvprog rdvprog": 11505.439971,
+     "cdvss rdvss": 1201.022756,
+     "fi mdd0": 19.524849,
+     "fi mdd1": 25.546374,
+     "fi mdd2": 29.529392,
+     "fo sd": 4.228446,
+     "mdd0 mdd1": 4.47766,
+     "mdd0 mdd2": 5.160662,
+     "mdd1 mdd2": 4.329535,
+     "mds0 cdvprog": 70.965918,
+     "mds0 mds1": 4.355566,
+     "mds0 mds2": 5.91886,
+     "mds0 rdvprog": 502.654784,
+     "mds1 cdvprog": 93.299211,
+     "mds1 mds2": 4.409868,
+     "mds1 rdvprog": 447.171913,
+     "mds2 cdvprog": 121.788699,
+     "mds2 rdvprog": 609.84617,
+     "ss cdvss": 23.003262,
+     "ss rdvss": 310.155227,
+     "vprog cdvprog": 447.265691,
+     "vprog mds0": 19.540343,
+     "vprog mds1": 17.383486,
+     "vprog mds2": 23.707331,
+     "vprog rdvprog": 71.142349,
+     "vss cdvss": 27.132829,
+     "vss rdvss": 61.545814,
+     "vss ss": 7.00678
+    },
+    "by_body_connection": {},
+    "all_address_extracted_section_ohm_range": {
+     "fi+mdd0+mdd1+mdd2": [
+      5.319405,
+      8.038731
+     ],
+     "fo+sd": [
+      3.957454,
+      4.141782
+     ],
+     "vprog+mds0+mds1+mds2": [
+      2.32894,
+      6.321528
+     ],
+     "vss+ss": [
+      2.626153,
+      5.952354
+     ]
+    }
+   },
+   "high": {
+    "effective_branch_ohm": {
+     "fi+mdd0+mdd1+mdd2": 15.661638,
+     "fo+sd": 8.42256,
+     "vprog+mds0+mds1+mds2": 11.660964,
+     "vss+ss": 10.681313
+    },
+    "reduced_edge_ohm": {
+     "cdvprog rdvprog": 10682.59512,
+     "cdvss rdvss": 1799.756845,
+     "fi mdd0": 42.719926,
+     "fi mdd1": 48.039963,
+     "fi mdd2": 50.95282,
+     "fo sd": 8.42256,
+     "mdd0 mdd1": 13.204017,
+     "mdd0 mdd2": 13.985499,
+     "mdd1 mdd2": 12.932387,
+     "mds0 cdvprog": 192.829209,
+     "mds0 mds1": 13.529888,
+     "mds0 mds2": 15.368179,
+     "mds0 rdvprog": 613.017652,
+     "mds1 cdvprog": 216.639921,
+     "mds1 mds2": 13.544771,
+     "mds1 rdvprog": 586.352326,
+     "mds2 cdvprog": 237.64121,
+     "mds2 rdvprog": 667.414886,
+     "ss cdvss": 55.115677,
+     "ss rdvss": 319.328834,
+     "vprog cdvprog": 632.595714,
+     "vprog mds0": 36.301323,
+     "vprog mds1": 34.722272,
+     "vprog mds2": 39.522587,
+     "vprog rdvprog": 168.013564,
+     "vss cdvss": 67.698296,
+     "vss rdvss": 136.69711,
+     "vss ss": 12.011528
+    },
+    "by_body_connection": {},
+    "all_address_extracted_section_ohm_range": {
+     "fi+mdd0+mdd1+mdd2": [
+      12.318854,
+      15.648044
+     ],
+     "fo+sd": [
+      8.09998,
+      8.313243
+     ],
+     "vprog+mds0+mds1+mds2": [
+      6.827501,
+      11.611307
+     ],
+     "vss+ss": [
+      6.744468,
+      10.563727
+     ]
+    }
+   }
+  },
+  "controls": {
+   "address": {
+    "row": 31,
+    "logical_bit": 0,
+    "physical_column": 7
+   },
+   "schematic_20ohm_route_ma": null,
+   "schematic_record_ma": 10.8722,
+   "undersized_4um_select_local_supplies_ma": {},
+   "driver_supply_effect_ma": {}
+  },
+  "submission_exit_codes": {
+   "survey": 143
+  },
+  "extraction_all_address": {
+   "mesh_cell_um": 1.0,
+   "nodes": 605131
+  }
+ }
+}
