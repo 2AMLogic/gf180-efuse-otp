@@ -32,10 +32,11 @@ Causes, each with the issue that owns it. Issue and label state is in
 `WORK_PLAN.md`.
 
 - **What follows the LVS-matched array**: `klt pex` over the analog benches,
-  7.analog (#61), and the extracted program-current measurement (#407).
-- **Analog generator on a newer `klt`** (`layout/regen-gds.sh` stays on
-  0.9.2, #581). From 0.10.x the generated 6 V devices and short resistors are
-  drawn larger than the hand routers' floorplan allows.
+  7.analog (#61), and the extracted program-current measurement (#407). The
+  array was re-routed at the signoff pin (#581; column pitch 135.14 µm), and
+  the routed current has no measurement on that stream: the previous
+  stream's is kept as historical
+  (`layout/program-current.40f7f4cd.json`), so #407 measures this one.
 
 ## Not planned
 

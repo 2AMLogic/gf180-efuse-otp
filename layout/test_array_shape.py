@@ -27,7 +27,8 @@ import klayout.db as kdb  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 BIT_W, BIT_H = 23.845, 16.27  # the committed efuse_bitcell's size (spec/demo-variant.md)
 BIT_BOTTOM = -1.35  # its bl lane's south end (route_array.BC_BL_LANE_Y0), below the rails
-PITCH_X = 135.71  # the committed column pitch
+PITCH_X = 135.14  # the committed column pitch (#581: the routers floorplan on the extent
+                  # without the layers klt gen sizes to the deck, Builder.OVERHANG_LAYERS)
 
 
 def _bitcell(b):
@@ -67,7 +68,9 @@ class ArrayRowCellShape(unittest.TestCase):
         self.assertEqual(sorted(round(p.bbox().bottom * DBU_UM, 3) for p in rails.each()),
                          sorted([ROW_WL_RAIL_Y[0], ROW_VSS_RAIL_Y[0]]))
         # the rails lie inside the bitcells' extent, so the row is as tall as a bitcell
-        self.assertEqual(b.size(row), ((cols - 1) * PITCH_X + BIT_W, BIT_H))
+        w, h = b.size(row)
+        self.assertAlmostEqual(w, (cols - 1) * PITCH_X + BIT_W, places=6)
+        self.assertAlmostEqual(h, BIT_H, places=6)
 
     def test_row_cell_two_columns(self):
         self._check(2)
@@ -78,7 +81,7 @@ class ArrayRowCellShape(unittest.TestCase):
     def test_row_cell_eight_columns_is_the_committed_row_size(self):
         _, row = self._row(8)
         bb = row.bbox()
-        self.assertAlmostEqual(bb.width() * DBU_UM, 973.815, places=3)
+        self.assertAlmostEqual(bb.width() * DBU_UM, 969.825, places=3)
         self.assertAlmostEqual(bb.height() * DBU_UM, 16.27, places=3)
 
 

@@ -44,7 +44,7 @@ under pad").
 | `layout/cup_census.py` | The CUP census: traces the `cup` deck's markers to the foundry bond pads and seals the census (`--write`), re-derives every record from the stream and reads the count and digest against the pin (`--check`, CI), and proves each gate fails alone (`--negative-control`, CI) |
 | `layout/wafer-space/` | Vendored wafer.space assets at the pinned template and precheck revisions: the golden 37/0 mask and the four CoB ID/marker cells, SHA-256 pinned in the pin map |
 | `layout/die_top.gds` | Top-level GDSII stream (`die_top`, `0.001 µm` DBU, `0,0 → 1936,2531 µm`) |
-| `layout/die_top.gds.sha256` | Sealed die with ID cells and die fill, SHA-256 `41975cb2c4ab143638f69d81b92896177e77723a3af59d7adafa84a44f7859c4` |
+| `layout/die_top.gds.sha256` | Sealed die with ID cells and die fill, SHA-256 `fc6d3844ec736daa346bdece8fba6186f3da992e0fe21efdb9f0b45be8edb318` |
 | `layout/die_top.report.json` | Placement, seal ring, ID-cell boxes, pad-mask XOR, probed ports by net and metal layer, measured program-trunk sections, and die-fill shape counts and layer densities |
 | `layout/die_top.spice` | Populated die-level reference: all 425 instances of `die_top` (423 ring cells, the controller, the array) as pin-only black boxes, wired as the pin map intends (§ 5) |
 | `layout/drc-die-top.native.report.json` | Native PDK `gf180mcu.drc` (`decks=all,-density,-antenna,-cup`), `clean_partial` with 0 violations (skips only the unselected decks), 27 `EF.*` rules checked. `cup` is left out as the wafer.space precheck leaves it out: the stock `gf180mcu_fd_io` bond pad is non-CUP and the DRM's `CUP.*` rules need active circuits under the pad. The deck runs alone, into the census two rows below |
@@ -64,7 +64,7 @@ under pad").
 - **Seal ring:** the pinned PDK's own generator fills the 16 µm band inside the `26.0 µm` perimeter margin (`PAD_EDGE_SPACING = 26`), which is also the `GR.2` keep-out (10 µm) from its marker. See "Seal ring, CoB ID cells and die fill" below.
 - **Pad ring (`gf180mcu_fd_io`):** 4 corner cells (`gf180mcu_fd_io__cor`, `355 × 355 µm`) + 56 pads (`75 × 350 µm`: 11 South, 17 East, 11 North, 17 West) + 2 breakers + 361 abutted ring fillers (`fill10`, `fill5`, `fill1`, `fillnc`) closing every corner-to-pad and pad-to-pad span to `0.1 µm` using LibreLane's `pad_cfg.tcl` placement (`start_h = 410.5 µm`, `pitch_h = 104.0 µm`; `start_v = 412.0 µm`, `pitch_v = 102.0 µm`). All 56 bondpad openings on layer `(37/0)` match `wafer-space/gf180mcu-precheck`'s `mask_0p5x0p5.gds` with `XOR = 0`.
 - **Core placement (`CORE_AREA = [442, 442, 1494, 2089] µm`):**
-  - `efuse_otp_array` placed at origin `(820.0, 1360.0) µm` → bbox `(799.11, 1238.00) → (1089.42, 1401.84) µm` (`290.31 × 163.84 µm`).
+  - `efuse_otp_array` placed at origin `(820.0, 1360.0) µm` → bbox `(799.14, 1238.00) → (1088.36, 1401.84) µm` (`289.22 × 163.84 µm`).
   - `efuse_otp_ctrl` placed at origin `(880.0, 1060.0) µm` → bbox `(880.00, 1060.00) → (996.55, 1176.55) µm` (`116.55 × 116.55 µm`), leaving a `61.45 µm` routing channel between the controller's north-edge signal pins and the array's south-edge pins and `> 350 µm` clearance to every `CORE_AREA` boundary.
 - **Hierarchy hygiene:** Both `layout/variant-2x2/efuse_otp_array.gds` and `layout/variant-2x2/efuse_otp_ctrl.gds` define a subcell named `density_fill`. `layout/gen_die_top.py` renames them to `efuse_otp_array__density_fill` and `efuse_otp_ctrl__density_fill` during import so neither partition's dummy metal merges into the other (un-disambiguated import causes controller fill to overlap `PLFUSE` and violate `EF.18`/`EF.19`).
 
@@ -221,7 +221,7 @@ The width check merges the streamed trunk with the placed array's Metal4 program
 
 ## 5. Top-level DRC and LVS results (and `klayout-tools` findings)
 
-Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every report in this section names the same stream, `layout/die_top.gds` SHA-256 `41975cb2…`, and `layout/die-top.sh --check` fails if the input digest any of them records is another. `scripts/ci/check_report_inputs.py` gates the same digest in CI.
+Layout DRC and LVS read geometry. They have no PVT corner and claim none. Every report in this section names the same stream, `layout/die_top.gds` SHA-256 `fc6d3844…`, and `layout/die-top.sh --check` fails if the input digest any of them records is another. `scripts/ci/check_report_inputs.py` gates the same digest in CI.
 
 | Check | Producer | Report | Verdict | Notes |
 |---|---|---|---|---|
@@ -323,7 +323,7 @@ Expanded through the placements, the 435 markers are 4,872 notches under the pad
 
 **The 261 markers in `die_top`** are the `Metal2` slots of the nine supply pads, 29 per placed pad. Each record names its pad and placement (for example `gf180mcu_fd_io__dvdd` at `r0 722500,26000`, the South[3] `vdd33` pad) and passes 1 and 2 like every other marker. The cell a marker is reported in is the deck's attribution, and that depends on the context the die gives each instance. Step 10 shows it: on a copy of the die without `die_top`'s own shapes the same deck reports **232** markers and none in `die_top`, `Metal2` once per pad cell type (`gf180mcu_fd_io__dvdd` and `gf180mcu_fd_io__dvss` included), over the same 4,872 placed notches. `die_top` draws no `CUP.3` slot of its own; its shapes only move where the supply pads' slots are reported.
 
-**The pin.** The census carries a SHA-256 over its canonical marker list (one line per marker, sorted by rule and cell, then by the integer left, bottom, right and top coordinates in dbu), and `layout/cup_census.py` pins count and digest per die, keyed by the stream's SHA-256: 435 and `sha256:a60b79b137b1038851185c5388e6679c380be6695942c521df9a582cc65b4997` for `a3875415…`. CI fails when:
+**The pin.** The census carries a SHA-256 over its canonical marker list (one line per marker, sorted by rule and cell, then by the integer left, bottom, right and top coordinates in dbu), and `layout/cup_census.py` pins count and digest per die, keyed by the stream's SHA-256: 435 and `sha256:a60b79b137b1038851185c5388e6679c380be6695942c521df9a582cc65b4997` for `fc6d3844…` (re-pinned when #581 re-routed the array: the pads did not move, so count and digest are those of the `41975cb2…` die). CI fails when:
 
 - the census's GDS digest differs from `layout/die_top.gds.sha256` or from the stream (`scripts/ci/check_report_inputs.py` gates the same digest);
 - a marker lies outside a `Bondpad_5LM` bond opening, or its slot is not drawn by that cell alone;
@@ -379,7 +379,7 @@ python3 scripts/klayout/generate_id.py "$GDS" id.gds --id FEEDFACE --cob True
 klayout -b -zz -r scripts/klayout/zero_area.drc -rd input="$GDS" -rd topcell=die_top -rd report=zero-area.lyrdb
 ```
 
-**These precheck-script results are for the `a3875415…` stream.** The die was rebuilt under klayout-tools 0.10.10 (#577, new controller netlist and placement, `41975cb2…`) and those upstream scripts were not re-run on it. The rows below that rest on them (`check_top.py`, `check_size.py`, `generate_id.py`, `zero_area.drc`) carry over from the earlier stream; DRC, antenna, density, the pad-mask XOR at build and LVS were re-run on the new one.
+**These precheck-script results are for the `a3875415…` stream.** The die was rebuilt under klayout-tools 0.10.10 (#577, new controller netlist and placement, `41975cb2…`) and again with the array re-routed at the same pin (#581, `fc6d3844…`) and those upstream scripts were not re-run on it. The rows below that rest on them (`check_top.py`, `check_size.py`, `generate_id.py`, `zero_area.drc`) carry over from the earlier stream; DRC, antenna, density, the pad-mask XOR at build and LVS were re-run on the new one.
 
 | Requirement | Status | Evidence |
 |---|---|---|

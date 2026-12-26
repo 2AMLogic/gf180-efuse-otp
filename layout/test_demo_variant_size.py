@@ -323,8 +323,10 @@ class CommittedReportsTest(unittest.TestCase):
         v = dvs.size_variant(2, 2, base, m)
         self.assertEqual(v["controller"], "measured")
         self.assertEqual(v["arrangement"], "beside")
-        self.assertEqual([round(x, 2) for x in v["block_um"]], [406.86, 163.84])
-        self.assertEqual(round(v["block_um2"] / 1e6, 4), 0.0667)
+        # the committed 32 x 8 outline scales to the committed 135.14 um column
+        # pitch (#581): 289.22 um of array beside the 116.55 um controller
+        self.assertEqual([round(x, 2) for x in v["block_um"]], [405.77, 163.84])
+        self.assertEqual(round(v["block_um2"] / 1e6, 4), 0.0665)
         self.assertEqual(round(100 * v["slot"]["occupancy"], 1), 3.8)
         self.assertEqual(v["controller_utilization_pct"], 38.1783)
 

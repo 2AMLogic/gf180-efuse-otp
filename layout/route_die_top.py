@@ -332,11 +332,16 @@ def program_sections(top, pinmap):
 
 # Access existing array conductors away from the dense M1 device metal.
 # Coordinates are LOCAL to efuse_otp_array. The checker probes its M1 pins.
+# The two col_sel taps sit on the centre of the column's 0.30 um col_sel
+# Metal3 lane, 36.28 um east of the column origin and one column pitch
+# (135.14 um) further: the pitch and lane the array is routed at (#581 moved
+# them from 135.71 and 36.31). route_array_pin refuses a tap that is not
+# wholly on the array's metal.
 ARRAY_ACCESS = {
     "row_sel[0]": (3, -17.22, 9),
     "row_sel[1]": (3, -17.22, 31),
-    "col_sel[0]": (3, 172.02, -22),
-    "col_sel[1]": (3, 36.31, -22),
+    "col_sel[0]": (3, 171.42, -22),
+    "col_sel[1]": (3, 36.28, -22),
     "prog_strobe": (4, 87, -15),
     "sense_en": (4, 94, -18),
     "sense_out": (3, 138.21, -54),
@@ -374,11 +379,29 @@ def route_pad(w, pad, ports, ring, track, channel_y):
     return lane
 
 
+VIA_CUT_UM = 0.26  # the deck's fixed via3 square (gf180mcu 7.14)
+
+
+def require_metal_under(array, level, lx, ly, name):
+    """Refuse an access whose via would hang off the array conductor it lands
+    on. ARRAY_ACCESS states the array as routed; when a re-route moves a lane
+    (#581: the col_sel lanes stepped 0.03 um west) a via on the old coordinate
+    leaves the lane, and the deck reports that far downstream as a via-rule
+    marker naming no cause."""
+    ly_dbu = array.cell.layout().dbu
+    half = VIA_CUT_UM / 2
+    need = kdb.Region(kdb.DBox(lx - half, ly - half, lx + half, ly + half).to_itype(ly_dbu))
+    metal = kdb.Region(array.cell.begin_shapes_rec(array.cell.layout().layer(METAL[level], 0))).merged()
+    if (need - metal).count():
+        raise ValueError(f"{name}: access at ({lx}, {ly}) is not wholly on efuse_otp_array Metal{level}")
+
+
 def route_array_pin(w, array, name, channel_y):
     """Escape an array pin to its Metal4 channel track via Metal5."""
     level, lx, ly = ARRAY_ACCESS[name]
     tr = array.dtrans
     tap = tr * kdb.DPoint(lx, ly)
+    require_metal_under(array, level, lx, ly, name)
     w.stack(level, 5, tap.x, tap.y, existing_low=True)
     x = tap.x
     if name == "row_sel[1]":

@@ -160,6 +160,133 @@ class ExportMacroViewsTest(unittest.TestCase):
                     td_path / "out",
                 )
 
+    def test_wrong_pitch_in_individual_references_refused_in_macro_package(self):
+        # Preserve the stream's original routing and instance count, but
+        # replace the affected array with individual, wrongly spaced SREFs.
+        for name, dx, dy in (("efuse_row", 0, 500), ("efuse_coldrv", 570, 0)):
+            with self.subTest(cell=name), tempfile.TemporaryDirectory() as td:
+                ly = kdb.Layout()
+                ly.read(str(ROOT / "layout" / "variant-8x8" / "efuse_otp_array.gds"))
+                top = ly.cell(emv.MACRO)
+                ref = next(i for i in top.each_inst() if i.cell.name == name)
+                cell_index = ref.cell_index
+                transforms = list(ref.cell_inst.each_trans())
+                ref.delete()
+                for n, trans in enumerate(transforms):
+                    trans.disp = trans.disp + kdb.Vector(n * dx, n * dy)
+                    top.insert(kdb.CellInstArray(cell_index, trans))
+                bad_gds = Path(td) / "bad.gds"
+                ly.write(str(bad_gds))
+
+                # Ensure the fixture really contains eight SREFs after the
+                # GDS round trip performed by the packager.
+                streamed = kdb.Layout()
+                streamed.read(str(bad_gds))
+                refs = [i for i in streamed.cell(emv.MACRO).each_inst() if i.cell.name == name]
+                self.assertEqual(len(refs), 8)
+                self.assertTrue(all(not i.is_regular_array() for i in refs))
+                out = Path(td) / "out"
+                with self.assertRaisesRegex(ValueError, f"{name} has unexpected instance displacement"):
+                    emv.build_macro_package(
+                        bad_gds,
+                        ROOT / "design" / "variant-8x8" / "efuse_otp_array.spice",
+                        out,
+                    )
+                self.assertEqual(list(out.iterdir()), [])
+
+
+class CheckPitches(unittest.TestCase):
+    """The collar is drawn at STEP_X_UM / STEP_Y_UM, the pitches the stream
+    arrays its column drivers and bit rows at (#581 moved the column pitch).
+    The guard checks physical instance counts and signed displacements."""
+
+    def _top(self, pitch_x_um, pitch_y_um, cols, rows):
+        self.ly = ly = kdb.Layout()  # on the case: a Cell does not keep its Layout alive
+        ly.dbu = 0.001
+        top = ly.create_cell(emv.MACRO)
+        drv, row = ly.create_cell("efuse_coldrv"), ly.create_cell("efuse_row")
+        top.insert(kdb.CellInstArray(drv.cell_index(), kdb.Trans(), kdb.Vector(),
+                                     kdb.Vector(round(pitch_x_um / ly.dbu), 0), 1, cols))
+        top.insert(kdb.CellInstArray(row.cell_index(), kdb.Trans(),
+                                     kdb.Vector(0, round(pitch_y_um / ly.dbu)), kdb.Vector(), rows, 1))
+        return top
+
+    def test_the_stated_pitches_pass(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=8, rows=32)
+        emv.check_pitches(top, rows=32, cols=8)
+
+    def test_another_column_pitch_is_refused(self):
+        top = self._top(emv.STEP_X_UM + 0.57, emv.STEP_Y_UM, cols=2, rows=2)
+        with self.assertRaisesRegex(ValueError, "efuse_coldrv has unexpected instance displacement"):
+            emv.check_pitches(top, rows=2, cols=2)
+
+    def test_another_row_pitch_is_refused(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM + 0.5, cols=2, rows=8)
+        with self.assertRaisesRegex(ValueError, "efuse_row has unexpected instance displacement"):
+            emv.check_pitches(top, rows=8, cols=2)
+
+    def test_a_single_row_or_column_carries_no_pitch(self):
+        top = self._top(emv.STEP_X_UM + 0.57, emv.STEP_Y_UM + 0.5, cols=1, rows=1)
+        emv.check_pitches(top, rows=1, cols=1)
+
+    def test_instance_counts_must_match_spice_even_for_single_dimensions(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=2, rows=2)
+        with self.assertRaisesRegex(ValueError, "efuse_coldrv has 2 physical instances, expected 1"):
+            emv.check_pitches(top, rows=2, cols=1)
+        with self.assertRaisesRegex(ValueError, "efuse_row has 2 physical instances, expected 3"):
+            emv.check_pitches(top, rows=3, cols=2)
+        next(i for i in top.each_inst() if i.cell.name == "efuse_row").delete()
+        with self.assertRaisesRegex(ValueError, "efuse_row has 0 physical instances, expected 1"):
+            emv.check_pitches(top, rows=1, cols=2)
+
+    def test_pitch_along_wrong_axis_is_refused(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=2, rows=2)
+        row = next(i for i in top.each_inst() if i.cell.name == "efuse_row")
+        row.a = kdb.Vector(round(emv.STEP_Y_UM / top.layout().dbu), 0)
+        with self.assertRaisesRegex(ValueError, "efuse_row has unexpected instance displacement"):
+            emv.check_pitches(top, rows=2, cols=2)
+
+    def test_individual_references_at_stated_pitch_pass(self):
+        top = self._top(emv.STEP_X_UM, emv.STEP_Y_UM, cols=2, rows=8)
+        for ref in list(top.each_inst()):
+            cell_index = ref.cell_index
+            transforms = list(ref.cell_inst.each_trans())
+            ref.delete()
+            for trans in reversed(transforms):
+                top.insert(kdb.CellInstArray(cell_index, trans))
+        emv.check_pitches(top, rows=8, cols=2)
+
+        # Duplicate one origin while retaining eight physical row instances.
+        row_refs = [i for i in top.each_inst() if i.cell.name == "efuse_row"]
+        row_refs[0].trans = row_refs[1].trans
+        with self.assertRaisesRegex(ValueError, "efuse_row has unexpected instance displacement"):
+            emv.check_pitches(top, rows=8, cols=2)
+
+
+class RequireMetalUnder(unittest.TestCase):
+    """A tap onto existing metal must be wholly on it: the col_sel lanes
+    stepped 0.03 um west when the array was re-routed (#581) and a via3 on the
+    old coordinate hung 0.01 um off its lane, which the foundry deck reports
+    as a via-rule marker naming no cause. The lane here is the committed
+    col_sel Metal3 lane of a column, 0.30 um wide."""
+
+    def _cell(self):
+        self.ly = ly = kdb.Layout()  # on the case: a Cell does not keep its Layout alive
+        ly.dbu = 0.001
+        cell = ly.create_cell(emv.MACRO)
+        cell.shapes(ly.layer(*emv.LAYER_MAP["Metal3"])).insert(
+            kdb.DBox(36.13, -24.4, 36.43, -7.06).to_itype(ly.dbu))
+        return cell
+
+    def test_a_tap_wholly_on_the_metal_passes(self):
+        cell = self._cell()
+        emv.require_metal_under(cell, cell.layout().layer(*emv.LAYER_MAP["Metal3"]), 36.28, -22.0, "col_sel")
+
+    def test_a_tap_hanging_off_the_metal_is_refused(self):
+        cell = self._cell()
+        with self.assertRaisesRegex(ValueError, "col_sel: its tap at \\(36.31, -22.0\\) is not wholly"):
+            emv.require_metal_under(cell, cell.layout().layer(*emv.LAYER_MAP["Metal3"]), 36.31, -22.0, "col_sel")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import klayout.db as kdb
 
-DBU_UM = 0.0005  # the dbu `klt gen` writes for gf180mcu
+DBU_UM = 0.0005  # the working grid: klt gen writes 0.001 um for gf180mcu from 0.10.x (0.0005 before), rescaled exactly on import
 GRID_DBU = 10  # the 0.005 um rule grid in database units (DBU_UM = 0.0005)
 GAP_UM = 2.0  # clearance between placed cells (bboxes include guard rings)
 MAX_FINGER_W_UM = 10.0  # folded devices: fingers of at most this width
@@ -171,7 +171,7 @@ class Builder:
         self.cells = {}
         self.reports = {}  # leaf cell name -> that leaf's klt gen JSON report
         self.devices = []  # report rows
-        self.anchor = {}  # leaf cell index -> pre-growth bbox (footprint)
+        self.anchor = {}  # leaf cell index -> pre-growth extent (footprint)
 
     def import_cell(self, gds, src_name, dst_name):
         src = kdb.Layout()
@@ -242,23 +242,30 @@ class Builder:
             self.grow_mv_pmos_wells(cell)
         return cell
 
-    # The generated 6 V PMOS guard ring (N+ COMP in Nwell, under Dualgate) is
-    # drawn with Nwell 0.15 um and Dualgate 0.13 um beyond the ring COMP; the
+    # The generated 6 V PMOS guard ring (N+ COMP in Nwell, under Dualgate): the
     # deck wants Nwell overlap of NCOMP >= 0.16 um (DF.4d_MV) and Dualgate
-    # enclosure of COMP >= 0.24 um (DV.6). Grow both over the whole cell.
+    # enclosure of COMP >= 0.24 um (DV.6). klt gen 0.9.2 drew 0.15 and 0.13,
+    # 0.10.x draws both at exactly the minimum. Both are grown over the whole
+    # cell by the same amounts as before -- Nwell 0.01 um and Dualgate 0.12 um
+    # -- so neither sits on the rule edge whichever release drew it; the
+    # Dualgate is a layer klt gen sizes to the deck, so what it reaches beyond
+    # the guard ring (0.09 um from 0.9.2, 0.20 um from 0.10.x) overhangs the
+    # extent (OVERHANG_LAYERS) and moves no floorplan.
     NWELL_LAYER, DUALGATE_LAYER = (21, 0), (55, 0)
     NWELL_GROW_UM, DUALGATE_GROW_UM = 0.01, 0.12
 
-    # The generated ppolyf_u body has Pplus only over the body and salicide
-    # block 0.22 um past the poly in width. The deck's resistor is poly under
-    # Pplus, SAB and RES_MK: PRES.5/PP.9 want Pplus >= 0.3 um beyond it, PRES.6
-    # wants SAB >= 0.28 um past it in width, SB.13 wants SAB area >= 2 um^2.
+    # The generated ppolyf_u body has Pplus only over the body; klt gen
+    # 0.9.2 drew its salicide block 0.22 um past the poly in width, and
+    # 0.10.x widens it further on a short resistor to SB.13's 2 um^2. The
+    # deck's resistor is poly under Pplus, SAB and RES_MK: PRES.5/PP.9 want
+    # Pplus >= 0.3 um beyond it, PRES.6 wants SAB >= 0.28 um past it in
+    # width, SB.13 wants SAB area >= 2 um^2.
     POLY_LAYER, PPLUS_LAYER, SAB_LAYER = (30, 0), (31, 0), (49, 0)
     CONTACT_LAYER, CONTACT_SAB_SPACE_UM, CONTACT_POLY_ENC_UM = (33, 0), 0.22, 0.07
     PPLUS_GROW_UM, SAB_MIN_GROW_UM, SAB_MIN_AREA_UM2 = 0.3, 0.28, 2.0
 
     def grow_resistor_implants(self, cell):
-        self.anchor[cell.cell_index()] = cell.bbox()
+        self.anchor[cell.cell_index()] = self.extent(cell)
         idx = {k: self.layout.find_layer(*k)
                for k in (self.POLY_LAYER, self.PPLUS_LAYER, self.SAB_LAYER)}
         for k, v in idx.items():
@@ -302,7 +309,7 @@ class Builder:
                 shapes.insert(moved)
 
     def grow_mv_pmos_wells(self, cell):
-        self.anchor[cell.cell_index()] = cell.bbox()
+        self.anchor[cell.cell_index()] = self.extent(cell)
         for (lay, dt), grow in ((self.NWELL_LAYER, self.NWELL_GROW_UM),
                                 (self.DUALGATE_LAYER, self.DUALGATE_GROW_UM)):
             li = self.layout.find_layer(lay, dt)
@@ -311,33 +318,57 @@ class Builder:
             reg = kdb.Region(cell.begin_shapes_rec(li)).sized(round(grow / DBU_UM))
             cell.shapes(li).insert(reg)
 
+    # The layers klt gen sizes to the deck's enclosure and area rules around
+    # a device rather than to the device itself: the 6 V Nwell and Dualgate
+    # (DF.4d_MV, DV.6) and the resistor salicide block (PRES.6, SB.13). Their
+    # reach is the generator's to change -- from 0.10.x the Dualgate of every
+    # 6 V device is 0.11 um wider per side, the 6 V PMOS Nwell 0.01 um, and
+    # the salicide block of a short resistor is widened across the body
+    # (#581) -- so they overhang a cell's extent: no floorplan anchor, cursor
+    # or size is taken on them.
+    OVERHANG_LAYERS = (NWELL_LAYER, DUALGATE_LAYER, SAB_LAYER)
+
+    def extent(self, cell):
+        """The cell's bounding box without the overhang layers, in dbu."""
+        box = kdb.Box()
+        for li in self.layout.layer_indexes():
+            if (self.layout.get_info(li).layer, self.layout.get_info(li).datatype) \
+                    in self.OVERHANG_LAYERS:
+                continue
+            box += kdb.Region(cell.begin_shapes_rec(li)).bbox()
+        return box
+
     def footprint(self, cell):
-        """A leaf's drawn extent before grow_resistor_implants /
-        grow_mv_pmos_wells widened its implants: the extent y placement (and
-        nothing that steps a cursor) is floorplanned against."""
-        return self.anchor.get(cell.cell_index(), cell.bbox())
+        """A leaf's extent before grow_resistor_implants / grow_mv_pmos_wells
+        widened its implants: what y placement is floorplanned against (no
+        cursor steps on it)."""
+        return self.anchor.get(cell.cell_index()) or self.extent(cell)
 
     def place(self, parent, child, x_um, y_um, rows=1, cols=1, pitch_x_um=0.0, pitch_y_um=0.0,
               away_x=True, away_y=True, rot=0):
-        """Instance of child with its (rotated) grown bbox left at x_um and its
-        (rotated) footprint bottom at y_um, snapped.
+        """Instance of child with its (rotated) grown extent left at x_um and
+        its (rotated) footprint bottom at y_um, snapped.
 
         rot is a klayout rotation index (0..3, no mirroring; 2 = 180 deg) --
-        the bbox is rotated first and its lower-left landed on the rule grid,
-        exactly as for rot=0. x anchors on the grown bbox().left -- the same
-        extent every row cursor steps on -- so the grown-to-grown separation is
-        GAP_UM whatever each neighbour's west overhang (#376); y stays on the
-        pre-growth footprint, which no cursor steps on. The child's bbox edges
-        are vertices (guard rings; the PDK fuse stream's own origin is off the
-        grid by one stream dbu), so landing them on the rule grid puts every
-        vertex on it. Both edges are rounded away from the placed neighbours
-        (up, or down with away_* False) so the clearance is never reduced; the
-        pitches are rounded up to the grid. Returns the applied displacement in
-        um: port tables computed from the child's own reported coordinates must
-        add it (after any rotation) to land on the drawn pads.
+        the extent is rotated first and its lower-left landed on the rule grid,
+        exactly as for rot=0. x anchors on the extent's left -- the same
+        extent every row cursor steps on -- so neighbours keep GAP_UM between
+        their extents whatever each one's west overhang (#376); y stays on the
+        pre-growth footprint, which no cursor steps on. The extent carries
+        what growth adds outside OVERHANG_LAYERS (the resistors' Pplus); the
+        overhang layers -- the 6 V Nwell and Dualgate, the salicide block --
+        reach beyond it into that clearance and move no cursor (#581). The
+        extent's edges are vertices (guard rings; the PDK fuse stream's own
+        origin is off the grid by one stream dbu), so landing them on the rule
+        grid puts every vertex on it. Both edges are rounded away from the
+        placed neighbours (up, or down with away_* False) so the clearance is
+        never reduced; the pitches are rounded up to the grid. Returns the
+        applied displacement in um: port tables computed from the child's own
+        reported coordinates must add it (after any rotation) to land on the
+        drawn pads.
         """
         rot_t = kdb.Trans(rot, False, 0, 0)
-        dx = snap(round(x_um / DBU_UM), away_x) - child.bbox().transformed(rot_t).left
+        dx = snap(round(x_um / DBU_UM), away_x) - self.extent(child).transformed(rot_t).left
         dy = snap(round(y_um / DBU_UM), away_y) - self.footprint(child).transformed(rot_t).bottom
         trans = kdb.Trans(rot, False, dx, dy)
         if rows == 1 and cols == 1:
@@ -352,13 +383,13 @@ class Builder:
 
     def size(self, cell):
         """A composite cell's extent for the top-level floorplan. Refuses a
-        grown leaf (an anchor entry) outright: place() anchors x on the grown
-        bbox (#379), so a pre-growth width handed out here and stepped into
-        a cursor would re-create #376 -- every cursor steps on bbox()."""
+        grown leaf (an anchor entry) outright: place() anchors x on the
+        grown extent (#379), so a pre-growth width handed out here and stepped
+        into a cursor would re-create #376 -- every cursor steps on extent()."""
         assert cell.cell_index() not in self.anchor, \
             f"{cell.name}: size() takes composite cells only; a grown leaf's " \
-            "pre-growth width must not step a cursor -- use bbox()"
-        bb = self.footprint(cell)
+            "pre-growth width must not step a cursor -- use extent()"
+        bb = self.extent(cell)
         return bb.width() * DBU_UM, bb.height() * DBU_UM
 
     # -- boxes, cuts and labels shared by every routed cell ---------------
