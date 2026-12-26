@@ -1,0 +1,50 @@
+{
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "variant_pinned": "gf180mcuD",
+  "cell_library": "gf180mcu_fd_sc_mcu7t5v0",
+  "timestamp_utc": "20261226T171911Z",
+  "tool_versions": {
+    "klayout-tools": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klayout": "0.30.14",
+    "icarus_verilog": "13.0",
+    "cocotb": "2.1.0"
+  },
+  "corners": {
+    "annotation": "typ",
+    "liberty": "gf180mcu_fd_sc_mcu7t5v0__tt_025C_1v80",
+    "interconnect": "nom",
+    "min_typ_max": "identical triplets (one write_sdf session; the P&R flow's own timing deck)"
+  },
+  "dut": "efuse_otp_ctrl, layout/efuse_otp_ctrl.asbuilt.v (the fixed 32x8_nom elaboration: no parameter overrides)",
+  "clock_period_ns": {
+    "diagnostic_bench": 100,
+    "reset_probe": 1
+  },
+  "inputs": {
+    "layout/efuse_otp_ctrl.asbuilt.v": "sha256:057ea9a2773a51ee0c098e3fdda25749138b1ebe8f330e3dac2fe07924e0f3fb",
+    "layout/efuse_otp_ctrl.sdf": "sha256:37535a466e999cfe8f67130a57816795ce81919d350aba04246622fb85225922",
+    "verification/test_efuse_otp_ctrl.py": "sha256:0f55a354b4a221b920425d729ce347c3bd49d9807dcf868ec3a1767c05d9a4bd"
+  },
+  "diagnostic_bench_sha256": "sha256:2235dfb64d5340fd0d0cfaa5913571bff94ed8b700ae1c780e8b64ac0b17524f",
+  "runs": [
+    {
+      "tag": "32x8_nom_postroute_100ns_clkonly",
+      "report": "sim/controller-post-route-fv/records/20261226T171911Z-f6eeac7/32x8_nom_postroute_100ns_clkonly.report.json",
+      "request": "sim/controller-post-route-fv/records/20261226T171911Z-f6eeac7/requests/fv-32x8_nom_postroute_100ns_clkonly.json",
+      "note": "committed bench with only the two clock periods changed to 100 ns; 1 ns reset probes kept",
+      "status": "fail",
+      "test_count": 12,
+      "passed_count": 10,
+      "failed_count": 2,
+      "failed_tests": [
+        "test_no_program_output_at_power_up",
+        "test_reset_mid_pulse"
+      ]
+    }
+  ],
+  "corrects": {
+    "record": "20261226T165500Z-f6eeac7",
+    "statement": "its result text attributes all 10 failures of the 10 ns full-SDF run to the clock period; changing the period alone clears 8 of them, and the other 2 also depend on the 1 ns reset probes"
+  }
+}

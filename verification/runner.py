@@ -13,6 +13,15 @@
                                        committed sim/controller-fv/ reports are
                                        produced); the negative control always
                                        writes under verification/build/
+  python runner.py --post-route-sdf [--sdf-corner C] [--sdf-entries E]
+                              [--module M --search-path DIR] --reports DIR
+                                       run the bench once on the routed as-built
+                                       netlist layout/efuse_otp_ctrl.asbuilt.v
+                                       with layout/efuse_otp_ctrl.sdf
+                                       back-annotated (T1 item 7, digital)
+  python runner.py --post-route-gl --reports DIR
+                                       the zero-delay control for that run: the
+                                       same as-built netlist, no SDF
 
 Every run goes through `klt functional-verification` from the pinned klt
 (signoff/klt-pin.txt), with the pinned cocotb supplied to klt's throwaway
@@ -21,22 +30,48 @@ gates on and the reports committed under sim/controller-fv/ come from the same
 code. The 8 x 8 variant bench (verification/variant-8x8/verify_8x8.py) runs
 through run_cfg too, with its own testbench module and search path. Reports
 and run artifacts default to verification/build/ (gitignored).
+
+The post-route runs take no parameter overrides: the as-built netlist is the
+fixed 32x8_nom elaboration (ROWS=32, COLS=8, AW=8, CLK_HZ=10 MHz, PULSE_US=10,
+SETTLE_CYCLES=4), so the bench gets that row's expected counts and nothing
+else. Their cell models (the gf180mcu 7-track library and primitives.v) are
+resolved by klt from PDK_ROOT at run time through the request's pdk block.
+SDF runs leave FUNCTIONAL and USE_POWER_PINS undefined. The zero-delay
+control derives FUNCTIONAL.
 """
 import argparse
+import ast
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 RTL = ROOT / "rtl" / "efuse_otp_ctrl.v"
+ASBUILT = ROOT / "layout" / "efuse_otp_ctrl.asbuilt.v"
+SDF = ROOT / "layout" / "efuse_otp_ctrl.sdf"
+# klt expands $VAR in every request path field, so the post-route request
+# names its inputs relative to the checkout and stays byte-identical wherever
+# the tree lives; run_cfg exports REPO_ROOT.
 BUILD = HERE / "build"
 PIN = ROOT / "signoff" / "klt-pin.txt"
 REQUIREMENTS = HERE / "requirements.txt"
 TOP = "efuse_otp_ctrl"
+BENCH = "test_efuse_otp_ctrl"
+BENCH_PATH = "$REPO_ROOT/verification"
+PDK_VARIANT = "gf180mcuD"
+CELL_LIBRARY = "gf180mcu_fd_sc_mcu7t5v0"
+SDF_CORNER = "typ"
+# "all": the only population in which this SDF's parasitics reach the
+# simulation. Its INTERCONNECT delays are all 0.000 (the extraction models
+# each net as one series R into a lumped C, so no load sits behind a
+# resistance), so "interconnect" annotates no delay at all -- and leaves the
+# gf180mcu timing models' own specify placeholders (1.0 per arc) unoverridden.
+SDF_ENTRIES = "all"
 
 CLK = 10_000_000
 
@@ -91,7 +126,66 @@ def klt_request(c, rtl=RTL, module="test_efuse_otp_ctrl", search_path=HERE):
     }
 
 
-def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_path=HERE):
+def post_route_request(corner=SDF_CORNER, entries=SDF_ENTRIES, sdf=SDF,
+                       module=BENCH, search_path=BENCH_PATH):
+    """The `klt functional-verification` request for the post-route run: the
+    routed as-built netlist under the committed SDF (`corner` None gives the
+    zero-delay control, no `options.sdf`). No `parameters`: the netlist is the
+    fixed 32x8_nom elaboration, and klt rejects parameter overrides together
+    with `options.sdf`. The `pdk` block resolves the matching cell models
+    from PDK_ROOT at run time and leaves FUNCTIONAL and USE_POWER_PINS
+    undefined on an SDF run (without `options.sdf` klt itself derives
+    FUNCTIONAL, the zero-delay branch)."""
+    options = {"timescale": ["1ns", "1ps"], "build_args": ["-g2001"],
+               "random_seed": 1}
+    if corner is not None:
+        options["sdf"] = {"file": f"$REPO_ROOT/{sdf.relative_to(ROOT)}",
+                          "corner": corner, "entries": entries}
+    return {
+        "engine": "icarus",
+        "sources": [f"$REPO_ROOT/{ASBUILT.relative_to(ROOT)}"],
+        "hdl_toplevel": TOP,
+        "testbench": {"module": module, "search_path": str(search_path)},
+        "pdk": {"variant": PDK_VARIANT, "cell_library": CELL_LIBRARY},
+        "options": options,
+    }
+
+
+def expected_tests(bench=HERE / f"{BENCH}.py"):
+    """The names of every `@cocotb.test()` in the committed bench, read from
+    its source: the suite a post-route run must cover."""
+    names = set()
+    for node in ast.parse(bench.read_text()).body:
+        if isinstance(node, ast.AsyncFunctionDef) and any(
+                ast.unparse(d).startswith("cocotb.test") for d in node.decorator_list):
+            names.add(node.name)
+    return names
+
+
+def post_route_evidence_problems(report, sdf_run):
+    """A complete failing suite is evidence too. Require exactly one result
+    per test and successful annotation before publishing the raw report."""
+    expected = expected_tests()
+    tests = report.get("tests") or []
+    names = [t.get("name") for t in tests]
+    problems = []
+    if not expected or set(names) != expected or len(names) != len(expected):
+        problems.append(f"incomplete suite, not run: {sorted(expected - set(names))}, "
+                        f"expected {len(expected)} distinct results, got {len(names)}")
+    if any(t.get("status") not in ("passed", "failed") for t in tests):
+        problems.append("incomplete suite: skipped or unresolved tests")
+    verdict = "fail" if any(t.get("status") == "failed" for t in tests) else "pass"
+    if report.get("test_count") != len(tests) or report.get("status") != verdict:
+        problems.append("report summary disagrees with the test results")
+    if sdf_run:
+        sdf = (report.get("environment") or {}).get("sdf") or {}
+        if sdf.get("annotated") is not True:
+            problems.append("SDF not annotated (environment.sdf.annotated is not true)")
+    return problems
+
+
+def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_path=HERE,
+            request=None):
     """Run one parameter set through the pinned `klt functional-verification`.
 
     Writes the request to reqdir/fv-<tag>.json and the klt report verbatim to
@@ -100,15 +194,17 @@ def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_pa
     settle counts reach the bench through the environment, as the testbench
     documents. Raises RuntimeError if klt produced no report: a check that
     cannot run must fail, never look like one that passed. `module` and
-    `search_path` name another testbench (the 8 x 8 variant passes its own).
-    """
+    `search_path` name another testbench (the 8 x 8 variant passes its own);
+    `request` is a ready-made request document used in place of the RTL one
+    (the post-route runs)."""
     reqdir.mkdir(parents=True, exist_ok=True)
     outdir.mkdir(parents=True, exist_ok=True)
     req = reqdir / f"fv-{tag}.json"
-    req.write_text(json.dumps(klt_request(c, rtl, module, search_path), indent=2) + "\n")
+    doc = request if request is not None else klt_request(c, rtl, module, search_path)
+    req.write_text(json.dumps(doc, indent=2) + "\n")
     artifacts = outdir / tag
     shutil.rmtree(artifacts, ignore_errors=True)
-    env = dict(os.environ,
+    env = dict(os.environ, REPO_ROOT=str(ROOT),
                EFUSE_ROWS=str(c["rows"]), EFUSE_COLS=str(c["cols"]),
                EFUSE_PULSE_N=str(c["expect_n"]), EFUSE_SETTLE_N=str(c["settle"]))
     argv = ["uvx", "--from", PIN.read_text().strip(),
@@ -134,16 +230,96 @@ def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_pa
     return passed, failed
 
 
+def run_post_route(tag, outdir, reqdir, request):
+    """Stage all outputs. A filtered run can have the same request hash as
+    a full run and a passing klt verdict."""
+    if os.environ.get("COCOTB_TEST_FILTER") or os.environ.get("COCOTB_TESTCASE"):
+        print(f"[FAIL] {tag}: incomplete suite, remove cocotb test filters")
+        return 1
+    outdir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=outdir) as tmp:
+        stage = Path(tmp)
+        passed, failed = run_cfg(CONFIGS[1], ASBUILT, tag, stage, stage, request=request)
+        report = stage / f"{tag}.report.json"
+        problems = post_route_evidence_problems(
+            json.loads(report.read_text()), "sdf" in request["options"])
+        if not problems:
+            reqdir.mkdir(parents=True, exist_ok=True)
+            req = stage / f"fv-{tag}.json"
+            shutil.move(req, reqdir / req.name)
+            artifacts = outdir / tag
+            if artifacts.exists():
+                shutil.rmtree(artifacts)
+            (stage / tag).rename(artifacts)
+            report.replace(outdir / report.name)
+
+    status = "FAIL" if problems or failed else "PASS"
+    print(f"[{status}] {tag}: {len(passed)} passed, {len(failed)} failed {failed}")
+    for problem in problems:
+        print(f"  {problem}")
+    return 1 if problems or failed else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--negative-control", action="store_true")
     ap.add_argument("--reports", metavar="DIR")
     ap.add_argument("--only", metavar="NAMES",
                     help="comma-separated CONFIGS names to run (default: all)")
+    ap.add_argument("--post-route-sdf", action="store_true",
+                    help="run the 32x8_nom bench once on the routed as-built "
+                         "netlist with layout/efuse_otp_ctrl.sdf annotated")
+    ap.add_argument("--post-route-gl", action="store_true",
+                    help="zero-delay control: the as-built netlist, no SDF")
+    ap.add_argument("--sdf-corner", choices=["min", "typ", "max"], default=SDF_CORNER,
+                    help="SDF triplet member to annotate (default: typ)")
+    ap.add_argument("--sdf-entries", choices=["all", "interconnect"], default=SDF_ENTRIES,
+                    help="SDF delay population to annotate (default: all)")
+    ap.add_argument("--module", default=BENCH,
+                    help="post-route runs only: testbench module (default: "
+                         "test_efuse_otp_ctrl, the committed bench)")
+    ap.add_argument("--search-path", default=BENCH_PATH,
+                    help="post-route runs only: directory holding --module "
+                         "(default: $REPO_ROOT/verification; $VAR is expanded by "
+                         "klt at run time, so the request stays checkout-independent)")
     args = ap.parse_args()
-    BUILD.mkdir(exist_ok=True)
     reqdir = BUILD / "requests"
+    post_route = args.post_route_sdf or args.post_route_gl
+    modes = (args.negative_control, args.post_route_sdf, args.post_route_gl, args.only)
+    if sum(map(bool, modes)) > 1:
+        ap.error("--negative-control, --only, --post-route-sdf and --post-route-gl "
+                 "are mutually exclusive")
+    diagnostic = (args.module, args.search_path) != (BENCH, BENCH_PATH)
+    if diagnostic and not post_route:
+        ap.error("--module and --search-path apply to the post-route runs only")
 
+    if not all(part.isidentifier() for part in args.module.split(".")):
+        ap.error("--module must be a Python module name")
+
+    if post_route:
+        # The same default root layout/pnr.sh routes against; an exported
+        # PDK_ROOT wins and klt resolves the cell models from it at run time.
+        os.environ.setdefault("PDK_ROOT", str(Path.home() / ".ciel"))
+        outdir = Path(args.reports).resolve() if args.reports else BUILD
+        corner = args.sdf_corner if args.post_route_sdf else None
+        entries = args.sdf_entries if args.post_route_sdf else None
+        tag = "32x8_nom_postroute"
+        if args.post_route_gl:
+            tag += "_zerodelay"
+        elif (corner, entries) != (SDF_CORNER, SDF_ENTRIES):
+            tag += f"_{corner}_{entries}"
+        if diagnostic:
+            # A different search path can shadow the committed module under
+            # its original name. Isolate both SDF and zero-delay diagnostics.
+            outdir /= "diagnostics"
+            reqdir /= "diagnostics"
+            if args.module != BENCH:
+                tag += f"_{args.module.removeprefix(BENCH + '_')}"
+        request = post_route_request(corner, entries, module=args.module,
+                                     search_path=args.search_path)
+        return run_post_route(tag, outdir, reqdir, request)
+
+    BUILD.mkdir(exist_ok=True)
     if not args.negative_control:
         outdir = Path(args.reports).resolve() if args.reports else BUILD
         configs = CONFIGS
