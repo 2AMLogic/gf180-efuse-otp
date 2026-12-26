@@ -1130,11 +1130,20 @@ lists as unmodeled.
 | Global density (DCF.1b, PL.8, M1.4 through M5.4, MT.3) | 0 | 0 | [Density #310](https://github.com/2AMLogic/gf180-efuse-otp/issues/310) |
 | ~~DBU (0.0005 µm, required 0.001 µm)~~ 1 → 0 per stream | — | — | Resolved by [#311](https://github.com/2AMLogic/gf180-efuse-otp/issues/311): both producers export at 0.001 µm ([klt generator default #5721](https://github.com/2AMLogic/klayout-tools/issues/5721) stays open upstream) |
 
-`layout/drc.sh --check` verifies the input and deck hashes — for the five
-per-cell reports, whose `--top`-scoped coverage set klt's top-less `--rerun`
-cannot reproduce (klayout-tools#7000), the full replay instead re-runs the
-recorded scoped invocation and byte-compares, the contract the native loop
-already uses. `layout/drc.sh --check --rerun` also replays the native
+`layout/drc.sh --check` verifies the input and deck hashes. With `--rerun`
+each of the nine curated reports replays. The seven per-cell reports record
+their own `top` and scope `coverage.*` to it, and the pinned klt (0.10.10)
+replays them `--top`-scoped, so the gap the byte comparison once worked
+around (klayout-tools#7000, #7509) is closed. Measured on a scratch copy of
+a per-cell report: klt's own `--rerun` reports `drifted` when the recorded
+`top` names another cell or one entry is removed from
+`coverage.rules_checked`, `layers_checked` or `rules_skipped`, and `match`
+when only `provenance.klt_version`, `klt_git_commit`, `klt_reinstall_spec`
+or `klayout_version` differ. That last case is the engine bump under an
+unchanged pin, and it is why the per-cell replay stays a byte comparison:
+it re-runs the recorded scoped invocation and `cmp`s, the contract the native
+loop already uses ("Engine changes" below). The two partition reports go to
+klt's own `--rerun`. `layout/drc.sh --check --rerun` also replays the native
 invocation, including the variant and coverage assertion, and compares the
 report after the two volatile fields below are excluded.
 The script binds the pinned PDK to the relative `pdk/` path recorded by
@@ -1166,12 +1175,13 @@ invocation that `resolved klayout engine version '<new>' differs from
 klayout==0.30.12`. The cause is the provisioned engine moving under an
 unchanged pin — `signoff/klt-pin.txt` pins klt, which resolves the
 klayout package; it does not pin klayout itself — not a layout change.
-The five per-cell reports are byte-compared the same way and drift with
-the engine too. The two partition reports (`array`, `ctrl`) are not
+The seven per-cell reports are byte-compared the same way and drift with
+the engine too; klt's own `--rerun` would report `match` there, since it
+excludes the version fields. The two partition reports (`array`, `ctrl`) are not
 byte-compared: `layout/drc.sh --check --rerun` delegates them to
 `klt drc --check --rerun`, whose verdict diff excludes
-`provenance.klayout_version` — which is why `layout/drc-ctrl.report.json`
-still recording 0.30.13 does not fail the gate **on that field**: the
+`provenance.klayout_version` — which is why a partition report that records
+another engine version does not fail the gate **on that field**: the
 exclusion covers the version fields, not the whole gate. On deck-content
 drift the partition reports can still exit 3, with or without `--rerun`
 (`[DRIFTED] provenance.deck.content_hash`; the "Curated results" caveat
@@ -1179,11 +1189,11 @@ below records the measured field set).
 
 To adopt an engine version:
 
-1. Run `layout/drc.sh` in a disposable checkout; it rewrites all nine
-   reports. Keep the reports the replay byte-compares — the two native
-   reports and the five per-cell reports, which share the `cmp` contract —
-   and `git checkout --` the two partition reports unless regenerating
-   them is part of the same change.
+1. Run `layout/drc.sh` in a disposable checkout; it rewrites all eleven
+   reports, nine curated and two native. Keep the reports the replay
+   byte-compares — the two native reports and the seven per-cell reports,
+   which share the `cmp` contract — and `git checkout --` the two partition
+   reports unless regenerating them is part of the same change.
 2. Read `git diff -- 'layout/*.native.report.json'` in full. On an
    unchanged stream, after applying `layout/lib/native_drc_replay.jq`,
    the only difference should be the engine version metadata. Anything
@@ -1333,12 +1343,14 @@ the filled streams.
 ### Curated results
 
 `layout/drc.sh` runs `klt drc --deck gf180mcu --top <top>` (the pinned klt,
-`signoff/klt-pin.txt`) on each GDS — both partitions, plus the routed
-`efuse_ls`, `efuse_rowdrv`, `efuse_coldrv`, `efuse_bitcell` and `efuse_row`
-cells as tops of the analog stream — and keeps the reports as found:
+`signoff/klt-pin.txt`) on each GDS — both partitions, plus the seven routed
+cells `efuse_ls`, `efuse_rowdrv`, `efuse_coldrv`, `efuse_comp`, `efuse_sense`,
+`efuse_bitcell` and `efuse_row` as tops of the analog stream, in the order of
+its `parts=` — and keeps the nine reports as found:
 `layout/drc-array.report.json`, `layout/drc-ctrl.report.json`,
 `layout/drc-ls.report.json`, `layout/drc-rowdrv.report.json`,
-`layout/drc-coldrv.report.json`, `layout/drc-bitcell.report.json`,
+`layout/drc-coldrv.report.json`, `layout/drc-comp.report.json`,
+`layout/drc-sense.report.json`, `layout/drc-bitcell.report.json`,
 `layout/drc-row.report.json`. `--check` re-hashes
 the input and the deck against them (`--rerun` re-runs). Deck content hash,
 all runs: `sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c`
@@ -1370,9 +1382,52 @@ itself, and not the digital `ctrl` partition, which is a top of a different
 stream) are kept by the 2026-11-23 operator ruling
 ([#277](https://github.com/2AMLogic/gf180-efuse-otp/issues/277), option a:
 keep the copies rather than drop the evidence). On klt 0.9.2 they were
-byte-identical to `layout/drc-array.report.json`; the 0.10.10 reports differ
-per cell. What the difference covers has not been reviewed here; that revisit is
-[#342](https://github.com/2AMLogic/gf180-efuse-otp/issues/342).
+byte-identical to `layout/drc-array.report.json`, because the report
+recorded no `--top` and `coverage.*` was not scoped to it. #277 asked to
+revisit once klt fixed both; at the pin it has (klayout-tools#7000, #7509),
+and the revisit is
+[#342](https://github.com/2AMLogic/gf180-efuse-otp/issues/342): each of the
+seven reports records its own `top` and scopes `coverage.*` to that cell, so
+none is a copy of the array report any more. Measured 2026-12-26 on the
+committed stream (all `status: clean`, 0 violations):
+
+| Report | `top` | layers checked | rules checked | rules skipped | Dualgate `55/0` warning |
+|---|---|---:|---:|---:|---|
+| `drc-array.report.json` | `efuse_otp_array` | 21 | 88 | 40 | yes |
+| `drc-ls.report.json` | `efuse_ls` | 12 | 58 | 70 | yes |
+| `drc-rowdrv.report.json` | `efuse_rowdrv` | 12 | 58 | 70 | yes |
+| `drc-coldrv.report.json` | `efuse_coldrv` | 12 | 58 | 70 | yes |
+| `drc-comp.report.json` | `efuse_comp` | 11 | 51 | 77 | no |
+| `drc-sense.report.json` | `efuse_sense` | 14 | 64 | 64 | yes |
+| `drc-bitcell.report.json` | `efuse_bitcell` | 14 | 57 | 71 | yes |
+| `drc-row.report.json` | `efuse_row` | 14 | 57 | 71 | yes |
+
+What the per-cell coverage is:
+
+- `coverage.layers_checked` is the set of layers with shapes under that
+  `--top` (`klt layers --top`, which also lists the stream's other layers
+  with zero shapes), less the `34/10` label layer, which each cell report
+  lists under `layers_in_stream_without_rules`. A cell no longer inherits the
+  layers its neighbours draw.
+- `coverage.rules_checked` is a subset of the array's 88, and every rule the
+  array checks and the cell does not is in that cell's `rules_skipped`, with
+  reason `no_applicable_geometry` or `inapplicable_empty_checked_region`
+  (the `comp.tap_distance.*.lv.1` / `.mv.1` rules whose voltage selection is
+  empty): checked plus skipped is 128 in all eight. `unmodeled_rules` (210),
+  `deck_layers` (40) and `deck_scope` are identical in all eight — the deck
+  is the same; only what applies to the cell's own geometry changes.
+- The cells differ from each other as their drawn layers do. `efuse_ls`,
+  `efuse_rowdrv` and `efuse_coldrv` check the same twelve layers;
+  `efuse_comp` the same without `55/0` (Dualgate) and is the one top without
+  the Dualgate voltage-domain warning; `efuse_sense` adds `49/0` and `110/5`;
+  `efuse_bitcell` and `efuse_row` drop `21/0` and add `80/5`, `100/8` and
+  `125/5`. `drc-ls`, `drc-rowdrv` and `drc-coldrv` are identical except for
+  `top` (the row driver is one `efuse_ls` instance and the column driver adds
+  devices on the same layers), as are `drc-bitcell` and `drc-row`.
+
+Result: all seven stay. Each is the curated evidence for its own cell as a
+top of the committed stream, a verdict and coverage set the array report does
+not state, and removing any would reverse #277.
 
 | Partition | status | violations |
 |---|---|---|
@@ -1380,6 +1435,7 @@ per cell. What the difference covers has not been reviewed here; that revisit is
 | digital `efuse_otp_ctrl` | `clean` | 0 (was 2525 before the two request changes below) |
 | routed `efuse_ls` cell | `clean` | 0 (first run with routing; this issue) |
 | routed `efuse_rowdrv` / `efuse_coldrv` cells | `clean` | 0 / 0 (first run; the analog partition stays 0 on the regenerated stream) |
+| routed `efuse_comp` / `efuse_sense` cells | `clean` | 0 / 0 |
 | routed `efuse_bitcell` / `efuse_row` cells | `clean` | 0 / 0 (first run with the bitcell/row routing) |
 
 Sources (from the reports' `source_cell`):
