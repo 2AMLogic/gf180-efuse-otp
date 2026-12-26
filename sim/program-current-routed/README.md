@@ -166,10 +166,10 @@ complete, and the fleet refused nearly every survey launch (`batch_no_capacity`:
 (`nom_source` and `nom_rail`, columns 0–3 and 4–7) were collected before the
 runner was stopped (exit 143; `klt-survey.err`, `klt-survey.stdout` and
 `klt-survey.exit-code` hold the refusal); without the batch-set envelope their
-worker startup is unverified, so the reader counts none of their 512
-observations and the record is incomplete. Their raw minima, 10.78370 mA at
+worker startup is unverified, so the reader counts none of their 256
+observations (128 `nom_source`, 128 `nom_rail`) and the record is incomplete. Their raw minima, 10.78370 mA at
 row 31 / column 3 and 10.64820 mA at row 31 / column 7, are diagnostics only.
-The survey and the two grids remain open until the fleet admits them; the
+The survey and the two grids remain open (see below); the
 same all-address extraction is archived with the controls record above.
 A second attempt 55 minutes later collected eight of the nine survey
 members in 40 minutes (its fleet controls read the same 10.08400 mA as the
@@ -177,6 +177,19 @@ standalone probe; `nom_rail`, `high_source` and `high_rail` surveyed 256
 addresses each with minima 10.64820, 10.15500 and 10.09420 mA at row 31 /
 column 7 at the 1 µm mesh) but was stopped before the last member launched,
 so it has no batch-set envelope and is not archived.
+
+**Do not relaunch the campaign against a klt 0.10.0 runner.** Both collected
+member reports name runner klt 0.10.0 and carry
+`environment.remote.worker_environment.ngspice_init: null`, so the reader
+rejects all eight of their decks (`worker ngspice startup does not match the
+pinned settings`), with or without a batch-set envelope. The unit directories
+hold the requested `.spiceinit` and the logs echo its marker, but klt 0.10.0
+does not write `environment.ngspice_init` for a deck-list request: a local
+one-deck run under 0.10.0 applies the init file and omits the block, while
+0.10.13.dev160 records its source, lines and digest. The batch runner image
+needs a klt that records it
+(2AMLogic/klayout-tools#11353). Before the full run, collect one fleet member and
+confirm the reader accepts its startup record.
 
 At row 31, column 7, high interconnect and 1 µm pitch, the all-address
 VSS-to-select section measured 11.757072 Ω on the previous stream. The

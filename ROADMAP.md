@@ -38,7 +38,8 @@ Causes, each with the issue that owns it. Issue and label state is in
   the routed controls on that stream pass A2 at the worst corner (10.084 mA,
   `layout/program-current.json`), the previous stream's shortfall is kept as
   historical (`layout/program-current.40f7f4cd.json`), and the 256-address
-  survey and 135-point grids still wait for batch fleet capacity (#407).
+  survey and 135-point grids remain open (#407): they need batch fleet capacity
+  and a runner that records each deck run's ngspice startup.
 
 ## Not planned
 

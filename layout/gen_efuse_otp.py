@@ -250,8 +250,9 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
                          "vprog jumper from 1.60 to 2.40 um and added via cuts inside existing "
                          "metal (see top_segments), removing 3.9 ohm of the 50.4 ohm "
                          "high-corner path. The 256-address survey and the 135-point PVT grid "
-                         "at each pair's survey minimum are recorded with their coverage in "
-                         "layout/program-current.json. No claim is made that the fuse changes "
+                         "at each pair's survey minimum have no verified observations on this "
+                         "stream: all four pairs read 'not run' in layout/program-current.json, "
+                         "so no array-wide minimum is claimed. No claim is made that the fuse changes "
                          "state; qualified PEX (#61) remains open.",
             "current_limits": "GF180 design manual section 14.2, tables 14.3-14.4 "
                               "(https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_2.html). "
@@ -288,8 +289,11 @@ def build(netlist_path, klt, fuse_gds, out_gds, report_json):
                           "bridge and 10 via1 into the M2 row return"},
             ],
             "finding": VARIANT_FINDING.format(**shape) if variant else
-                       "Issue #407 records the full-array address survey and routed selected-cell "
-                       "current diagnosis, both measured on the previous stream (see 'simulated'). "
+                       "Issue #407 tracks the full-array address survey and PVT grids, "
+                       "which have no verified coverage on either stream: previous stream "
+                       "1115cba4 has fixed-address controls only (record 20261226T091555Z-f6eeac7), "
+                       "and delivered stream 3daff4ff has fixed-address controls only "
+                       "(record 20261226T124116Z-f6eeac7; see 'simulated'). "
                        "Program MOS fingers have 15 drawn diffusion contacts each. Fuse-aware array LVS is layout/lvs-array.report.json; PEX is tracked in #61.",
         },
         "resistors": {"device": "ppolyf_u",
