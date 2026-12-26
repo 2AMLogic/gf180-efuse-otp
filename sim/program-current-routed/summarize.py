@@ -5,6 +5,7 @@ groups. Only a complete survey can select a grid address. A partial run keeps
 the measured minima, with coverage explicit for each interconnect/body pair.
 """
 import argparse
+import copy
 import fcntl
 import hashlib
 import json
@@ -20,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "lib")]
 import bench
 import bench_record
+import probe as probe_record
 
 TARGET_MA = 10.0
 CORNERS, BODIES = bench.CORNERS, bench.BODIES
@@ -62,7 +64,29 @@ def measure(stdout):
     return values
 
 
-def member_decks(rec, member, env, missing):
+def worker_matches(report, name, revision):
+    """Require a pinned PDK stamp from the worker that executed this deck.
+
+    Split reports retain the worker stamp on each shard.
+    """
+    remote = report.get("environment", {}).get("remote") or {}
+    if "shards" in remote:
+        shards = [shard for shard in remote["shards"] if name in shard.get("unit_ids", [])]
+        if len(shards) != 1:
+            return False
+        pdk = shards[0].get("worker_pdk") or {}
+        comparison = shards[0].get("pdk_stamp_comparison") or {}
+    else:
+        worker = remote.get("worker_environment") or {}
+        pdk = worker.get("pdk") or {}
+        comparison = worker.get("pdk_stamp_comparison") or {}
+    return (comparison.get("status") == "match" and pdk.get("variant") == bench.PDK
+            and pdk.get("stamp_scheme") == "sources-sha256"
+            and pdk.get("stamp_sha256") == bench.pdk_stamp(revision)
+            and pdk.get("stamp_scope") == "executed" and pdk.get("models_staged") is False)
+
+
+def member_decks(rec, member, env, missing, revision):
     """Use the request's deck list as the authority for each reported unit."""
     request = Path(member["request"])
     group = request.parent.name
@@ -85,7 +109,7 @@ def member_decks(rec, member, env, missing):
     sets_root = next(parent for parent in path.parents if parent.name == "sets")
     report_path = rec / "sets" / path.relative_to(sets_root)
     if member["status"] != "pass":
-        missing.append(str(request))
+        missing.append(f"{group}/{request.name}")
     if not report_path.is_file():
         missing.extend(expected)
         return {}
@@ -105,6 +129,9 @@ def member_decks(rec, member, env, missing):
         actual = hashlib.sha256((request_dir / filename).read_bytes()).hexdigest()
         if unit.get("deck_sha256") != actual:
             raise ValueError(f"{request.name}/{name}: deck_sha256 disagrees with {filename}")
+        if not worker_matches(report, name, revision):
+            missing.append(f"{name}/worker PDK does not match the pinned revision")
+            continue
         stdout = Path(unit["stdout"])
         if stdout.parent != Path(name):
             raise ValueError(f"{name}: unexpected stdout path {stdout}")
@@ -117,12 +144,12 @@ def member_decks(rec, member, env, missing):
     return found
 
 
-def units(rec, envelopes):
+def units(rec, envelopes, revision=bench.PDK_REVISION):
     env = {"backends": set(), "jobs": set(), "engines": set()}
     found, missing = {}, []
     for envelope in envelopes:
         for member in envelope["requests"]:
-            decks = member_decks(rec, member, env, missing)
+            decks = member_decks(rec, member, env, missing, revision)
             if found.keys() & decks.keys():
                 raise ValueError(f"duplicate deck across requests: {found.keys() & decks.keys()}")
             found.update(decks)
@@ -273,21 +300,30 @@ def summarize(rec, envelopes, args):
         raise ValueError("expected a single control address and an all-address survey")
     if allnet and allnet["sha256"] != control["sha256"]:
         raise ValueError("control and survey extractions use different streams")
-    decks, env, missing = units(rec, envelopes)
+    decks, env, missing = units(rec, envelopes, args.pdk_rev)
+    submission_exit_codes = {
+        path.name.removeprefix("klt-").removesuffix(".exit-code"): int(path.read_text())
+        for path in sorted(rec.glob("klt-*.exit-code"))}
+    for stage, rc in submission_exit_codes.items():
+        if rc:
+            missing.append(f"{stage}/klt exited {rc}")
     probe = getattr(args, "probe", False)
     if probe:
         if envelopes:
             raise ValueError("local probes and fleet submissions must be recorded separately")
-        probes = rec / "probes"
-        for name in ("controls", "schematic20"):
-            failure = probes / f"{name}.exit-code"
-            if failure.exists():
-                missing.append(f"{name}/ngspice exited {failure.read_text().strip()}")
+        version, logs, provenance_hash = probe_record.read(
+            rec, control, args.pdk_rev, archive=getattr(args, "read", False))
+        if getattr(args, "ngspice", None) not in (None, version):
+            raise ValueError("standalone probe engine version disagrees with execution provenance")
+        for name, (rc, stdout, stderr) in logs.items():
+            if rc:
+                missing.append(f"{name}/ngspice exited {rc}")
                 continue
-            decks[name] = measure((probes / f"{name}.stdout").read_text())
-            if re.search(r"singular matrix|error|failed", (probes / f"{name}.stderr").read_text(), re.I):
+            if re.search(r"singular matrix|error|failed", stderr, re.I):
                 missing.append(f"{name}/ngspice reported a diagnostic on stderr")
-        env["engines"].add(args.ngspice)
+                continue
+            decks[name] = measure(stdout)
+        env["engines"].add(version)
         env["backends"].add(json.dumps({"mode": "local control probes"}))
     historical = (getattr(args, "read", False) and control["sha256"] == JUDGE_STREAM
                   and rec.name == "20261225T222900Z-f6eeac7")
@@ -405,7 +441,8 @@ def summarize(rec, envelopes, args):
                   "), finite via and device contact resistances, Schur-reduced multiport networks "
                   "in the archived selected-state bench (sim/corner-verification 20261123T205019Z-f6eeac7). "
                   "Gate drivers use the solved local supplies. Independent DC diagnostic.",
-        "reproduction": "bash sim/program-current-routed/run.sh" + (" --probe-controls" if probe else ""),
+        "reproduction": "bash sim/program-current-routed/run.sh" + (" --controls-only" if allnet is None else "")
+                        + (" --probe-controls" if probe else ""),
         "pdk_revision": args.pdk_rev,
         "ngspice_version": next(iter(env["engines"])) if len(env["engines"]) == 1 else sorted(env["engines"]),
         "klt_version": None if probe else args.klt,
@@ -424,10 +461,15 @@ def summarize(rec, envelopes, args):
                 f"{c}_{b}": ctl[f"{c}_{b}_local_w4"]["current_ma"]
                 for c, b in PAIRS if f"{c}_{b}_local_w4" in ctl},
             "driver_supply_effect_ma": {
-                f"{c}_{b}": {"external_pin": ctl[f"{c}_{b}_ideal"]["current_ma"],
-                             "local_tap": ctl[f"{c}_{b}_local"]["current_ma"]}
-                for c, b in PAIRS if f"{c}_{b}_ideal" in ctl and f"{c}_{b}_local" in ctl}},
+                f"{c}_{b}": {supply: ctl[f"{c}_{b}_{mode}"]["current_ma"]
+                             for supply, mode in (("external_pin", "ideal"), ("local_tap", "local"))
+                             if f"{c}_{b}_{mode}" in ctl}
+                for c, b in PAIRS if f"{c}_{b}_ideal" in ctl or f"{c}_{b}_local" in ctl}},
     }
+    if submission_exit_codes:
+        out["submission_exit_codes"] = submission_exit_codes
+    if probe and provenance_hash is not None:
+        out["probe_provenance_sha256"] = provenance_hash
     if allnet:
         out["extraction_all_address"] = {k: allnet[k] for k in ("mesh_cell_um", "nodes")}
     return out, env
@@ -437,7 +479,8 @@ def observations(result):
     """Counts and minima that a subsequent same-stream diagnostic must retain."""
     groups = {}
     for pair, control in result["controls"]["driver_supply_effect_ma"].items():
-        groups[pair, "controls"] = (1, control["local_tap"])
+        if "local_tap" in control:
+            groups[pair, "controls"] = (1, control["local_tap"])
     for corner, body in PAIRS:
         pair = f"{corner}_{body}"
         entry = result["results"][corner]["by_body_connection"].get(body, {})
@@ -449,27 +492,65 @@ def observations(result):
     return groups
 
 
-def publish(path, result, replace):
+def preserve_shortfall(primary, other):
+    """Keep the primary coverage and the lowest observed binding failure.
+
+    A rejected rerun can increase one minimum while finding a lower one
+    elsewhere. Keep the failure and its record reference without mixing
+    measurements or grid counts from different campaigns.
+    """
+    primary_min = primary["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"]
+    source = other["driver_supply_model"]
+    observed = source["minimum_with_local_supplies_ma"]["binding_case"]
+    if observed is None or observed >= TARGET_MA or observed >= primary_min:
+        return primary
+    combined = copy.deepcopy(primary)
+    combined["retained_shortfall"] = other.get("retained_shortfall", {
+        "record": other["record"], "minimum_current_ma": observed,
+    })
+    combined["worst_case"] = other["worst_case"]
+    model = combined["driver_supply_model"]
+    for field in ("status", "binding_group", "binding_case", "local_supply_nodes_v",
+                  "margin_ua_vs_10_ma", "shortfall_ua_vs_10_ma"):
+        model[field] = source[field]
+    model["minimum_with_local_supplies_ma"]["binding_case"] = observed
+    print(f"Retained binding shortfall {observed} mA from {combined['retained_shortfall']['record']}.",
+          file=sys.stderr)
+    return combined
+
+
+def publish(path, result, replace, *, complete_controls=True):
     """Serialize the comparison and atomic rename across concurrent reruns."""
     directory = os.open(path.parent, os.O_RDONLY)
     try:
         fcntl.flock(directory, fcntl.LOCK_EX)
-        if path.exists() and not replace:
-            old = load(path)
-            if old["sha256"] == result["sha256"]:
-                if "coverage" not in old:
-                    print(f"Kept {path}: the previous diagnostic predates per-pair coverage. "
-                          "Use --replace-diagnostic to supersede it.", file=sys.stderr)
-                    return
-                new = observations(result)
-                for group, (count, minimum) in observations(old).items():
-                    if group not in new or new[group][0] < count or new[group][1] > minimum:
-                        print(f"Kept {path}: {old['record']} retains more cases or a lower minimum "
-                              f"for {'/'.join(group)}. New record: {result['record']}", file=sys.stderr)
-                        return
+        primary = result
+        old = load(path) if path.exists() else None
+        if not complete_controls:
+            if old is None or old["sha256"] != result["sha256"] or "coverage" not in old:
+                print("Partial controls saved in the record. Keeping the layout diagnostic.", file=sys.stderr)
+                return
+            primary = preserve_shortfall(old, result)
+        elif old is not None and old["sha256"] == result["sha256"] and not replace:
+            if "coverage" not in old:
+                print(f"Kept {path}: the previous diagnostic predates per-pair coverage. "
+                      "Use --replace-diagnostic to supersede it.", file=sys.stderr)
+                return
+            new = observations(result)
+            for group, (count, minimum) in observations(old).items():
+                if group not in new or new[group][0] < count or new[group][1] > minimum:
+                    print(f"Kept {old['record']} as the primary diagnostic: it retains more cases "
+                          f"or a lower minimum for {'/'.join(group)}. New record: {result['record']}",
+                          file=sys.stderr)
+                    primary = preserve_shortfall(old, result)
+                    break
+            else:
+                primary = preserve_shortfall(result, old)
+        if primary is old:
+            return
         with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
             try:
-                json.dump(result, tmp, indent=2)
+                json.dump(primary, tmp, indent=2)
                 tmp.write("\n")
                 tmp.flush()
                 os.chmod(tmp.name, path.stat().st_mode & 0o777 if path.exists() else 0o644)
@@ -492,7 +573,7 @@ def main(argv=None):
     ap.add_argument("--read", action="store_true", help="recompute a saved record on stdout without writing")
     ap.add_argument("--root", default=".", help="repository root, for a repo-relative record path")
     ap.add_argument("--probe", action="store_true", help="read standalone control probes")
-    ap.add_argument("--ngspice", help="engine version for standalone probes")
+    ap.add_argument("--ngspice", help="optional cross-check of the captured standalone engine version")
     ap.add_argument("--pdk-rev")
     ap.add_argument("--stamp")
     ap.add_argument("--klt")
@@ -514,17 +595,21 @@ def main(argv=None):
         if args.probe:
             args.ngspice, = saved["engine_versions"]
         out, _ = summarize(rec, envelopes, args)
+        if args.probe and out.get("probe_provenance_sha256") != saved.get("result", {}).get("probe_provenance_sha256"):
+            raise ValueError("standalone probe manifest disagrees with the saved record")
         print(json.dumps(out, indent=2))
         return
     if args.select:
-        decks, _, missing = units(rec, envelopes)
+        if args.pdk_rev not in (None, bench.PDK_REVISION):
+            ap.error("selection requires the pinned PDK revision")
+        decks, _, missing = units(rec, envelopes, bench.PDK_REVISION)
         selection = select_addresses(address_rows(decks, missing))
         Path(args.select).write_text(json.dumps(selection, indent=2) + "\n")
         return
     if not args.pdk_rev or not args.stamp or (not args.probe and not args.klt):
         ap.error("a new record requires --pdk-rev, --stamp and, for fleet submissions, --klt")
-    if args.probe and not args.ngspice:
-        ap.error("--probe requires --ngspice")
+    if args.pdk_rev != bench.PDK_REVISION:
+        ap.error("a new record requires the pinned PDK revision")
     if args.probe:
         args.klt = None
     out, env = summarize(rec, envelopes, args)
@@ -553,10 +638,7 @@ def main(argv=None):
     bench_record.write_record(rec, record)
     missing_controls = any(unit.split("/")[0] in ("controls", "schematic20") for unit in out["missing_units"])
     if args.write:
-        if missing_controls:
-            print("Partial controls saved in the record. Keeping the layout diagnostic.", file=sys.stderr)
-        else:
-            publish(Path(args.write), out, args.replace_diagnostic)
+        publish(Path(args.write), out, args.replace_diagnostic, complete_controls=not missing_controls)
     print(json.dumps({"status": out["driver_supply_model"]["status"],
                       "minimum_with_local_supplies_ma": out["driver_supply_model"]["minimum_with_local_supplies_ma"],
                       "coverage": out["coverage"]}, indent=2))

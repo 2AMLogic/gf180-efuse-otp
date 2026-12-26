@@ -791,8 +791,11 @@ compare the meshes and document the superseded run.
 the routing moved with the devices. [program-current.json](program-current.json)
 records a new fixed-address diagnostic on SHA-256
 `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
-The [record](../sim/program-current-routed/records/20261226T044339Z-f6eeac7/record.json) includes the networks,
-decks and ngspice 47 output. At row 31, logical bit 0 (physical column 7),
+The [record](../sim/program-current-routed/records/20261226T064100Z-f6eeac7/record.json)
+includes the freshly extracted network, decks, ngspice 47 output and
+execution provenance. The
+[earlier archive](../sim/program-current-routed/records/20261226T044339Z-f6eeac7/record.json)
+contains the prepared survey extraction and decks. At row 31, logical bit 0 (physical column 7),
 SS, 125 °C, VDD33 2.97 V, VPROG 4.5 V and 260 Ω, the selected fuse draws
 
 | Interconnect | Driver supplies | Source-tied bodies | PMOS at VPROG, NMOS at VSS |
@@ -808,12 +811,13 @@ driver sees 4.44030 V / 0.0332783 V and the column driver sees 4.38216 V /
 1.04143 mA at this corner. The schematic control with a 20 Ω route
 reproduces the archived 10.8722 mA. Every selected column measures 2.97 V.
 
-Run `bash sim/program-current-routed/run.sh --probe-controls` for the
-standalone controls or omit the option for the batch campaign. The
+Run `bash sim/program-current-routed/run.sh --controls-only --probe-controls` for the
+standalone controls or omit both options for the batch campaign. The
 256-address survey and 135-point grid with local supplies remain open under
 #407. The survey determines which address to refine for each interconnect
-corner and body connection. CI checks the stream hash and compares the
-reported minima with the per-body measurements. The generator's
+corner and body connection. The batch requests require the pinned worker
+PDK. CI checks the stream and probe hashes, passing counts, reported minima
+and any retained shortfall from another run. The generator's
 `program_path.simulated` text predates this diagnostic. Updating it requires
 a new item 8 attestation. Qualified PEX (#61) remains necessary to resolve
 the well and substrate paths.

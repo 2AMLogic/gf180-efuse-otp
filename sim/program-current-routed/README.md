@@ -16,15 +16,22 @@ The survey and PVT grids run only on the batch fleet. The standalone probes
 are an explicit diagnostic. Each measurement run saves its results under
 `records/<stamp>-<pdk>/`. A successful fleet submission can still have
 missing measurements. The runner exits 4 for incomplete requested measurements
-and preserves the fleet exit code when submission fails. A controls-only run
+and preserves the fleet exit code when submission fails. If a stage fails
+before producing a batch-set envelope, its raw stdout, stderr and exit code
+are saved and the record is finalized from the available stages. A controls-only run
 succeeds when its controls are complete. A completed run can measure an A2
 shortfall. Dry runs use temporary files.
 
-Publication to `layout/program-current.json` requires complete controls.
-For the same stream, the runner keeps the existing diagnostic if the new
+The primary campaign in `layout/program-current.json` requires complete
+controls. For the same stream, the runner keeps the existing primary campaign if the new
 record would lose cases or raise a measured minimum for any interconnect/body
-pair in the controls, survey or grid. Both run records remain available.
-Pass `--replace-diagnostic` to explicitly publish the new record in that case.
+pair in the controls, survey or grid. If the other run measured a lower A2
+shortfall, including in a partial campaign, `retained_shortfall` identifies
+its record and minimum. That measurement binds the published verdict, case,
+tap voltages and margin. The primary campaign still supplies its coverage,
+per-group counts and minima. Both run records remain available and subsequent
+reruns preserve that lower failure. Pass `--replace-diagnostic` to explicitly
+supersede the same-stream primary diagnostic and its retained measurement.
 
 ## Selection and coverage
 
@@ -46,7 +53,16 @@ Pass `--replace-diagnostic` to explicitly publish the new record in that case.
    includes its physical address.
 4. For every fleet unit the reader resolves its ID and deck filename in the
    submitted request, checks the deck bytes against the reported `deck_sha256`,
-   and reads that unit's stdout under the record's own `sets/` tree.
+   and reads that unit's stdout under the record's own `sets/` tree. Requests
+   enable klt's `options.require_pdk_match` and pin the normalized SOURCES
+   stamp through `models.pdk_expect`. The reader also requires the executing
+   worker's matching GF180 D stamp, checking each shard separately in a split
+   report. Mismatched or unverified workers supply no binding measurements.
+   Standalone probes record the stream and extracted network hashes, the
+   portable and expanded input deck hashes, stdout/stderr hashes, exit codes,
+   PDK revision and ngspice version at execution in `probes/provenance.json`.
+   The summary fixes that manifest's hash in the record and verifies the
+   inputs and outputs when reading it.
    Each case requires a finite current and every voltage the bench requested.
    The selected column must reach the case's VDD33 within 0.1 mV. Routed
    cases also require all four local driver tap voltages. The record names
@@ -56,22 +72,29 @@ Pass `--replace-diagnostic` to explicitly publish the new record in that case.
    for **each** interconnect/body pair. An absent sweep has a null minimum.
    The limiting case, tap voltages and margin come from the same measurement.
    The CI checker independently compares fixed controls and per-body minima
-   with their summaries and checks the coverage counts.
+   with their summaries, checks the coverage and passing counts, resolves any
+   retained shortfall record and rechecks the standalone probe provenance.
 
 To recompute a saved summary without writing files or needing the PDK, run
 
-    python3 -I sim/program-current-routed/summarize.py sim/program-current-routed/records/20261226T044339Z-f6eeac7 --read
+    python3 -I sim/program-current-routed/summarize.py sim/program-current-routed/records/20261226T064100Z-f6eeac7 --read
 
 ## Delivered stream
 
-[20261226T044339Z-f6eeac7](records/20261226T044339Z-f6eeac7/record.json)
+[20261226T064100Z-f6eeac7](records/20261226T064100Z-f6eeac7/record.json)
 covers the #581 stream
 `1115cba4f106757efb6c2046c5d51591ddffefbafacc65687425f51bff052c53`.
-The standalone controls measured **9.98459 mA** with local supplies,
+The fresh 0.5 µm extraction matched the previous network byte for byte.
+The [execution manifest](records/20261226T064100Z-f6eeac7/probes/provenance.json)
+binds the ngspice 47 controls, which measured **9.98459 mA** with local supplies,
 high interconnect and rail-tied bodies, 15.41 µA below A2. The external
 supply control measured 10.0378 mA. The 4 µm select drew 1.04143 mA.
 All selected columns measured 2.97 V and the 20 Ω circuit reproduced
-10.8722 mA. The survey decks are prepared. The two grids remain open.
+10.8722 mA. The earlier
+[20261226T044339Z-f6eeac7 archive](records/20261226T044339Z-f6eeac7/record.json)
+contains the prepared survey decks and the first standalone measurement.
+It predates the execution manifest and can be replayed read-only against
+the fixed archive identities. The two grids remain open.
 
 At row 31, column 7, high interconnect and 1 µm pitch, the all-address
 VSS-to-select section measured 11.757072 Ω. The standalone extraction

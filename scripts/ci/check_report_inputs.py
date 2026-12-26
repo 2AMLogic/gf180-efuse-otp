@@ -70,6 +70,7 @@ import argparse
 import hashlib
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 
@@ -147,6 +148,23 @@ def current_ma(value):
     return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
+def check_counts(path, cases, passing, minimum, limit, problems, maximum=None):
+    """A complete measurement group may still contain failing cases."""
+    if type(cases) is not int or not 1 <= cases <= limit:
+        problems.append(f"{path}: cases must be an integer from 1 through {limit}")
+        return
+    if type(passing) is not int or not 0 <= passing <= cases:
+        problems.append(f"{path}: passing must be an integer from 0 through {cases}")
+        return
+    if current_ma(minimum) and (passing == cases) != (minimum >= TARGET_A2_MA):
+        problems.append(f"{path}: passing count {passing} of {cases} contradicts minimum {minimum} mA")
+    if maximum is not None:
+        if not current_ma(maximum) or (current_ma(minimum) and maximum < minimum):
+            problems.append(f"{path}: maximum current must be finite and at least the minimum")
+        elif (passing == 0) != (maximum < TARGET_A2_MA):
+            problems.append(f"{path}: passing count {passing} of {cases} contradicts maximum {maximum} mA")
+
+
 def measured_minima(results, problems):
     """Read the per-body measurements independently of their summary copies."""
     minima = {"all_address_sweep": [], "worst_address_135_point_grid": [],
@@ -161,8 +179,11 @@ def measured_minima(results, problems):
             if not isinstance(entry, dict):
                 problems.append(f"{path} must be an object")
                 continue
-            if "all_address_minimum_ma" in entry:
-                value = entry["all_address_minimum_ma"]
+            if any(field in entry for field in ("all_address_cases", "all_address_passing", "all_address_minimum_ma")):
+                value = entry.get("all_address_minimum_ma")
+                check_counts(f"{path}.all_address", entry.get("all_address_cases"),
+                             entry.get("all_address_passing"), value, 256, problems,
+                             entry.get("all_address_maximum_ma"))
                 if current_ma(value):
                     minima["all_address_sweep"].append(value)
                 else:
@@ -176,6 +197,8 @@ def measured_minima(results, problems):
                 for fuse, point in grid.items():
                     value = point.get("minimum_current_ma") if isinstance(point, dict) else None
                     if current_ma(value):
+                        check_counts(f"{path}.{field}.{fuse}", point.get("cases"),
+                                     point.get("passing"), value, 45, problems, point.get("maximum_current_ma"))
                         minima[key].append(value)
                     else:
                         problems.append(f"{path}.{field}.{fuse}.minimum_current_ma must be a finite current")
@@ -193,16 +216,62 @@ def object_at(data, *keys):
     return data if isinstance(data, dict) else {}
 
 
-def fixed_currents(data, model, problems):
+def record_file(root, record):
+    """Resolve a repo-relative simulation record without following it outside the tree."""
+    root = Path(root).resolve()
+    if not isinstance(record, str) or not record:
+        raise ValueError("missing record reference")
+    path = Path(record)
+    resolved = (root / path / "record.json").resolve()
+    if path.is_absolute() or ".." in path.parts or not resolved.is_relative_to(root):
+        raise ValueError("record must be inside the repository")
+    return resolved
+
+
+def probe_problems(data, root):
+    """Re-read execution-bound controls using the same portable archive reader."""
+    if "probe_provenance_sha256" not in data:
+        if "--probe-controls" not in str(data.get("reproduction", "")):
+            return []
+        # The original delivered probe has only a hash-checked read-only archive.
+        if data.get("record") != "sim/program-current-routed/records/20261226T044339Z-f6eeac7":
+            return ["standalone program-current record requires probe_provenance_sha256"]
+    if root is None:
+        return []
+    record = data.get("record")
+    reader = Path(__file__).resolve().parents[2] / "sim/program-current-routed/summarize.py"
+    try:
+        file = record_file(root, record)
+        proc = subprocess.run([sys.executable, "-I", str(reader), str(file.parent), "--read",
+                               "--root", str(Path(root).resolve())], capture_output=True, text=True, timeout=30)
+        if proc.returncode:
+            return [f"standalone probe provenance check failed for {record}: {proc.stderr.strip()}"]
+        replay = json.loads(proc.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return [f"cannot verify standalone probe record {record}: {exc}"]
+    fields = ("record", "gds", "sha256", "pdk_revision", "probe_provenance_sha256",
+              "controls", "results", "coverage", "complete", "missing_units")
+    problems = [f"standalone probe {field} disagrees with replay of {record}"
+                for field in fields if data.get(field) != replay.get(field)]
+    if "retained_shortfall" not in data:
+        for field in ("worst_case", "driver_supply_model"):
+            if data.get(field) != replay.get(field):
+                problems.append(f"standalone probe {field} disagrees with replay of {record}")
+    return problems
+
+
+def fixed_currents(data, model, problems, *, require_controls=True):
     """Cross-check the fixed-address table against the corner summaries."""
     effects = object_at(data, "controls", "driver_supply_effect_ma")
     if {key for key in model if key.endswith("_corner_ma")} != set(CORNER_FIELDS.values()):
         problems.append("driver_supply_model requires the nominal and high interconnect corners")
     for field in CORNER_FIELDS.values():
         for supply in ("local_tap_driver_supplies", "external_pin_driver_supplies"):
-            if set(object_at(model, field, supply)) != set(BODY_CONNECTIONS):
+            bodies = set(object_at(model, field, supply))
+            if bodies - set(BODY_CONNECTIONS) or (require_controls and bodies != set(BODY_CONNECTIONS)):
                 problems.append(f"{field}.{supply} requires both body connections")
-    if set(effects) != {f"{c}_{b}" for c, b in PAIRS}:
+    pairs = {f"{c}_{b}" for c, b in PAIRS}
+    if set(effects) - pairs or (require_controls and set(effects) != pairs):
         problems.append("controls.driver_supply_effect_ma requires all four interconnect/body pairs")
     measured = {}
     for corner, body in PAIRS:
@@ -211,13 +280,16 @@ def fixed_currents(data, model, problems):
         for supply in ("local_tap", "external_pin"):
             value = entry.get(supply)
             path = f"controls.driver_supply_effect_ma.{key}.{supply}"
+            field = CORNER_FIELDS[corner]
+            copies = object_at(model, field, f"{supply}_driver_supplies")
+            if not require_controls and supply not in entry and body not in copies:
+                continue
             if not current_ma(value):
                 problems.append(f"{path} must be a finite current in mA")
                 continue
             if supply == "local_tap":
                 measured[key] = value
-            field = CORNER_FIELDS[corner]
-            copy = object_at(model, field, f"{supply}_driver_supplies").get(body)
+            copy = copies.get(body)
             if not current_ma(copy) or copy != value:
                 problems.append(f"{field}.{supply}_driver_supplies.{body} must match {path} ({value} mA)")
     return measured
@@ -229,9 +301,13 @@ def full_coverage(data):
     pairs = {f"{c}_{b}" for c, b in PAIRS}
     controls = object_at(data, "controls")
     widths = object_at(controls, "undersized_4um_select_local_supplies_ma")
+    effects = object_at(controls, "driver_supply_effect_ma")
     if (set(coverage) != pairs or data.get("missing_units") != []
             or not current_ma(controls.get("schematic_20ohm_route_ma"))
-            or set(widths) != pairs or not all(current_ma(v) for v in widths.values())):
+            or set(widths) != pairs or not all(current_ma(v) for v in widths.values())
+            or set(effects) != pairs or any(
+                not current_ma(object_at(effects, pair).get(supply))
+                for pair in pairs for supply in ("local_tap", "external_pin"))):
         return False
     for corner, body in PAIRS:
         if coverage[f"{corner}_{body}"] != {"all_address_sweep": "complete",
@@ -253,9 +329,53 @@ def full_coverage(data):
     return True
 
 
-def replay_currents(data, model, problems):
+def retained_current(data, model, measured, problems, root):
+    """Validate an overriding shortfall from a separate same-stream run.
+
+    The primary campaign supplies its own coverage and measurement groups.
+    The reference supplies a lower binding observation without conflating the
+    two campaigns' survey/grid counts.
+    """
+    if "retained_shortfall" not in data:
+        return
+    retained = object_at(data, "retained_shortfall")
+    minimum = retained.get("minimum_current_ma")
+    record = retained.get("record")
+    if (not current_ma(minimum) or minimum >= TARGET_A2_MA
+            or minimum >= min(measured.values(), default=math.inf)
+            or not isinstance(record, str) or not record or record == data.get("record")):
+        problems.append("retained_shortfall must name a separate record with a lower, sub-10 mA minimum")
+        return
+    measured["retained_shortfall"] = minimum
+    if root is None:
+        return
+    try:
+        header = json.loads(record_file(root, record).read_text())
+    except (OSError, ValueError) as exc:
+        problems.append(f"cannot read retained shortfall record {record}: {exc}")
+        return
+    result = object_at(header, "result")
+    source = object_at(result, "driver_supply_model")
+    if (result.get("record") != record or result.get("sha256") != data.get("sha256")
+            or result.get("gds") != data.get("gds") or "retained_shortfall" in result
+            or result.get("pdk_revision") != header.get("pdk_revision")):
+        problems.append(f"retained shortfall record {record} does not identify a standalone run on this stream")
+        return
+    for problem in driver_supply_problems(result, root=root, require_controls=False):
+        problems.append(f"retained shortfall record {record}: {problem}")
+    if minimum != object_at(source, "minimum_with_local_supplies_ma").get("binding_case"):
+        problems.append(f"retained shortfall minimum disagrees with {record}")
+    for field in ("status", "binding_group", "binding_case", "local_supply_nodes_v",
+                  "margin_ua_vs_10_ma", "shortfall_ua_vs_10_ma"):
+        if model.get(field) != source.get(field):
+            problems.append(f"retained shortfall {field} disagrees with {record}")
+    if data.get("worst_case") != result.get("worst_case"):
+        problems.append(f"retained shortfall worst_case disagrees with {record}")
+
+
+def replay_currents(data, model, problems, *, root=None, require_controls=True):
     """Collect observed minima. The binding claim never enters this set."""
-    measured = fixed_currents(data, model, problems)
+    measured = fixed_currents(data, model, problems, require_controls=require_controls)
     results = data.get("results")
     if not isinstance(results, dict):
         problems.append("results must be an object")
@@ -275,6 +395,7 @@ def replay_currents(data, model, problems):
                             f"measured minimum in results is {value!r}")
     if set(minima) - (sweeps.keys() | {"binding_case"}):
         problems.append("minimum_with_local_supplies_ma contains an unknown measurement group")
+    retained_current(data, model, measured, problems, root)
     lowest = min(measured.values(), default=None)
     claimed = minima.get("binding_case")
     if not current_ma(claimed) or claimed != lowest:
@@ -305,7 +426,7 @@ def legacy_currents(model, problems):
     return measured
 
 
-def driver_supply_problems(data):
+def driver_supply_problems(data, *, root=None, require_controls=True):
     """Determine A2 from fixed local taps, measured sweep minima and coverage."""
     model = data.get("driver_supply_model")
     if not isinstance(model, dict):
@@ -314,10 +435,11 @@ def driver_supply_problems(data):
     replay = ("minimum_with_local_supplies_ma" in model
               or any(key in data for key in ("coverage", "complete", "controls", "results")))
     if replay:
-        measured = replay_currents(data, model, problems)
+        measured = replay_currents(data, model, problems, root=root, require_controls=require_controls)
         complete = full_coverage(data)
         if data.get("complete") is not complete:
             problems.append(f"complete must be {complete} for the measured program-current coverage")
+        problems.extend(probe_problems(data, root))
     else:
         measured = legacy_currents(model, problems)
         complete = False
@@ -370,7 +492,7 @@ def check(root):
             if not isinstance(content_hash, str):
                 problems.append(f"{path}: sha256 must be a string")
                 continue
-            problems.extend(f"{path}: {m}" for m in driver_supply_problems(data))
+            problems.extend(f"{path}: {m}" for m in driver_supply_problems(data, root=root))
         else:
             provenance = data.get("provenance")
             content_hash = None

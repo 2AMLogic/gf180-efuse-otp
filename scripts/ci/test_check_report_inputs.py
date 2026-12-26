@@ -72,11 +72,12 @@ def passing_current(complete=True):
             state = "complete" if complete else "not run"
             coverage[pair] = {"all_address_sweep": state, "worst_address_135_point_grid": state}
             if complete:
-                bodies[body] = {"all_address_cases": 256, "all_address_minimum_ma": 10.1,
+                bodies[body] = {"all_address_cases": 256, "all_address_passing": 256,
+                                "all_address_minimum_ma": 10.1,
                                 "all_address_worst": address, "grid_address": address,
                                 "refined_address_is_sweep_worst": True,
                                 "worst_address_program_grid": {
-                                    fuse: {"cases": 45, "minimum_current_ma": 10.2}
+                                    fuse: {"cases": 45, "passing": 45, "minimum_current_ma": 10.2}
                                     for fuse in ("140", "200", "260")}}
         results[corner] = {"by_body_connection": bodies}
     return {"driver_supply_model": model, "complete": complete, "coverage": coverage,
@@ -309,6 +310,8 @@ class Test(unittest.TestCase):
         model["minimum_with_local_supplies_ma"].update(
             binding_case=9.8, all_address_sweep=9.9, worst_address_135_point_grid=9.8)
         model["status"] = "shortfall"
+        body["all_address_passing"] = 255
+        body["worst_address_program_grid"]["260"]["passing"] = 44
         self.assertEqual(cri.driver_supply_problems(data), [])
         for bad in ("9.95", True, float("inf"), float("nan")):
             with self.subTest(bad=bad):
@@ -363,6 +366,32 @@ class Test(unittest.TestCase):
                 else:
                     data["missing_units"].append("controls")
                 self.assertIn("incomplete program-current coverage", "\n".join(cri.driver_supply_problems(data)))
+
+    def test_program_current_rejects_contradictory_passing_counts(self):
+        for survey_count, grid_count in ((255, 44), (257, 46), (True, False), (None, -1), (256.0, 45.0)):
+            with self.subTest(survey_count=survey_count, grid_count=grid_count):
+                data = passing_current()
+                rail = data["results"]["high"]["by_body_connection"]["rail"]
+                rail["all_address_passing"] = survey_count
+                rail["worst_address_program_grid"]["260"]["passing"] = grid_count
+                errors = "\n".join(cri.driver_supply_problems(data))
+                self.assertIn("all_address: passing", errors)
+                self.assertIn("worst_address_program_grid.260: passing", errors)
+        data = passing_current()
+        rail = data["results"]["high"]["by_body_connection"]["rail"]
+        rail["all_address_minimum_ma"] = 9.9
+        rail["worst_address_program_grid"]["260"]["minimum_current_ma"] = 9.8
+        model = data["driver_supply_model"]
+        model["status"] = "shortfall"
+        model["minimum_with_local_supplies_ma"].update(
+            binding_case=9.8, all_address_sweep=9.9, worst_address_135_point_grid=9.8)
+        errors = "\n".join(cri.driver_supply_problems(data))
+        self.assertIn("passing count 256 of 256", errors)
+        self.assertIn("passing count 45 of 45", errors)
+        rail["all_address_passing"] = 255
+        rail["worst_address_program_grid"]["260"]["passing"] = 44
+        self.assertTrue(cri.full_coverage(data))
+        self.assertEqual(cri.driver_supply_problems(data), [])
 
     def test_recorded_hash_mismatch_fails(self):
         files = clean_tree()

@@ -26,11 +26,15 @@ pinned C variant per sim/pdk.json). --local rewrites them to the pinned
 variant on this host for a single debugging operating point. stdlib only.
 """
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
 
-ARCHIVE = Path("sim/corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir")
+HERE = Path(__file__).resolve().parent
+ARCHIVE = HERE.parent / "corner-verification/records/20261123T205019Z-f6eeac7/prog_rf260.cir"
+PDK_CONFIG = json.loads((HERE.parent / "pdk.json").read_text())
+PDK_REVISION = PDK_CONFIG["open_pdks_revision"]
 PDK = "gf180mcuD"
 DESIGN = f"$PDK_ROOT/{PDK}/libs.tech/ngspice/design.ngspice"
 LIB = f"$PDK_ROOT/{PDK}/libs.tech/ngspice/sm141064.ngspice"
@@ -227,6 +231,11 @@ MEMBER_DECKS = 4      # decks per batch member: small jobs fit the fleet's
 DECK_TIMEOUT_S = 300  # shared vCPU budget (#407); a 32-address deck takes ~1 min
 
 
+def pdk_stamp(revision):
+    """klt sources-sha256 uses the normalized open_pdks SOURCES text."""
+    return hashlib.sha256(f"open_pdks {revision}".encode()).hexdigest()
+
+
 def write_request(decks, out, stem):
     """Write the decks and one deck-list request per MEMBER_DECKS decks beside
     them (<stem>.partNN.request.json): returns the member request paths."""
@@ -239,8 +248,10 @@ def write_request(decks, out, stem):
         entries.append({"id": deck_id, "deck": path.name, "timeout_s": DECK_TIMEOUT_S})
     members = []
     for n, start in enumerate(range(0, len(entries), MEMBER_DECKS)):
-        request = {"backend": "batch", "models": {"pdk": PDK}, "decks": entries[start:start + MEMBER_DECKS],
-                   "options": {"timeout_s": DECK_TIMEOUT_S, "max_workers": 2},
+        request = {"backend": "batch",
+                   "models": {"pdk": PDK, "pdk_expect": {"stamp_sha256": pdk_stamp(PDK_REVISION)}},
+                   "decks": entries[start:start + MEMBER_DECKS],
+                   "options": {"timeout_s": DECK_TIMEOUT_S, "max_workers": 2, "require_pdk_match": True},
                    "batch": {"capacity_wait_s": 600}}
         member = out / f"{stem}.part{n:02d}.request.json"
         member.write_text(json.dumps(request, indent=1) + "\n")

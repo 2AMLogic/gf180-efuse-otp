@@ -48,30 +48,28 @@ fi
 
 if (( probe )); then
   # Explicit single-stimulus controls, never a retry of a failed submission.
-  mkdir "$rec/probes"
-  for name in controls schematic20; do
-    probe_rc=0
-    sed "s|\\\$PDK_ROOT|$PDK_ROOT|g" "$rec/controls/$name.spice" \
-      | ngspice -b > "$rec/probes/$name.stdout" 2> "$rec/probes/$name.stderr" || probe_rc=$?
-    if (( probe_rc )); then
-      printf '%s\n' "$probe_rc" > "$rec/probes/$name.exit-code"
-    fi
-  done
-  version="$(ngspice --version | sed -n 's/.*ngspice-\([^ ]*\).*/\1/p')"
-  exec "${summary[@]}" --probe --ngspice "$version" --write "$repo/layout/program-current.json"
+  python3 -I "$here/probe.py" "$rec" --gds "$GDS" --pdk-root "$PDK_ROOT" --pdk-rev "$PDK_REVISION"
+  exec "${summary[@]}" --probe --write "$repo/layout/program-current.json"
 fi
 
 submit() {
   local stage="$1"
   shift
-  set +e
+  rc=0
   klt sim --batch-set "$@" --max-in-flight 4 --capacity-retries 3 --wait-for-capacity 600 \
-    -o "$rec/sets/$stage" --format json > "$rec/set-report-$stage.json" 2> "$rec/klt-$stage.err"
-  rc=$?
-  set -e
+    -o "$rec/sets/$stage" --format json > "$rec/set-report-$stage.json" 2> "$rec/klt-$stage.err" || rc=$?
+  # Preflight or transport failure can leave empty/non-JSON stdout. Keep it as
+  # a raw log so the final summary can still consume earlier valid envelopes.
+  if ! jq -e -s 'length == 1 and (.[0] | type == "object" and (.requests | type == "array")
+      and all(.requests[]; type == "object" and (.request | type == "string")
+          and (.status | type == "string") and (.report | type == "null" or type == "string")))' \
+      "$rec/set-report-$stage.json" >/dev/null 2>&1; then
+    mv "$rec/set-report-$stage.json" "$rec/klt-$stage.stdout"
+    if (( rc == 0 )); then rc=4; fi
+  fi
+  printf '%s\n' "$rc" > "$rec/klt-$stage.exit-code"
   if [[ $rc != 0 && $rc != 3 && $rc != 4 ]]; then
     echo "klt sim --batch-set failed (rc=$rc), see $rec/klt-$stage.err" >&2
-    exit "$rc"
   fi
 }
 

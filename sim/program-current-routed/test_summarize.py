@@ -1,23 +1,36 @@
 """Hermetic replay tests. No PDK, ngspice or batch capacity required."""
 import hashlib
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bench
+import probe
 import summarize
+
+sys.path.insert(0, str(HERE.parents[1] / "scripts/ci"))
+import check_report_inputs
 
 ARCHIVE = HERE / "records/20261225T222900Z-f6eeac7"
 DELIVERED = HERE / "records/20261226T044339Z-f6eeac7"
 WINNERS = {"nom_source": "1,3", "nom_rail": "8,5", "high_source": "31,7", "high_rail": "0,0"}
+WORKER = {
+    "pdk": {"variant": bench.PDK, "stamp_scheme": "sources-sha256",
+            "stamp_sha256": bench.pdk_stamp(bench.PDK_REVISION), "stamp_scope": "executed",
+            "models_staged": False},
+    "pdk_stamp_comparison": {"status": "match", "required": True},
+}
 
 
 class Replay(unittest.TestCase):
@@ -26,14 +39,19 @@ class Replay(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.rec = self.root / "record"
-        self.args = SimpleNamespace(root=self.root, pdk_rev="test", klt="test")
+        self.args = SimpleNamespace(root=self.root, pdk_rev=bench.PDK_REVISION, klt="test")
         self.envelopes = []
         shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+        self.record(self.control_logs(passing=True))
+
+    @staticmethod
+    def control_logs(passing=False):
         logs = {name: (DELIVERED / "probes" / f"{name}.stdout").read_text()
-                for name in ("controls", "schematic20")}
+                for name in probe.NAMES}
         # Passing controls isolate whether the surveyed or PVT minimum decides A2.
-        logs["controls"] = logs["controls"].replace("9.98459e-03", "1.00100e-02")
-        self.record(logs)
+        if passing:
+            logs["controls"] = logs["controls"].replace("9.98459e-03", "1.00100e-02")
+        return logs
 
     def record(self, units):
         first = next(iter(units))
@@ -57,7 +75,8 @@ class Replay(unittest.TestCase):
                 digest = hashlib.sha256((inputs / filename).read_bytes()).hexdigest()
                 reports.append({"id": name, "status": "pass", "stdout": stdout,
                                 "deck": filename, "deck_sha256": digest})
-            (directory / "report.json").write_text(json.dumps({"units": reports}))
+            (directory / "report.json").write_text(json.dumps({
+                "units": reports, "environment": {"remote": {"worker_environment": WORKER}}}))
             members.append({"status": "pass", "request": f"/old/{group}/{request.name}",
                             "report": f"/old/sets/{group}/{member}/report.json"})
         self.envelopes.append({"requests": members})
@@ -112,7 +131,7 @@ class Replay(unittest.TestCase):
         layout.mkdir(exist_ok=True)
         stream = summarize.load(record / "networks/worst.json")["sha256"]
         (layout / "efuse_otp_array.gds.sha256").write_text(stream)
-        args = [str(record), "--root", str(self.root), "--pdk-rev", "test", "--klt", "test",
+        args = [str(record), "--root", str(self.root), "--pdk-rev", bench.PDK_REVISION, "--klt", "test",
                 "--stamp", "test", "--write", str(layout / "program-current.json"), *options]
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             return summarize.main(args)
@@ -120,6 +139,33 @@ class Replay(unittest.TestCase):
     def save_reports(self):
         for i, envelope in enumerate(self.envelopes):
             (self.rec / f"set-report-{i}.json").write_text(json.dumps(envelope))
+
+    def record_probes(self, record, logs=None, exit_codes=None, gds=None):
+        """Simulate ngspice, using the real probe executor and capture path."""
+        logs = logs or self.control_logs()
+        exit_codes = exit_codes or {}
+        if not (record / "networks/worst.json").exists():
+            shutil.copytree(DELIVERED / "networks", record / "networks")
+        net = summarize.load(record / "networks/worst.json")
+        addr = ",".join(map(str, net["address"]))
+        bench.write_request(bench.build_controls(net, addr, False) + bench.build_schematic(False),
+                            record / "controls", "controls.decks")
+        pdk_root = self.root / "pdk"
+        for variant in (bench.PDK_CONFIG["variant"], bench.PDK):
+            directory = pdk_root / variant / "libs.tech/ngspice"
+            directory.mkdir(parents=True, exist_ok=True)
+            (pdk_root / variant / "SOURCES").write_text(f"open_pdks {bench.PDK_REVISION}\n")
+            for name in bench.PDK_CONFIG["fleet_checked_model_files"]:
+                (directory / name).write_text("fixture model")
+        runs = [subprocess.CompletedProcess(["ngspice", "--version"], 0, "ngspice-47\n", "")]
+        runs.extend(subprocess.CompletedProcess(["ngspice", "-b"], exit_codes.get(name, 0),
+                                                logs[name].encode(), b"") for name in probe.NAMES)
+        with mock.patch.object(probe.subprocess, "run", side_effect=runs) as execute:
+            probe.execute(record, gds or HERE.parents[1] / "layout/efuse_otp_array.gds", pdk_root,
+                          bench.PDK_REVISION)
+        for call, name in zip(execute.call_args_list[1:], probe.NAMES):
+            self.assertEqual(call.kwargs["input"], probe.expand(
+                (record / "controls" / f"{name}.spice").read_bytes(), pdk_root))
 
     def test_archived_report_is_relocatable(self):
         self.args.root = HERE.parents[1]
@@ -310,12 +356,12 @@ class Replay(unittest.TestCase):
         self.assertEqual(out, summarize.load(self.root / "layout/program-current.json"))
 
     def test_probe_requires_routed_taps_and_schematic_stimulus(self):
-        shutil.copytree(DELIVERED / "probes", self.rec / "probes")
+        logs = self.control_logs()
         for name, measurement in (("controls", "v_cdvs_high_rail_local"),
                                   ("schematic20", "v_col_sel_route20")):
-            stdout = self.rec / "probes" / f"{name}.stdout"
-            stdout.write_text("\n".join(line for line in stdout.read_text().splitlines()
-                                        if line.split("=")[0].strip() != measurement))
+            logs[name] = "\n".join(line for line in logs[name].splitlines()
+                                   if line.split("=")[0].strip() != measurement)
+        self.record_probes(self.rec, logs)
         self.assertEqual(self.write_summary(self.rec, "--probe", "--ngspice", "47"), 4)
         out = summarize.load(self.rec / "record.json")["result"]
         self.assertIn("controls/high_rail_local", " ".join(out["missing_units"]))
@@ -324,8 +370,7 @@ class Replay(unittest.TestCase):
         self.assertFalse((self.root / "layout/program-current.json").exists())
 
     def test_failed_probe_keeps_schematic_without_claiming_a_binding_point(self):
-        shutil.copytree(DELIVERED / "probes", self.rec / "probes")
-        (self.rec / "probes/controls.exit-code").write_text("1\n")
+        self.record_probes(self.rec, exit_codes={"controls": 1})
         self.assertEqual(self.write_summary(self.rec, "--probe", "--ngspice", "47"), 4)
         out = summarize.load(self.rec / "record.json")["result"]
         self.assertIsNone(out["worst_case"])
@@ -334,10 +379,6 @@ class Replay(unittest.TestCase):
         self.assertFalse((self.root / "layout/program-current.json").exists())
 
     def test_narrower_rerun_keeps_published_sweep_unless_explicitly_replaced(self):
-        def probes(record):
-            shutil.copytree(DELIVERED / "networks", record / "networks")
-            shutil.copytree(DELIVERED / "probes", record / "probes")
-
         self.record(self.survey())
         self.record(self.grid())
         self.save_reports()
@@ -345,16 +386,273 @@ class Replay(unittest.TestCase):
         layout = self.root / "layout/program-current.json"
         previous = layout.read_bytes()
         second = self.root / "controls-only"
-        probes(second)
+        self.record_probes(second)
         self.assertEqual(self.write_summary(second, "--probe", "--ngspice", "47", "--controls-only"), 0)
         self.assertEqual(layout.read_bytes(), previous)
         raw = summarize.load(second / "record.json")["result"]
         self.assertFalse(raw["complete"])
         self.assertEqual(raw["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.98459)
         replacement = self.root / "replacement"
-        probes(replacement)
+        self.record_probes(replacement)
         self.assertEqual(self.write_summary(replacement, "--probe", "--ngspice", "47", "--replace-diagnostic"), 0)
         self.assertEqual(summarize.load(layout), summarize.load(replacement / "record.json")["result"])
+
+    def test_unbound_probe_logs_cannot_be_published_or_replayed(self):
+        shutil.copytree(DELIVERED / "probes", self.rec / "probes")
+        with self.assertRaisesRegex(ValueError, "execution provenance"):
+            self.write_summary(self.rec, "--probe", "--ngspice", "47")
+        self.assertFalse((self.rec / "record.json").exists())
+        self.assertFalse((self.root / "layout/program-current.json").exists())
+        # Giving the bare logs a record header does not make --read safe.
+        (self.rec / "record.json").write_text(json.dumps({
+            "pdk_revision": bench.PDK_REVISION, "klt_version": None, "engine_versions": ["47"]}))
+        with self.assertRaisesRegex(ValueError, "execution provenance"):
+            summarize.main([str(self.rec), "--root", str(self.root), "--read"])
+
+    def test_probe_identity_checks_stream_network_decks_and_output(self):
+        older = self.root / "other"
+        shutil.copytree(DELIVERED / "networks", older / "networks")
+        gds = self.root / "other.gds"
+        gds.write_bytes(b"another stream")
+        path = older / "networks/worst.json"
+        net = summarize.load(path)
+        net["sha256"] = hashlib.sha256(gds.read_bytes()).hexdigest()
+        path.write_text(json.dumps(net))
+        self.record_probes(older, gds=gds)
+        # Even genuine delivered control decks cannot rebind another run's logs.
+        shutil.copytree(older / "probes", self.rec / "probes")
+        with self.assertRaisesRegex(ValueError, "provenance disagrees"):
+            self.write_summary(self.rec, "--probe")
+        shutil.rmtree(self.rec / "probes")
+        self.record_probes(self.rec)
+        for filename in ("networks/worst.json", "controls/controls.spice",
+                         "probes/controls.stdout", "probes/schematic20.stderr"):
+            path = self.rec / filename
+            before = path.read_bytes()
+            with self.subTest(filename=filename):
+                path.write_bytes(before + b"\n")
+                with self.assertRaisesRegex(ValueError, "provenance disagrees|probe .*sha256"):
+                    self.write_summary(self.rec, "--probe")
+                path.write_bytes(before)
+        self.assertEqual(self.write_summary(self.rec, "--probe"), 0)
+        published = summarize.load(self.root / "layout/program-current.json")
+        self.assertEqual(check_report_inputs.driver_supply_problems(published, root=self.root), [])
+        with redirect_stdout(StringIO()):
+            summarize.main([str(self.rec), "--root", str(self.root), "--read"])
+        path = self.rec / "probes/controls.stdout"
+        path.write_bytes(path.read_bytes() + b"\n")
+        with self.assertRaisesRegex(ValueError, "stdout_sha256"):
+            summarize.main([str(self.rec), "--root", str(self.root), "--read"])
+        self.assertIn("standalone probe provenance check failed", "\n".join(
+            check_report_inputs.driver_supply_problems(published, root=self.root)))
+        manifest_path = self.rec / probe.MANIFEST
+        manifest = summarize.load(manifest_path)
+        manifest["units"]["controls"]["stdout_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "manifest disagrees with the saved record"):
+            summarize.main([str(self.rec), "--root", str(self.root), "--read"])
+
+    def test_original_probe_archive_is_read_only_and_hash_checked(self):
+        self.args.root = HERE.parents[1]
+        self.args.probe = self.args.read = True
+        with redirect_stderr(StringIO()) as log:
+            out, _ = summarize.summarize(DELIVERED, [], self.args)
+        self.assertIn("without an execution manifest", log.getvalue())
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.98459)
+        archive = self.root / DELIVERED.name
+        shutil.copytree(DELIVERED, archive)
+        self.args.root = self.root
+        path = archive / "probes/controls.stdout"
+        path.write_bytes(path.read_bytes() + b"\n")
+        with self.assertRaisesRegex(ValueError, "legacy probe archive identity mismatch"):
+            summarize.summarize(archive, [], self.args)
+
+    def test_requests_and_result_reader_require_worker_stamp(self):
+        for request in (self.rec / "controls").glob("*.request.json"):
+            data = summarize.load(request)
+            self.assertIs(data["options"]["require_pdk_match"], True)
+            self.assertEqual(data["models"]["pdk_expect"]["stamp_sha256"], bench.pdk_stamp(bench.PDK_REVISION))
+        self.record(self.survey(minimum=10.05))
+        self.record(self.grid())
+        member = self.envelopes[0]["requests"][0]
+        path = self.rec / Path(member["report"]).relative_to("/old")
+        original = summarize.load(path)
+        for change in ("mismatch", "not_comparable", "missing", "different_digest", "image"):
+            with self.subTest(change=change):
+                data = json.loads(json.dumps(original))
+                remote = data["environment"]["remote"]
+                worker = remote["worker_environment"]
+                if change == "missing":
+                    del remote["worker_environment"]
+                elif change == "different_digest":
+                    worker["pdk"]["stamp_sha256"] = "a" * 64
+                elif change == "image":
+                    worker["pdk"]["stamp_scope"] = "image"
+                else:
+                    worker["pdk_stamp_comparison"]["status"] = change
+                path.write_text(json.dumps(data))
+                out = self.summary()
+                self.assertFalse(out["complete"])
+                self.assertEqual(out["controls"]["driver_supply_effect_ma"], {})
+                self.assertIn("worker PDK does not match", " ".join(out["missing_units"]))
+        # A good shard remains usable when a different worker ran the other deck.
+        worker = original["environment"]["remote"]["worker_environment"]
+        original["environment"]["remote"] = {"shards": [
+            {"unit_ids": ["controls"], "worker_pdk": worker["pdk"],
+             "pdk_stamp_comparison": worker["pdk_stamp_comparison"]},
+            {"unit_ids": ["schematic20"], "worker_pdk": worker["pdk"],
+             "pdk_stamp_comparison": {"status": "mismatch"}}]}
+        path.write_text(json.dumps(original))
+        out = self.summary()
+        self.assertFalse(out["complete"])
+        self.assertEqual(len(out["controls"]["driver_supply_effect_ma"]), 4)
+        self.assertIsNone(out["controls"]["schematic_20ohm_route_ma"])
+
+    def start_campaign(self, name, survey_min, grid_min):
+        if name:
+            self.rec = self.root / name
+            shutil.copytree(DELIVERED / "networks", self.rec / "networks")
+            self.envelopes = []
+            self.record(self.control_logs(passing=True))
+        self.record(self.survey(minimum=survey_min))
+        self.record(self.grid(minimum=grid_min))
+        self.save_reports()
+        self.assertEqual(self.write_summary(), 0)
+        return summarize.load(self.rec / "record.json")["result"]
+
+    def test_same_stream_conflicting_rerun_cannot_leave_a_published_pass(self):
+        first = self.start_campaign(None, 10.05, 10.2)
+        second = self.start_campaign("conflicting", 10.051, 9.8)
+        layout = self.root / "layout/program-current.json"
+        published = summarize.load(layout)
+        self.assertTrue(published["complete"])
+        self.assertEqual(published["record"], first["record"])
+        self.assertEqual(published["results"], first["results"])
+        self.assertEqual(published["retained_shortfall"], {
+            "record": second["record"], "minimum_current_ma": 9.8})
+        self.assertEqual(published["worst_case"], second["worst_case"])
+        self.assertEqual(published["driver_supply_model"]["margin_ua_vs_10_ma"], -200)
+        self.assertIn("shortfall", published["driver_supply_model"]["status"])
+        self.assertEqual(check_report_inputs.driver_supply_problems(published, root=self.root), [])
+        # A later passing campaign can improve the primary coverage, but the
+        # previously retained measurement must still bind the verdict.
+        third = self.start_campaign("third", 10.049, 10.15)
+        published = summarize.load(layout)
+        self.assertEqual(published["record"], third["record"])
+        self.assertEqual(published["retained_shortfall"]["record"], second["record"])
+        self.assertEqual(published["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.8)
+        self.assertEqual(check_report_inputs.driver_supply_problems(published, root=self.root), [])
+        # The checker independently resolves the referenced record.
+        published["retained_shortfall"]["record"] = "invented"
+        self.assertIn("cannot read retained shortfall record", " ".join(
+            check_report_inputs.driver_supply_problems(published, root=self.root)))
+
+    def test_partial_control_shortfall_invalidates_an_earlier_pass(self):
+        first = self.start_campaign(None, 10.05, 10.2)
+        second = self.root / "partial"
+        logs = self.control_logs()
+        logs["controls"] = "\n".join(line for line in logs["controls"].splitlines()
+                                     if not line.startswith("i_high_rail_ideal "))
+        self.record_probes(second, logs)
+        self.assertEqual(self.write_summary(second, "--probe"), 4)
+        published = summarize.load(self.root / "layout/program-current.json")
+        self.assertEqual(published["results"], first["results"])
+        self.assertEqual(published["retained_shortfall"]["minimum_current_ma"], 9.98459)
+        self.assertIn("shortfall", published["driver_supply_model"]["status"])
+        self.assertEqual(check_report_inputs.driver_supply_problems(published, root=self.root), [])
+
+    def test_runner_finalizes_survey_when_pvt_preflight_returns_no_envelope(self):
+        # Run the real orchestration in a small checkout with cached extraction
+        # and a fleet transport that supplies just the initial stage.
+        self.record(self.survey())
+        fixture = self.rec
+        envelope = fixture / "survey.json"
+        envelope.write_text(json.dumps({
+            "requests": [member for report in self.envelopes for member in report["requests"]]}))
+        repo = self.root / "runner"
+        replay = repo / "sim/program-current-routed"
+        replay.mkdir(parents=True)
+        (repo / "sim/lib").mkdir()
+        for name in ("run.sh", "bench.py", "summarize.py", "probe.py"):
+            shutil.copyfile(HERE / name, replay / name)
+        for name in ("bench_record.py", "pdk_env.sh"):
+            shutil.copyfile(HERE.parent / "lib" / name, repo / "sim/lib" / name)
+        shutil.copyfile(HERE.parent / "pdk.json", repo / "sim/pdk.json")
+        archive = repo / bench.ARCHIVE.relative_to(HERE.parents[1])
+        archive.parent.mkdir(parents=True)
+        shutil.copyfile(bench.ARCHIVE, archive)
+        (repo / "layout").mkdir()
+        for name in ("efuse_otp_array.gds", "efuse_otp_array.gds.sha256"):
+            (repo / "layout" / name).symlink_to(HERE.parents[1] / "layout" / name)
+        ciel = self.root / "ciel"
+        pdk = ciel / "ciel/gf180mcu/versions" / bench.PDK_REVISION
+        for variant in (bench.PDK_CONFIG["variant"], bench.PDK):
+            models = pdk / variant / "libs.tech/ngspice"
+            models.mkdir(parents=True)
+            (pdk / variant / "SOURCES").write_text(f"open_pdks {bench.PDK_REVISION}\n")
+            for name in bench.PDK_CONFIG["fleet_checked_model_files"]:
+                (models / name).write_text("fixture model")
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        scripts = {
+            "uv": """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+
+def arg(name):
+    return sys.argv[sys.argv.index(name) + 1]
+
+fixture = Path(os.environ["REPLAY_NETWORK_FIXTURE"])
+out = Path(arg("--out") + ".json")
+out.parent.mkdir(parents=True, exist_ok=True)
+if arg("--mode") == "all":
+    out.write_bytes((fixture / "all.json").read_bytes())
+elif (arg("--row"), arg("--col")) == ("31", "7"):
+    out.write_bytes((fixture / "worst.json").read_bytes())
+else:
+    net = json.loads((fixture / "all.json").read_text())
+    net.update(mode="address", address=[int(arg("--row")), int(arg("--col"))])
+    out.write_text(json.dumps(net))
+""",
+            "klt": """#!/usr/bin/env python3
+import os, shutil, sys
+from pathlib import Path
+
+if sys.argv[1:] == ["--version"]:
+    print("test klt")
+    sys.exit(0)
+stage = Path(sys.argv[sys.argv.index("-o") + 1])
+if stage.name == "pvt":
+    print("preflight refused", file=sys.stderr)
+    sys.exit(1)
+fixture = Path(os.environ["REPLAY_FLEET_FIXTURE"])
+shutil.copytree(fixture / "sets", stage.parent)
+print((fixture / "survey.json").read_text())
+""",
+        }
+        for name, script in scripts.items():
+            path = bin_dir / name
+            path.write_text(script)
+            path.chmod(0o755)
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CIEL_ROOT": str(ciel),
+               "REPLAY_NETWORK_FIXTURE": str(DELIVERED / "networks"), "REPLAY_FLEET_FIXTURE": str(fixture)}
+        run = subprocess.run(["bash", str(replay / "run.sh")], cwd=repo, env=env, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        record, = (replay / "records").iterdir()
+        self.assertTrue((record / "klt-pvt.stdout").exists())
+        self.assertFalse((record / "set-report-pvt.json").exists())
+        out = summarize.load(record / "record.json")["result"]
+        self.assertEqual(out["submission_exit_codes"], {"pvt": 1, "survey": 0})
+        self.assertIn("pvt/klt exited 1", out["missing_units"])
+        self.assertEqual(out["driver_supply_model"]["minimum_with_local_supplies_ma"]["binding_case"], 9.0)
+        self.assertFalse(out["complete"])
+        self.assertEqual(sum(out["results"][c]["by_body_connection"][b]["all_address_cases"]
+                             for c, b in summarize.PAIRS), 1024)
+        self.assertEqual(out, summarize.load(repo / "layout/program-current.json"))
+        replayed = subprocess.run([sys.executable, "-I", str(replay / "summarize.py"), str(record),
+                                   "--read", "--root", str(repo)], cwd=repo, capture_output=True, text=True)
+        self.assertEqual(replayed.returncode, 0, replayed.stderr)
+        self.assertEqual(json.loads(replayed.stdout), out)
 
     def test_decks_drive_column_and_terminate_sense(self):
         network = summarize.load(self.rec / "networks/worst.json")
