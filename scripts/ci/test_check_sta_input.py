@@ -3,18 +3,24 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 CHECKER = REPO / "signoff" / "check-sta-input.sh"
+READER = REPO / "scripts" / "ci" / "check_sta_input.py"
 MANIFEST = "signoff/block-manifest.json"
+RECORD = "signoff/block-manifest.signoff.json"
 DEF = Path("layout/efuse_otp_ctrl.def")
 RECORDED = Path("layout/.klt/place-and-route/efuse_otp_ctrl.def")
 REPORT = "sim/controller-sta/sta-100ns.e8d7a641.report.json"
+OTHER = "sim/controller-sta/other.report.json"
 DEF_SHA256 = hashlib.sha256((REPO / DEF).read_bytes()).hexdigest()
 BASH = shutil.which("bash")
+MISSING = object()
+UNSET = object()
 
 # Stand-in for uvx: records the argv it was given and what sat at the recorded
 # DEF path when the grader ran, then emits the canned re-grade and exit code.
@@ -35,9 +41,32 @@ def regrade(input_verified, kind="sta"):
          "citation": citation, "citations": [citation]}]}
 
 
+def scratch(verdict=True, second=UNSET):
+    # The committed record as a scratch re-grade: the sta verdict of its item 5
+    # digital row rewritten (MISSING drops the key), optionally with a second
+    # sta citation reading `second` appended.
+    graded = json.loads((REPO / RECORD).read_text(encoding="utf-8"))
+    row, = [i for i in graded["items"] if i.get("id") == 5 and i.get("partition") == "digital"]
+    sta = [c for c in [row["citation"]] + row["citations"] if c["kind"] == "sta"]
+    for citation in sta:
+        if verdict is MISSING:
+            citation.pop("input_verified", None)
+        else:
+            citation["input_verified"] = verdict
+    if second is not UNSET:
+        extra = dict(sta[0], file=OTHER)
+        if second is MISSING:
+            extra.pop("input_verified", None)
+        else:
+            extra["input_verified"] = second
+        row["citations"].append(extra)
+    return json.dumps(graded)
+
+
 def make_tree():
     root = Path(tempfile.mkdtemp())
-    for rel in ("signoff/check-sta-input.sh", "signoff/klt.sh", "signoff/klt-pin.txt", MANIFEST):
+    for rel in ("signoff/check-sta-input.sh", "signoff/klt.sh", "signoff/klt-pin.txt", MANIFEST,
+                "scripts/ci/check_sta_input.py"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, root / rel)
     (root / DEF).parent.mkdir(parents=True, exist_ok=True)
@@ -306,6 +335,116 @@ class Test(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("Usage:", p.stderr)
         self.assertEqual(self.log(), "")
+
+
+class TestReader(unittest.TestCase):
+    # The harness job's re-grade step runs the reader alone on the JSON it just
+    # produced: no staged path and no second grader run.
+
+    def read(self, graded, *args):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        path = root / "regraded.json"
+        path.write_text(graded, encoding="utf-8")
+        return subprocess.run([sys.executable, "-I", str(READER), str(path), *args],
+                              capture_output=True, text=True, timeout=60)
+
+    def assert_bound(self, p):
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(f"OK: item 5 digital sta citations bound to {DEF} (input_verified true: {REPORT})\n",
+                      p.stdout)
+
+    def test_committed_record_passes(self):
+        self.assert_bound(self.read((REPO / RECORD).read_text(encoding="utf-8")))
+
+    def test_true_passes(self):
+        self.assert_bound(self.read(scratch(verdict=True)))
+        self.assert_bound(self.read(json.dumps(regrade(True))))
+
+    def test_false_fails(self):
+        p = self.read(scratch(verdict=False))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn(f"{REPORT}: input_verified false", p.stderr)
+        self.assertNotIn("OK:", p.stdout)
+
+    def test_null_fails(self):
+        p = self.read(scratch(verdict=None))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn(f"{REPORT}: input_verified null", p.stderr)
+        self.assertNotIn("OK:", p.stdout)
+
+    def test_missing_verdict_fails(self):
+        p = self.read(scratch(verdict=MISSING))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn(f"{REPORT}: input_verified null", p.stderr)
+        self.assertNotIn("OK:", p.stdout)
+
+    def test_non_boolean_verdict_fails(self):
+        for got in (1, 0, "true", "false", []):
+            with self.subTest(got=got):
+                p = self.read(scratch(verdict=got))
+                self.assertEqual(p.returncode, 1)
+                self.assertIn(f"{REPORT}: input_verified {json.dumps(got)} (expected the JSON boolean true)",
+                              p.stderr)
+                self.assertNotIn("OK:", p.stdout)
+
+    def test_second_sta_citation_that_fails_fails(self):
+        for got in (False, None, MISSING):
+            with self.subTest(got=got):
+                p = self.read(scratch(verdict=True, second=got))
+                self.assertEqual(p.returncode, 1)
+                self.assertIn(f"{OTHER}: input_verified", p.stderr)
+                self.assertNotIn("OK:", p.stdout)
+
+    def test_second_sta_citation_that_passes_passes(self):
+        p = self.read(scratch(verdict=True, second=True))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(f"input_verified true: {REPORT}, {OTHER})\n", p.stdout)
+
+    def test_no_sta_citation_fails(self):
+        p = self.read(json.dumps(regrade(True, kind="functional-verification")))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("no kind: sta citation", p.stderr)
+
+    def test_missing_item_row_fails(self):
+        p = self.read(json.dumps({"items": []}))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("item 5 digital", p.stderr)
+
+    def test_two_item_rows_fail(self):
+        p = self.read(json.dumps({"items": regrade(True)["items"] * 2}))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("found 2", p.stderr)
+
+    def test_negative_control_expects_false(self):
+        p = self.read(scratch(verdict=False), "--negative-control")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("OK: negative control", p.stdout)
+        p = self.read(scratch(verdict=True), "--negative-control")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn(f"negative control: {REPORT} still input_verified true", p.stderr)
+
+    def test_unparseable_report_fails(self):
+        p = self.read("not json\n")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("no JSON", p.stderr)
+
+    def test_report_without_item_rows_fails(self):
+        for output in ('"scalar"', '{"schema_version": 1}'):
+            with self.subTest(output=output):
+                p = self.read(output)
+                self.assertEqual(p.returncode, 1)
+                self.assertIn("no item rows", p.stderr)
+
+    def test_missing_report_is_not_a_pass(self):
+        p = subprocess.run([sys.executable, "-I", str(READER), "/nonexistent/regraded.json"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("no JSON", p.stderr)
+
+    def test_missing_report_argument_is_a_usage_error(self):
+        p = subprocess.run([sys.executable, "-I", str(READER)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 2)
 
 
 if __name__ == "__main__":
