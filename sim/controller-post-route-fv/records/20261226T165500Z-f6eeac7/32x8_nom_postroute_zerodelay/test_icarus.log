@@ -1,0 +1,72 @@
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:242  in gpi_load_users                  Loaded entry library: '/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0'
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:233  in gpi_load_users                  Running entry func 'initialize' from loaded library '/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/iTE-yKB5Oz2xyKfI/lib/python3.12/site-packages/cocotb/simulator.cpython-312-x86_64-linux-gnu.so'
+     -.--ns INFO     pygpi                              ..ib/pygpi/embed.cpp:114  in initialize                      Using Python 3.12.12 interpreter at /home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/iTE-yKB5Oz2xyKfI/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:74   in gpi_print_registered_impl       GPI: VPI support registered
+     0.00ns INFO     cocotb.initialize                  Seeding Python random module with 1
+     0.00ns INFO     cocotb.initialize                  Initialized cocotb v2.1.0 from /home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/iTE-yKB5Oz2xyKfI/lib/python3.12/site-packages/cocotb
+     0.00ns INFO     cocotb.initialize                  Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb.regression                  Running tests
+     0.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_no_program_output_at_power_up (1/12)
+                                                            X-initialised inputs, reset held: program-side outputs are 0, never X.
+     6.00ns WARNING  cocotb.regression                  test_efuse_otp_ctrl.test_no_program_output_at_power_up failed
+                                                        Traceback (most recent call last):
+                                                          File "/home/ubuntu/GitHub/gf180-efuse-otp/.loom/worktrees/issue-305/verification/test_efuse_otp_ctrl.py", line 150, in test_no_program_output_at_power_up
+                                                            s = b.sample()
+                                                                ^^^^^^^^^^
+                                                          File "/home/ubuntu/GitHub/gf180-efuse-otp/.loom/worktrees/issue-305/verification/test_efuse_otp_ctrl.py", line 57, in sample
+                                                            dout=val(d.dout),
+                                                                 ^^^^^^^^^^^
+                                                          File "/home/ubuntu/GitHub/gf180-efuse-otp/.loom/worktrees/issue-305/verification/test_efuse_otp_ctrl.py", line 30, in val
+                                                            assert v.is_resolvable, f"{sig._name} is {v}, expected a resolved value"
+                                                        AssertionError: dout is X, expected a resolved value
+                                                        assert False
+                                                         +  where False = Logic('X').is_resolvable
+     6.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_no_program_before_arming (2/12)
+                                                            prog_en pulsed during reset gives no program output, before or after
+  1161.00ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_no_program_before_arming passed
+  1161.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_arming_boundary (3/12)
+                                                            Request presented at E1 is ignored (not armed); at E2 it is accepted.
+  4686.00ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_arming_boundary passed
+  4686.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_enable_stuck_high_never_programs (4/12)
+                                                            prog_en high through reset and after release produces nothing until it
+  7161.00ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_enable_stuck_high_never_programs passed
+  7161.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_reset_mid_pulse (5/12)
+                                                            rst asserted mid-pulse drops every program output at once (before the
+  8406.00ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_reset_mid_pulse passed
+  8406.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_pulse_width_and_selects (6/12)
+                                                            Strobe is exactly PULSE_N cycles, with selects up one cycle before it and
+ 11551.00ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_pulse_width_and_selects passed
+ 11551.00ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_address_change_while_busy (7/12)
+                                                            The accepting-edge address is latched; later changes do not move selects.
+ 12666.01ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_address_change_while_busy passed
+ 12666.01ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_request_while_busy_ignored_and_back_to_back (8/12)
+                                                            A rising prog_en while busy is dropped; once idle, a new request gives a
+ 14801.01ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_request_while_busy_ignored_and_back_to_back passed
+ 14801.01ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_busy_idle_low (9/12)
+ 14906.01ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_busy_idle_low passed
+ 14906.01ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_read_settle_and_sample (10/12)
+                                                            sense_en is high for exactly SETTLE_N cycles; dout takes sense_in as
+ 15141.01ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_read_settle_and_sample passed
+ 15141.01ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_read_works_before_arming (11/12)
+ 15256.01ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_read_works_before_arming passed
+ 15256.01ns INFO     cocotb.regression                  running test_efuse_otp_ctrl.test_read_has_priority_over_program (12/12)
+                                                            prog_en and rd_en rising together: the read runs, the program is dropped.
+ 16471.01ns INFO     cocotb.regression                  test_efuse_otp_ctrl.test_read_has_priority_over_program passed
+ 16471.01ns INFO     cocotb.regression                  ******************************************************************************************************************************
+                                                        ** TEST                                                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        ******************************************************************************************************************************
+                                                        ** test_efuse_otp_ctrl.test_no_program_output_at_power_up                 FAIL           6.00           0.00       6278.49  **
+                                                        ** test_efuse_otp_ctrl.test_no_program_before_arming                      PASS        1155.00           0.01     125470.26  **
+                                                        ** test_efuse_otp_ctrl.test_arming_boundary                               PASS        3525.00           0.04      81971.04  **
+                                                        ** test_efuse_otp_ctrl.test_enable_stuck_high_never_programs              PASS        2475.00           0.03      79006.31  **
+                                                        ** test_efuse_otp_ctrl.test_reset_mid_pulse                               PASS        1245.00           0.02      79458.77  **
+                                                        ** test_efuse_otp_ctrl.test_pulse_width_and_selects                       PASS        3145.00           0.05      66345.80  **
+                                                        ** test_efuse_otp_ctrl.test_address_change_while_busy                     PASS        1115.00           0.02      61301.32  **
+                                                        ** test_efuse_otp_ctrl.test_request_while_busy_ignored_and_back_to_back   PASS        2135.00           0.04      58497.29  **
+                                                        ** test_efuse_otp_ctrl.test_busy_idle_low                                 PASS         105.00           0.00      80821.33  **
+                                                        ** test_efuse_otp_ctrl.test_read_settle_and_sample                        PASS         235.00           0.00      60424.30  **
+                                                        ** test_efuse_otp_ctrl.test_read_works_before_arming                      PASS         115.00           0.00      96952.65  **
+                                                        ** test_efuse_otp_ctrl.test_read_has_priority_over_program                PASS        1215.00           0.01      84089.74  **
+                                                        ******************************************************************************************************************************
+                                                        ** TESTS=12 PASS=11 FAIL=1 SKIP=0                                                    16471.01           0.23      72195.01  **
+                                                        ******************************************************************************************************************************

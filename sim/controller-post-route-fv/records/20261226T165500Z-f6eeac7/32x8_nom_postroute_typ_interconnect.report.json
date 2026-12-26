@@ -1,0 +1,191 @@
+{
+  "schema_version": 4,
+  "engine": "icarus",
+  "hdl_toplevel": "efuse_otp_ctrl",
+  "testbench": "test_efuse_otp_ctrl",
+  "status": "fail",
+  "test_count": 12,
+  "passed_count": 10,
+  "failed_count": 2,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "test_no_program_output_at_power_up",
+      "status": "failed",
+      "sim_time_ns": 1.0,
+      "real_time_s": 0.027,
+      "error_type": "AssertionError",
+      "error_message": "prog_strobe is X, expected a resolved value\nassert False\n +  where False = Logic('X').is_resolvable"
+    },
+    {
+      "name": "test_no_program_before_arming",
+      "status": "passed",
+      "sim_time_ns": 1155.0,
+      "real_time_s": 0.011
+    },
+    {
+      "name": "test_arming_boundary",
+      "status": "passed",
+      "sim_time_ns": 3525.0000000000005,
+      "real_time_s": 0.036
+    },
+    {
+      "name": "test_enable_stuck_high_never_programs",
+      "status": "passed",
+      "sim_time_ns": 2475.0,
+      "real_time_s": 0.025
+    },
+    {
+      "name": "test_reset_mid_pulse",
+      "status": "failed",
+      "sim_time_ns": 106.0,
+      "real_time_s": 0.001,
+      "error_type": "AssertionError",
+      "error_message": "assert (1 == 0)\n +  where 1 = val(LogicObject(klt_sdf_dut_wrapper.prog_strobe))\n +    where LogicObject(klt_sdf_dut_wrapper.prog_strobe) = HierarchyObject(klt_sdf_dut_wrapper with definition klt_sdf_dut_wrapper (at /home/ubuntu/GitHub/gf180-efuse-otp/.loom/...m/controller-post-route-fv/records/20261226T165500Z-f6eeac7/32x8_nom_postroute_typ_interconnect/klt_sdf_dut_wrapper.v)).prog_strobe"
+    },
+    {
+      "name": "test_pulse_width_and_selects",
+      "status": "passed",
+      "sim_time_ns": 3144.999999999999,
+      "real_time_s": 0.033
+    },
+    {
+      "name": "test_address_change_while_busy",
+      "status": "passed",
+      "sim_time_ns": 1115.0,
+      "real_time_s": 0.017
+    },
+    {
+      "name": "test_request_while_busy_ignored_and_back_to_back",
+      "status": "passed",
+      "sim_time_ns": 2135.0,
+      "real_time_s": 0.025
+    },
+    {
+      "name": "test_busy_idle_low",
+      "status": "passed",
+      "sim_time_ns": 105.0,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_read_settle_and_sample",
+      "status": "passed",
+      "sim_time_ns": 235.0,
+      "real_time_s": 0.003
+    },
+    {
+      "name": "test_read_works_before_arming",
+      "status": "passed",
+      "sim_time_ns": 115.0,
+      "real_time_s": 0.002
+    },
+    {
+      "name": "test_read_has_priority_over_program",
+      "status": "passed",
+      "sim_time_ns": 1215.0,
+      "real_time_s": 0.013
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.1.0",
+    "results_xml": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:76edeefda14450e189ce854f25a313e7a645da6aa5e692bbf86327c9fc623535"
+    },
+    "test_log": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:4c70334dbec926979db205916e35fc0d1cfc164abf77f3187d17fdf7d79a2d18"
+    },
+    "build_log": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:955935c92b01f7319ad2fc9028f1aae206ee4ecb604b580d5f6861d8c3adf387"
+    },
+    "random_seed": 1,
+    "source_defines": [],
+    "env": {},
+    "parameters": {},
+    "plusargs": [],
+    "initial_state": null,
+    "sdf": {
+      "file": {
+        "path": "layout/efuse_otp_ctrl.sdf",
+        "scope": "repo",
+        "sha256": "sha256:37535a466e999cfe8f67130a57816795ce81919d350aba04246622fb85225922"
+      },
+      "corner": "typ",
+      "entries": "interconnect",
+      "annotated": true,
+      "partial": true,
+      "dropped": {
+        "iopath_interconnect_only": {
+          "count": 963,
+          "reason": "The request selected options.sdf.entries: 'interconnect' (net-delay back-annotation only), so every non-INTERCONNECT delay entry -- on a real write_sdf output, the IOPATH module-path delays -- was removed from the SDF text before annotation and counted here. This drop is requested, not derived from an Icarus limitation: on a timing-clean design (positive setup/hold slack at the SDF's own corner) IOPATH annotation on the sky130 specify-branch models kills the design in Icarus even at a 10x-relaxed clock period, while INTERCONNECT-only annotation simulates correctly (issue #2364) -- this mode makes that configuration first-class and honestly reported instead of hand-filtered. A run that did not select the mode never carries this class"
+        },
+        "timingcheck": {
+          "count": 55,
+          "reason": "Icarus Verilog implements SDF delay annotation (IOPATH/INTERCONNECT) but not SDF TIMINGCHECK -- every TIMINGCHECK section in the SDF is dropped, so $setup/$hold/$width checks run against the cell library's own placeholder timing, not the characterised limits in the SDF"
+        },
+        "zero_delay_bus_port_source_interconnect": {
+          "count": 26,
+          "reason": "Icarus Verilog can fail to insert an intermodpath for an INTERCONNECT entry whose source is a bit-selected top-level input port -- such an entry fails with 'Could not find intermodpath!'. Entries whose every min:typ:max delay value is zero model no delay at any corner, so they are removed before annotation and counted here instead of failing the run -- a non-zero-delay entry on the same source is left in place and still fails loudly"
+        },
+        "zero_delay_internal_bus_net_interconnect": {
+          "count": 84,
+          "reason": "Icarus Verilog fails to insert an intermodpath for EVERY INTERCONNECT entry that runs across a bit-select of an internal wire -- both endpoints are ordinary instance pins, and the entry's text is byte-identical to an entry on a scalar net that annotates cleanly, so the decision is made from the netlist the run already compiles (measured live on Icarus 13.0, issue #6075: 0-of-N entries applied at any fanout, unlike a top-level port bit's last-declared-survivor rule). Entries whose every min:typ:max delay value is zero model no delay at any corner, so they are removed before annotation and counted here instead of failing the run -- a non-zero-delay entry on the same net is left in place and still fails loudly"
+        }
+      },
+      "timescale": "1ns",
+      "time_unit": "1ns"
+    },
+    "sources": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "ccc0f447f71ce35c635e08d49eb0ed77aa2ec91cf31d8e3e45a246114d3cae92"
+      },
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "9a21c5f98200acfe77d8ba52067164e0802284dc1c1e117f0e64fb6ac42eb64b"
+      },
+      {
+        "path": "layout/efuse_otp_ctrl.asbuilt.v",
+        "scope": "repo",
+        "sha256": "057ea9a2773a51ee0c098e3fdda25749138b1ebe8f330e3dac2fe07924e0f3fb"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:20:08Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:80bf998f64556286f81a0f05e0460082c4b91b606a09f776dab8d5a28ec9dab7"
+    },
+    "request_sha256": "338451dc6043e5b7738f5d4c83f1f9106254f9c73d3631525ae3597b82bd0e9e",
+    "sdf_sha256": "37535a466e999cfe8f67130a57816795ce81919d350aba04246622fb85225922"
+  }
+}

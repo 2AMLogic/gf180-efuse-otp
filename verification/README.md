@@ -6,6 +6,7 @@ cocotb + Icarus bench for `rtl/efuse_otp_ctrl.v`.
 verification/run.sh                    # all parameter sets, exit 0 iff every check passes
 verification/run.sh --negative-control # exit 0 only if every deliberately broken variant is caught
 verification/run.sh --only 2x2_nom --reports DIR   # just the named CONFIGS rows, reports in DIR
+verification/run.sh --post-route-sdf --reports DIR   # the routed netlist under the post-route SDF (see below)
 ```
 
 `run.sh` checks the tool version (Icarus Verilog 13.0;
@@ -44,6 +45,26 @@ command is `rtl/variant-2x2/run.sh`, which emits their reports.
 - read: `sense_en` exactly `SETTLE_CYCLES`, `dout` taken at the closing edge,
   row and column selects match the address; every address read at 2 x 2;
   read works before arming; read wins over a simultaneous program request.
+
+## Post-route runs (T1 item 7, digital)
+
+`--post-route-sdf` runs the bench once on the routed as-built netlist
+`layout/efuse_otp_ctrl.asbuilt.v` with `layout/efuse_otp_ctrl.sdf`
+back-annotated (`options.sdf`: corner `typ`, `entries: "all"` by default;
+`--sdf-corner` and `--sdf-entries` override). `--post-route-gl` is the
+zero-delay control on the same netlist. Both take the `32x8_nom` row's
+expected counts and no parameter overrides (the as-built netlist is that
+fixed elaboration; klt rejects `parameters` together with `options.sdf`), and
+resolve the matching 7-track cell models and `primitives.v` from `PDK_ROOT`
+(default `~/.ciel`) through the request's `pdk` block, with `FUNCTIONAL` and
+`USE_POWER_PINS` undefined. `--module` with `--search-path` selects another
+testbench module for these runs only. Requests name `$REPO_ROOT/...`, which
+`run_cfg` exports and klt expands, so they are the same bytes in any checkout.
+`--reports DIR` must be an absolute path (`run.sh` changes directory).
+
+The committed result and why it is uncited:
+[`../sim/controller-post-route-fv/`](../sim/controller-post-route-fv/README.md).
+Every post-route run exits 1 today.
 
 ## Negative control
 

@@ -1,0 +1,158 @@
+{
+  "schema_version": 4,
+  "engine": "icarus",
+  "hdl_toplevel": "efuse_otp_ctrl",
+  "testbench": "test_efuse_otp_ctrl",
+  "status": "fail",
+  "test_count": 12,
+  "passed_count": 11,
+  "failed_count": 1,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "test_no_program_output_at_power_up",
+      "status": "failed",
+      "sim_time_ns": 6.0,
+      "real_time_s": 0.001,
+      "error_type": "AssertionError",
+      "error_message": "dout is X, expected a resolved value\nassert False\n +  where False = Logic('X').is_resolvable"
+    },
+    {
+      "name": "test_no_program_before_arming",
+      "status": "passed",
+      "sim_time_ns": 1155.0,
+      "real_time_s": 0.009
+    },
+    {
+      "name": "test_arming_boundary",
+      "status": "passed",
+      "sim_time_ns": 3525.0000000000005,
+      "real_time_s": 0.043
+    },
+    {
+      "name": "test_enable_stuck_high_never_programs",
+      "status": "passed",
+      "sim_time_ns": 2475.0,
+      "real_time_s": 0.031
+    },
+    {
+      "name": "test_reset_mid_pulse",
+      "status": "passed",
+      "sim_time_ns": 1245.000000000001,
+      "real_time_s": 0.016
+    },
+    {
+      "name": "test_pulse_width_and_selects",
+      "status": "passed",
+      "sim_time_ns": 3145.0,
+      "real_time_s": 0.047
+    },
+    {
+      "name": "test_address_change_while_busy",
+      "status": "passed",
+      "sim_time_ns": 1115.0,
+      "real_time_s": 0.018
+    },
+    {
+      "name": "test_request_while_busy_ignored_and_back_to_back",
+      "status": "passed",
+      "sim_time_ns": 2135.0,
+      "real_time_s": 0.036
+    },
+    {
+      "name": "test_busy_idle_low",
+      "status": "passed",
+      "sim_time_ns": 105.0,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_read_settle_and_sample",
+      "status": "passed",
+      "sim_time_ns": 235.0,
+      "real_time_s": 0.004
+    },
+    {
+      "name": "test_read_works_before_arming",
+      "status": "passed",
+      "sim_time_ns": 115.0,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_read_has_priority_over_program",
+      "status": "passed",
+      "sim_time_ns": 1214.9999999999982,
+      "real_time_s": 0.014
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.1.0",
+    "results_xml": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:b7dadf68269bbd845fb04196079f28d7d0972b27753ca8ff2f3a517b7d435752"
+    },
+    "test_log": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:bcd379919c153ebff1eb7601d718b0cea387ac2ed3f2013d7c9578c10d7f89cb"
+    },
+    "build_log": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 1,
+    "source_defines": [],
+    "env": {},
+    "parameters": {},
+    "plusargs": [],
+    "initial_state": null,
+    "sdf": null,
+    "sources": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "ccc0f447f71ce35c635e08d49eb0ed77aa2ec91cf31d8e3e45a246114d3cae92"
+      },
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "9a21c5f98200acfe77d8ba52067164e0802284dc1c1e117f0e64fb6ac42eb64b"
+      },
+      {
+        "path": "layout/efuse_otp_ctrl.asbuilt.v",
+        "scope": "repo",
+        "sha256": "057ea9a2773a51ee0c098e3fdda25749138b1ebe8f330e3dac2fe07924e0f3fb"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:20:08Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:80bf998f64556286f81a0f05e0460082c4b91b606a09f776dab8d5a28ec9dab7"
+    },
+    "request_sha256": "0b16e2bfd22991be3b783e8aeeb56edcbe1455ba48d8a56a84f9595b9c2dc22f"
+  }
+}

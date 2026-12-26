@@ -5,6 +5,12 @@
 #   verification/run.sh --negative-control run deliberately broken RTL variants;
 #                                          exit 0 only if every one is caught
 #   verification/run.sh --reports DIR      keep each set's klt report in DIR
+#   verification/run.sh --post-route-sdf --reports DIR
+#                                          run the 32x8_nom bench once on the routed
+#                                          as-built netlist with the committed SDF
+#                                          back-annotated (T1 item 7, digital);
+#                                          --post-route-gl is its zero-delay control
+#                                          on the same netlist
 # The bench runs through `klt functional-verification` from the pinned klt
 # (signoff/klt-pin.txt); the pinned cocotb (requirements.txt) is supplied to
 # klt's throwaway environment, never installed into the host.
