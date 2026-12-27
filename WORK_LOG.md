@@ -8,8 +8,29 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #595**: Reuse the signoff re-grade for the positive STA input check (#592)
+- **PR #594**: Produce the controller post-route SDF at the pin and record the annotated gate-level runs uncited (#305)
+- **PR #591**: refactor: share the five physical stages of the array variant drivers
+- **PR #590**: Record the --top-scoped per-cell DRC reports and why their byte compare stays (#342)
+- **PR #589**: Repair the routed program-current path to 10.084 mA and refresh the stream evidence (#407)
+- **PR #583**: Replay the routed program-current binding case with local driver supplies (#407)
+- **PR #587**: refactor: share the physical stage sequence between controller variants
+- **PR #582**: Move the analog array generator to the signoff klt pin and re-route the array (#581)
+- **Issue #592** (closed): Reuse the signoff re-grade for the positive STA input check
+- **Issue #305** (closed): T1 item 7 (digital): retry the post-route SDF controller re-run at the first klt release that carries klayout-tools#5825
+- **Issue #588** (closed): Share the five physical stages of the array variant drivers
+- **Issue #342** (closed): Re-run layout/drc.sh and revisit the per-cell DRC reports once klt records and scopes --top
+- **Issue #585** (closed): Share the physical stage sequence between controller variants
+- **Issue #581** (closed): Move the analog array generator off klayout-tools 0.9.2
+
 ### 2026-12-25
 
+- **PR #580**: Move the signoff pin to klayout-tools 0.10.10 and re-run the digital flow
+- **PR #579**: docs(layout): fuse-aware LVS combine_devices restriction is a choice
+- **Issue #577** (closed): Bump signoff/klt-pin.txt past 0.9.2 and re-run the digital flow on the new netlist
+- **Issue #486** (closed): Friction protocol: no upstream tool-gap issue for the unrestricted combine_devices abort that forced the nfet/pfet restriction
 - **PR #576**: Drop the OpenROAD 26Q4 wrapper from the 8x8 flow and regenerate on 26Q3
 - **Issue #32** (closed): T1 item 4 (LVS clean): klt lvs on both partitions with the fuse recognized as a device
 - **Issue #566** (closed): Drop the OpenROAD 26Q4 wrapper from the 8x8 variant flow and regenerate on 26Q3
@@ -519,28 +540,4 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 - **PR #63**: docs: add T1 item 8 characterization report and inventory
 - **PR #58**: docs: propose 10 MHz controller clock target as decision 0006
-
-### 2026-10-27
-
-- **PR #56**: docs: record clean curated-deck DRC verdicts in signoff README
-- **PR #54**: refactor: generate klt FV requests from runner.py CONFIGS
-- **Issue #52** (closed): Single-source the controller parameter sets (runner.py CONFIGS, klt-fv.sh table, 9 request JSONs)
-- **Issue #31** (closed): T1 item 3 (DRC clean): klt drc on both partitions, including a route to the EF.* rules
-- **PR #51**: layout: make the digital partition DRC-clean via explicit PDN straps and 15 um tap pitch
-- **Issue #49** (closed): T1 item 3 (DRC), digital partition: classify the 2525 hits by source and fix or document each
-- **PR #42**: sim: add sense-margin bench, testbench inventory and item 9 attestation
-- **PR #50**: layout: snap placement and resistor lengths to the rule grid, analog DRC clean
-- **Issue #48** (closed): T1 item 3 (DRC), analog partition: grid-snap cell placement in gen_efuse_otp.py to clear 2560 *.ongrid.1 hits
-- **PR #47**: verification: record klt functional-verification and multi-corner STA of the routed controller
-- **PR #46**: layout: record klt drc results for both partitions (not clean; item 3 stays unmet)
-- **PR #44**: layout: route the digital controller with klt place-and-route and attest item 2
-- **PR #43**: feat(layout): placed analog layout stream with reproducible generator
-- **PR #38**: ci: run controller bench in CI, add README reproduce steps, attest T1 item 10
-- **Issue #30** (closed): T1 item 2 (layout, digital): klt place-and-route flow and routed GDS for efuse_otp_ctrl
-- **Issue #29** (closed): T1 item 2 (layout, analog): generated GDS for the fuse bitcell, 32x8 array, drivers and sense path
-- **Issue #27** (closed): T1 item 10 (repo hygiene): README reproduction steps, controller bench in CI, klt signoff --attest 10
-- **PR #39**: feat(design): analog schematics, derived netlist and item 1 analog attestation
-- **PR #37**: feat(rtl): commit mapped gf180mcu netlist and attest T1 item 1 (digital)
-- **Issue #25** (closed): T1 item 1 (design sources, analog): schematics and derived netlist for the fuse array, program drivers and sense path
-- **Issue #26** (closed): T1 item 1 (design sources, digital): klt synthesize efuse_otp_ctrl to a committed gf180mcu gate-level netlist
 
