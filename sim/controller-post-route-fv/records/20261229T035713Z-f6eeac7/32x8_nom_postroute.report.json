@@ -1,0 +1,371 @@
+{
+  "schema_version": 4,
+  "engine": "icarus",
+  "hdl_toplevel": "efuse_otp_ctrl",
+  "testbench": "test_efuse_otp_ctrl",
+  "status": "pass",
+  "test_count": 12,
+  "passed_count": 12,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "test_no_program_output_at_power_up",
+      "status": "passed",
+      "sim_time_ns": 660.0,
+      "real_time_s": 0.041
+    },
+    {
+      "name": "test_no_program_before_arming",
+      "status": "passed",
+      "sim_time_ns": 11550.0,
+      "real_time_s": 0.014
+    },
+    {
+      "name": "test_arming_boundary",
+      "status": "passed",
+      "sim_time_ns": 35250.0,
+      "real_time_s": 0.05
+    },
+    {
+      "name": "test_enable_stuck_high_never_programs",
+      "status": "passed",
+      "sim_time_ns": 24750.0,
+      "real_time_s": 0.033
+    },
+    {
+      "name": "test_reset_mid_pulse",
+      "status": "passed",
+      "sim_time_ns": 12450.0,
+      "real_time_s": 0.019
+    },
+    {
+      "name": "test_pulse_width_and_selects",
+      "status": "passed",
+      "sim_time_ns": 31450.0,
+      "real_time_s": 0.048
+    },
+    {
+      "name": "test_address_change_while_busy",
+      "status": "passed",
+      "sim_time_ns": 11150.0,
+      "real_time_s": 0.022
+    },
+    {
+      "name": "test_request_while_busy_ignored_and_back_to_back",
+      "status": "passed",
+      "sim_time_ns": 21350.000000000015,
+      "real_time_s": 0.028
+    },
+    {
+      "name": "test_busy_idle_low",
+      "status": "passed",
+      "sim_time_ns": 1050.0,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_read_settle_and_sample",
+      "status": "passed",
+      "sim_time_ns": 2350.0,
+      "real_time_s": 0.004
+    },
+    {
+      "name": "test_read_works_before_arming",
+      "status": "passed",
+      "sim_time_ns": 1150.0,
+      "real_time_s": 0.002
+    },
+    {
+      "name": "test_read_has_priority_over_program",
+      "status": "passed",
+      "sim_time_ns": 12150.0,
+      "real_time_s": 0.011
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.1.0",
+    "results_xml": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:74356d5ac2bc2c366dd01bdbb1c384d1eb000cfa06fb58ced4a16ab828f3c85a"
+    },
+    "test_log": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:4de83df98efa3d1c24b4b2f0d5896d025b9f87c436073409b8e1dc7cb3e27cf0"
+    },
+    "build_log": {
+      "path": null,
+      "scope": "external",
+      "sha256": "sha256:955935c92b01f7319ad2fc9028f1aae206ee4ecb604b580d5f6861d8c3adf387"
+    },
+    "random_seed": 1,
+    "source_defines": [],
+    "env": {},
+    "parameters": {},
+    "plusargs": [],
+    "initial_state": null,
+    "sdf": {
+      "file": {
+        "path": null,
+        "scope": "external",
+        "sha256": "sha256:37535a466e999cfe8f67130a57816795ce81919d350aba04246622fb85225922"
+      },
+      "corner": "typ",
+      "entries": "all",
+      "annotated": true,
+      "partial": true,
+      "dropped": {
+        "iopath_cond_expression": {
+          "count": 196,
+          "reason": "Icarus Verilog's SDF parser accepts only a bare signal or a simple equality as a conditional-path condition; an operator expression (e.g. '(COND ~CLK&~D&SETN (IOPATH ...))', OpenSTA's write_sdf shape for state-dependent arcs) is 'Invalid/malformed COND' and aborts the whole annotation. Those COND-wrapped IOPATH entries were removed before annotation and counted here, and 'arcs' names every affected cell arc. The cell's unconditional arcs are kept, but the state-dependent delay detail of the dropped arcs is NOT represented in this run. A dropped arc with no unconditional IOPATH on the same from/to in the same cell would run with no delay, so the run is refused before the build (issue #9513) and a refusal's 'count' and 'arcs' cover only those arcs. Simple 'COND D' / 'COND D==1'b1' and CONDELSE entries stay in the SDF, counted as 'iopath_cond_unsupported'",
+          "arcs": [
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+              "from": "B",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi221_1",
+              "from": "A1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi221_1",
+              "from": "A2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi221_1",
+              "from": "B1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi221_1",
+              "from": "B2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi221_1",
+              "from": "C",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+              "from": "A1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+              "from": "A2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+              "from": "B1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+              "from": "B2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai211_2",
+              "from": "B",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai211_2",
+              "from": "C",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+              "from": "B",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai21_2",
+              "from": "B",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+              "from": "A1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+              "from": "A2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+              "from": "B1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+              "from": "B2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+              "from": "C",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+              "from": "B",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai31_4",
+              "from": "B",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+              "from": "A1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+              "from": "A2",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+              "from": "A3",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+              "from": "B1",
+              "to": "ZN"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+              "from": "B2",
+              "to": "ZN"
+            }
+          ]
+        },
+        "iopath_cond_unsupported": {
+          "count": 132,
+          "reason": "Icarus Verilog applies no COND-wrapped IOPATH entry. A simple condition (e.g. '(COND D (IOPATH ...))' or '(COND D==1'b1 ...)') and CONDELSE parse, but the simulator discards the entry unannotated ('COND not supported.' / 'CONDELSE not supported.', printed only under 'vvp -sdf-warn', which this run passes). Those entries were left in the SDF and counted here, and 'arcs' names every affected cell arc. Each listed arc still carries the delay of the unconditional IOPATH on the same from/to in the same cell, because an arc with none is refused before the build (issue #9513); only the state-dependent delay detail of the conditional entries is not represented in this run",
+          "arcs": [
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+              "from": "I0",
+              "to": "Z"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+              "from": "I1",
+              "to": "Z"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__mux2_2",
+              "from": "I0",
+              "to": "Z"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__mux2_2",
+              "from": "I1",
+              "to": "Z"
+            }
+          ]
+        },
+        "iopath_ifnone_edge_modpath": {
+          "count": 70,
+          "reason": "The cell's own Verilog model declares this arc only through 'ifnone' edge-sensitive module paths (e.g. 'ifnone (posedge A1 => (Z:A1))', the shape gf180mcu models give XOR/XNOR inputs and MUX selects), which Icarus Verilog does not support: it discards every such path at elaboration ('sorry: ifnone with an edge-sensitive path is not supported'), so no IOPATH entry -- unqualified or edge-qualified -- can match it ('Unable to match ModPath'). Those IOPATH entries were removed before annotation and counted here, and 'arcs' names every affected cell arc. Removing them cannot change simulated timing relative to annotating them, but the listed arcs simulate with NO module-path delay at all (neither the SDF's nor the model's placeholder): their characterised cell delay is not represented in this run. An IOPATH that fails to match any other arc is left in place and still fails loudly",
+          "arcs": [
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+              "from": "S",
+              "to": "Z"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__mux2_2",
+              "from": "S",
+              "to": "Z"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+              "from": "A1",
+              "to": "Z"
+            },
+            {
+              "celltype": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+              "from": "A2",
+              "to": "Z"
+            }
+          ]
+        },
+        "timingcheck": {
+          "count": 55,
+          "reason": "Icarus Verilog implements SDF delay annotation (IOPATH/INTERCONNECT) but not SDF TIMINGCHECK -- every TIMINGCHECK section in the SDF is dropped, so $setup/$hold/$width checks run against the cell library's own placeholder timing, not the characterised limits in the SDF"
+        },
+        "zero_delay_bus_port_source_interconnect": {
+          "count": 26,
+          "reason": "Icarus Verilog can fail to insert an intermodpath for an INTERCONNECT entry whose source is a bit-selected top-level input port -- such an entry fails with 'Could not find intermodpath!'. Entries whose every min:typ:max delay value is zero model no delay at any corner, so they are removed before annotation and counted here instead of failing the run -- a non-zero-delay entry on the same source is left in place and still fails loudly"
+        },
+        "zero_delay_internal_bus_net_interconnect": {
+          "count": 84,
+          "reason": "Icarus Verilog fails to insert an intermodpath for EVERY INTERCONNECT entry that runs across a bit-select of an internal wire -- both endpoints are ordinary instance pins, and the entry's text is byte-identical to an entry on a scalar net that annotates cleanly, so the decision is made from the netlist the run already compiles (measured live on Icarus 13.0, issue #6075: 0-of-N entries applied at any fanout, unlike a top-level port bit's last-declared-survivor rule). Entries whose every min:typ:max delay value is zero model no delay at any corner, so they are removed before annotation and counted here instead of failing the run -- a non-zero-delay entry on the same net is left in place and still fails loudly"
+        }
+      },
+      "timescale": "1ns",
+      "time_unit": "1ns"
+    },
+    "sources": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "ccc0f447f71ce35c635e08d49eb0ed77aa2ec91cf31d8e3e45a246114d3cae92"
+      },
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "9a21c5f98200acfe77d8ba52067164e0802284dc1c1e117f0e64fb6ac42eb64b"
+      },
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "057ea9a2773a51ee0c098e3fdda25749138b1ebe8f330e3dac2fe07924e0f3fb"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:20:09Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:80bf998f64556286f81a0f05e0460082c4b91b606a09f776dab8d5a28ec9dab7"
+    },
+    "request_sha256": "b09d542f0bd1c101bb17232f4151fa134aedbaaa7bfc750881d8b25a72cb69f4",
+    "sdf_sha256": "37535a466e999cfe8f67130a57816795ce81919d350aba04246622fb85225922"
+  }
+}

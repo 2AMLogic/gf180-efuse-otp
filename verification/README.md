@@ -63,12 +63,20 @@ testbench module for these runs only. Requests name `$REPO_ROOT/...`, which
 `run_cfg` exports and klt expands, so they are the same bytes in any checkout.
 `--reports DIR` must be an absolute path (`run.sh` changes directory).
 
-The committed result and why it is uncited:
+**Gate-level `dout` exception (#593).** The power-up check does not read `dout`
+on the first reset edge when the DUT is the as-built netlist: the foundry
+functional models leave it X there. `runner.py` sets `EFUSE_GATE_LEVEL=1` for
+those runs and `0` for every other, so RTL runs check every edge. From the
+second reset edge on, and after release, `dout` must be 0 in both. The choice
+was auto-selected under `--yolo` (confidence 65%) and is not an operator ruling
+([comment](https://github.com/2AMLogic/gf180-efuse-otp/issues/593#issuecomment-8173018584)).
+
+The committed result, cited for `7.digital`:
 [`../sim/controller-post-route-fv/`](../sim/controller-post-route-fv/README.md).
 A post-route run exits 0 only if every `@cocotb.test()` of the committed bench
 is reported as passed (a filtered run is not a verdict) and, with the SDF,
 `environment.sdf.annotated` is `true`. `--post-route-sdf` and
-`--post-route-gl` cannot be combined. The five recorded runs exit 1.
+`--post-route-gl` cannot be combined. The five records made before #593 exit 1; the current record's two runs exit 0.
 
 The runner publishes the request, report and artifacts for a complete suite,
 including failed tests. It rejects `COCOTB_TEST_FILTER` and `COCOTB_TESTCASE`

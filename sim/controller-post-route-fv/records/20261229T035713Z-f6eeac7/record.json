@@ -1,0 +1,104 @@
+{
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "variant_pinned": "gf180mcuD",
+  "cell_library": "gf180mcu_fd_sc_mcu7t5v0",
+  "timestamp_utc": "20261229T035713Z",
+  "tool_versions": {
+    "klayout-tools": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klayout": "0.30.14",
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "opensta": "3.1.0",
+    "icarus_verilog": "13.0",
+    "cocotb": "2.1.0"
+  },
+  "corners": {
+    "annotation": "typ",
+    "liberty": "gf180mcu_fd_sc_mcu7t5v0__tt_025C_1v80",
+    "interconnect": "nom",
+    "min_typ_max": "identical triplets (one write_sdf session; the P&R flow's own timing deck)"
+  },
+  "dut": "efuse_otp_ctrl, layout/efuse_otp_ctrl.asbuilt.v (the fixed 32x8_nom elaboration: no parameter overrides)",
+  "clock_period_ns": {
+    "committed_bench": 100,
+    "ratified": 100,
+    "pnr_constraint": 100
+  },
+  "reset_probe_ns": 10,
+  "gate_level_exception": {
+    "signal": "dout",
+    "allowance": "may be unresolved on the first reset edge of test_no_program_output_at_power_up, gate-level runs only (EFUSE_GATE_LEVEL=1, set by verification/runner.py for the as-built netlist); required resolved and 0 on reset edges 2-4 and for three cycles after rst is released; RTL runs check it on every sampled edge",
+    "observed": "dout reads X on that edge in both runs (the 'gate-level exception' line of each test_icarus.log)",
+    "provenance": "issue #593; https://github.com/2AMLogic/gf180-efuse-otp/issues/593#issuecomment-8173018584 (2026-12-29): auto-selected under --yolo (confidence 65%), NOT an operator ruling; restoring loom:operator on the issue undoes it"
+  },
+  "sdf": {
+    "file": "layout/efuse_otp_ctrl.sdf",
+    "sha256": "sha256:37535a466e999cfe8f67130a57816795ce81919d350aba04246622fb85225922",
+    "timescale": "1ns",
+    "divider": ".",
+    "interconnect_entries": 700,
+    "interconnect_entries_nonzero": 0,
+    "iopath_entries": 963,
+    "timingcheck_sections": 56
+  },
+  "spef": {
+    "file": "layout/efuse_otp_ctrl.spef",
+    "sha256": "sha256:8096fcec474915b9bd70c30ff1298a15379fd305e9def53171d7ab8e23f3db1b",
+    "producer": "klt extract 0.10.10 through klt place-and-route post_route_spef (deck gf180mcu, routed GDS merged from the route stage, standard cells abstracted, net names from the routed DEF)",
+    "d_net_records": 287,
+    "net_model": "per net one series resistance into one lumped capacitance node, every load pin attached at 0 ohm"
+  },
+  "asbuilt_netlist_sha256": "sha256:057ea9a2773a51ee0c098e3fdda25749138b1ebe8f330e3dac2fe07924e0f3fb",
+  "bench_sha256": "sha256:4c3e3b589a92757b4031b131c266612d0f56c4d84596da7fd09206e0bb7b36d4",
+  "runner_sha256": "sha256:31cb2c71c2de3c81bb80d4480264d199037eb7080c8b3f608d3b85e89b347e98",
+  "runs": [
+    {
+      "tag": "32x8_nom_postroute",
+      "report": "sim/controller-post-route-fv/records/20261229T035713Z-f6eeac7/32x8_nom_postroute.report.json",
+      "request": "sim/controller-post-route-fv/records/20261229T035713Z-f6eeac7/requests/fv-32x8_nom_postroute.json",
+      "testbench": "test_efuse_otp_ctrl",
+      "clock_period_ns": 100,
+      "note": "the committed bench, full SDF; cited for T1 item 7 (digital)",
+      "status": "pass",
+      "test_count": 12,
+      "passed_count": 12,
+      "failed_count": 0,
+      "failed_tests": [],
+      "request_sha256": "b09d542f0bd1c101bb17232f4151fa134aedbaaa7bfc750881d8b25a72cb69f4",
+      "input_content_hash": "sha256:80bf998f64556286f81a0f05e0460082c4b91b606a09f776dab8d5a28ec9dab7",
+      "sdf": {
+        "corner": "typ",
+        "entries": "all",
+        "annotated": true,
+        "partial": true,
+        "dropped": {
+          "iopath_cond_expression": 196,
+          "iopath_cond_unsupported": 132,
+          "iopath_ifnone_edge_modpath": 70,
+          "timingcheck": 55,
+          "zero_delay_bus_port_source_interconnect": 26,
+          "zero_delay_internal_bus_net_interconnect": 84
+        },
+        "timescale": "1ns",
+        "time_unit": "1ns"
+      }
+    },
+    {
+      "tag": "32x8_nom_postroute_zerodelay",
+      "report": "sim/controller-post-route-fv/records/20261229T035713Z-f6eeac7/32x8_nom_postroute_zerodelay.report.json",
+      "request": "sim/controller-post-route-fv/records/20261229T035713Z-f6eeac7/requests/fv-32x8_nom_postroute_zerodelay.json",
+      "testbench": "test_efuse_otp_ctrl",
+      "clock_period_ns": 100,
+      "note": "control: the as-built netlist, no SDF, FUNCTIONAL cell models",
+      "status": "pass",
+      "test_count": 12,
+      "passed_count": 12,
+      "failed_count": 0,
+      "failed_tests": [],
+      "request_sha256": "0b16e2bfd22991be3b783e8aeeb56edcbe1455ba48d8a56a84f9595b9c2dc22f",
+      "input_content_hash": "sha256:80bf998f64556286f81a0f05e0460082c4b91b606a09f776dab8d5a28ec9dab7",
+      "sdf": null
+    }
+  ],
+  "result": "Both runs pass 12 of 12, with the gate-level dout exception above. The SDF run is annotated: true and partial: true (dropped counts per run). The SDF's liberty corner is tt_025C_1v80; no 3.3 V SDF was produced. Passing at 100 ns adds no timing-margin claim beyond STA."
+}

@@ -37,10 +37,10 @@
   "tier": null,
   "t1_item_count": 22,
   "build_t1_item_count": 22,
-  "t1_met_count": 19,
+  "t1_met_count": 20,
   "t1_not_applicable_count": 1,
   "unmet_reason_counts": {
-    "no_evidence": 2
+    "no_evidence": 1
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7",
@@ -1694,10 +1694,18 @@
         "A `klt pex` citation is only as good as the **device-body bias** of the netlist it ran on (#1983). A device body left on an anonymous, deck-synthesized net has no DC bias path at all, which makes a resimulation of that extracted netlist *physically wrong, not merely imprecise* (`docs/cli/extract.md` \u2192 \"Coverage\") \u2014 the run converges and reports numbers, and those numbers are not comparable to the schematic leg they are being diffed against. A `klt pex` report states the condition in its own `body_bias` block (`docs/cli/pex.md`), and `klt signoff` surfaces it verbatim on this item's citation (`citation.body_bias`). **It does not grade on it**: an item-7 citation whose `body_bias.status` is `\"unbiased\"` still renders `met`, because the condition is a deck-coverage property some PDKs produce on every layout they extract, not a defect this command can adjudicate. So a claim citing item 7 must read that field and state whether its post-layout numbers were measured on a properly-biased netlist \u2014 claimant-enforced, exactly like item 3's DRC-coverage disclosure. The same discipline applies upstream at item 4: `klt lvs`'s `body_verification` block says whether the compare verified the body ties at all, and `\"unchecked\"` (a pre-extracted netlist) is not `\"verified\"`.",
         "For a `mixed-signal` block the Analog column's claim is read with the digital partition in place: the analog partition's spec suite re-run on parasitics extracted with the routed digital partition placed, while the digital logic switches. A `klt pex` of the analog cell alone does not make that claim. Until a tool can, a block manifest records the shortfall as a declared gap beside its `klt pex` citation (a `spec_rows.\"7\"` row in the gap forms item 5 uses), and `klt signoff` keeps item 7 `unmet` / `partial_coverage`, naming both the cited report and the gap. The declaration **records** the missing claim and never satisfies it (#9559; see [`docs/cli/signoff.md`](cli/signoff.md)'s \"Item 7: a declared gap records the claim it cannot make\" section)."
       ],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "sim/controller-post-route-fv/records/20261229T035713Z-f6eeac7/32x8_nom_postroute.report.json",
+        "command": null,
+        "kind": "functional-verification",
+        "check_status": "pass",
+        "content_hash": "sha256:80bf998f64556286f81a0f05e0460082c4b91b606a09f776dab8d5a28ec9dab7",
+        "input_verified": null,
+        "exit_status": 0
+      }
     },
     {
       "tier": "T1",

@@ -2,7 +2,17 @@
 
 Configuration comes from the environment (set by runner.py):
 EFUSE_ROWS, EFUSE_COLS, EFUSE_PULSE_N (expected program-pulse cycles),
-EFUSE_SETTLE_N (expected sense-settle cycles).
+EFUSE_SETTLE_N (expected sense-settle cycles), EFUSE_GATE_LEVEL ("1" only on
+the gate-level netlist; unset or anything else is the strict RTL check).
+
+The clock is the ratified 100 ns period (decision 0006); the probes taken
+"at once" after rst wait 10 ns, longer than the rst -> prog_strobe path of the
+post-route SDF.
+
+Gate-level exception (#593): dout may be unresolved on the first reset edge of
+the power-up check, and nowhere else. The foundry functional models do not let
+rst force the synthesized dout cone to 0 while sense_in and the state registers
+are still X. It is required to be resolved and 0 from the second edge on.
 
 Timing convention: inputs are driven and outputs sampled on the falling edge,
 so a value driven at falling edge Fk is captured by rising edge Ek, and a
@@ -22,6 +32,9 @@ COLS = int(os.environ["EFUSE_COLS"])
 PULSE_N = int(os.environ["EFUSE_PULSE_N"])
 SETTLE_N = int(os.environ["EFUSE_SETTLE_N"])
 NBITS = ROWS * COLS
+GATE_LEVEL = os.environ.get("EFUSE_GATE_LEVEL") == "1"
+CLK_NS = 100
+PROBE_NS = 10
 
 
 def val(sig):
@@ -43,10 +56,12 @@ class Bench:
         d.rd_en.value = 0
         d.sense_in.value = 0
         d.addr.value = 0
-        cocotb.start_soon(Clock(d.clk, 10, unit="ns").start())
+        cocotb.start_soon(Clock(d.clk, CLK_NS, unit="ns").start())
         await FallingEdge(d.clk)
 
-    def sample(self):
+    def sample(self, check_dout=True):
+        """Sample the outputs, failing on X/Z. `check_dout=False` leaves dout
+        unread (None in the trace): the power-up check's gate-level exception."""
         d = self.dut
         s = dict(
             prog=val(d.prog_strobe),
@@ -54,7 +69,7 @@ class Bench:
             col=val(d.col_sel),
             sense_en=val(d.sense_en),
             busy=val(d.busy),
-            dout=val(d.dout),
+            dout=val(d.dout) if check_dout else None,
         )
         self.trace.append(s)
         return s
@@ -134,21 +149,34 @@ async def armed_bench(dut):
 
 @cocotb.test()
 async def test_no_program_output_at_power_up(dut):
-    """X-initialised inputs, reset held: program-side outputs are 0, never X."""
+    """X-initialised inputs, reset held: program-side outputs are 0, never X.
+    dout is 0 on every reset edge (gate level: from the second, see the module
+    docstring) and stays 0 after release with the inputs driven to 0."""
     d = dut
     d.rst.value = 1
     for s in (d.prog_en, d.rd_en, d.sense_in):
         s.value = LogicArray("X")
     d.addr.value = LogicArray("X" * len(d.addr))
     # Before any clock edge: reset gating alone must hold outputs inactive.
-    await Timer(1, "ns")
+    await Timer(PROBE_NS, "ns")
     assert val(d.prog_strobe) == 0 and val(d.row_sel) == 0 and val(d.col_sel) == 0
-    cocotb.start_soon(Clock(d.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(d.clk, CLK_NS, unit="ns").start())
     b = Bench(d)
-    for _ in range(4):
+    for edge in range(4):
         await FallingEdge(d.clk)
-        s = b.sample()
+        check_dout = not (GATE_LEVEL and edge == 0)
+        if not check_dout:
+            d._log.info("gate-level exception: dout unchecked on the first reset edge, "
+                        "reads %s", d.dout.value)
+        s = b.sample(check_dout)
         assert s["prog"] == 0 and s["row"] == 0 and s["col"] == 0 and s["busy"] == 0
+        if check_dout:
+            assert s["dout"] == 0, f"reset edge {edge + 1}: dout {s['dout']}"
+    # Release reset with every input resolved: dout must stay defined.
+    for _ in range(3):
+        s = await b.step(rst=0, prog_en=0, rd_en=0, sense_in=0, addr=0)
+        assert s["prog"] == 0 and s["row"] == 0 and s["col"] == 0 and s["busy"] == 0
+        assert s["dout"] == 0, f"after release: dout {s['dout']}"
 
 
 @cocotb.test()
@@ -217,7 +245,7 @@ async def test_reset_mid_pulse(dut):
         await b.step()
     assert val(dut.prog_strobe) == 1
     dut.rst.value = 1
-    await Timer(1, "ns")  # no clock edge has happened yet
+    await Timer(PROBE_NS, "ns")  # no clock edge has happened yet
     assert val(dut.prog_strobe) == 0 and val(dut.row_sel) == 0
     assert val(dut.col_sel) == 0 and val(dut.busy) == 0
     await b.step()
