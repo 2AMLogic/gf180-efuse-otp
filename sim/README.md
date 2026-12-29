@@ -167,14 +167,35 @@ the NMOS body on ground. These are simulated static delivery measurements.
 
 ```sh
 python3 sim/post-layout-array.py
-python3 sim/post-layout-array.py --full-grid
-python3 sim/post-layout-array.py --mim-edges /tmp/efuse-mim-edges.csv
+python3 sim/post-layout-array.py --full-grid --mim-edges /tmp/efuse-mim-edges.csv
 ```
 
-The full run writes its native report to
-`layout/.klt/array-pex/baseline-full/pex.report.json`. To repeat the metal
-control on the current design, run the sense-cell geometry control first,
-then use `python3 sim/post-layout-array.py --geometry-control --full-grid`.
+The combined command runs the 947 typical-MIM comparisons first, then uses the
+same schematic and extracted decks for all 360 capacitor-corner reads.
+It checks both decks against the hashes in
+`layout/.klt/array-pex/baseline-full/pex.report.json` before selecting the
+far-row fuse. Using `--mim-edges` alone runs the smoke grid first.
+
+For GDS `e467e5b2`, the archived extraction (`c9d59812`) and the Ubuntu
+replay (`20d889f4`) differ in device numbering and generated tap names.
+The comparison checked 47 ordered ports, 12,587 components including their
+parameters and placement, 9,549 nets and 58,892 graph edges. All matched.
+[Decks, comparator and fault controls](https://github.com/2AMLogic/gf180-efuse-otp/tree/34edfbf22f6e62266b31fcd11e1d59fc7905dbd1/sim/array-pex/connectivity)
+
+To compare a fresh full-grid extraction with the archived deck, use the
+reviewed comparison files from #440 in a scratch directory. Fetch the pinned
+commit if your checkout lacks it.
+
+```sh
+evidence=$(mktemp -d)
+git archive 34edfbf22f6e62266b31fcd11e1d59fc7905dbd1 sim/array-pex/connectivity | tar -x -C "$evidence"
+d="$evidence/sim/array-pex/connectivity"
+uv run --script "$d/compare.py" "$d/archive.spice.gz" layout/.klt/array-pex/baseline-full/array.spice
+```
+
+To repeat the metal control on the current design, run the sense-cell geometry
+control first, then use
+`python3 sim/post-layout-array.py --geometry-control --full-grid`.
 The archived metal-only comparison predates these capacitors and identifies
 its own layout by hash. Item 7 analog awaits a released fuse-capable extractor
 and review of the coupled suite. [Archived comparison](array-pex/metal-control.report.json) · [Read-window issue](https://github.com/2AMLogic/gf180-efuse-otp/issues/430)
