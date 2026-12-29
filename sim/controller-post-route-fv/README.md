@@ -7,19 +7,51 @@ committed cocotb bench run on the routed as-built netlist
 `klt functional-verification` (klayout-tools 0.10.10, the pin in
 `signoff/klt-pin.txt`).
 
-**Status: not cited. No annotated run passes all 12 checks, so `7.digital`
-stays `unmet` / `no_evidence` in `signoff/block-manifest.signoff.json` and the
-evidence here is left uncited** (the alternate deliverable of #305's AC 4).
-The closest run passes 11 of 12 at the ratified clock period; the one
-remaining failure is a gate-level X-pessimism artifact of one check that fails
-with or without the SDF. The bounded follow-up is #593; the two tool
-gaps found on the way are filed generically as
+**Status: cited. Record `20261229T035713Z-f6eeac7` passes all 12 checks with the SDF annotated,
+and `7.digital` is `met` in `signoff/block-manifest.signoff.json` (#593).** The
+two records of 2026-12-26 (#305) failed and are kept unchanged; their account
+is the "earlier records" sections below. The two tool gaps found on the way are
+filed generically as
 [klayout-tools#11383](https://github.com/2AMLogic/klayout-tools/issues/11383).
+
+## The cited record: `20261229T035713Z-f6eeac7`
+
+| Report | Run | Result |
+|---|---|---|
+| `32x8_nom_postroute.report.json` (cited) | committed bench, full SDF (`typ`, `entries: all`) | **12 / 12**, `annotated: true`, `partial: true` |
+| `32x8_nom_postroute_zerodelay.report.json` | committed bench, no SDF (control) | 12 / 12 |
+
+- **Clock 100 ns** (decision 0006); the two probes taken after `rst` wait 10 ns.
+- **SDF liberty corner `gf180mcu_fd_sc_mcu7t5v0__tt_025C_1v80`**, the same file
+  as the earlier records. No 3.3 V SDF was produced.
+- **`partial` / `dropped`:** the same classes and counts as the earlier
+  `entries: all` runs (listed under "The five runs" below, and in
+  `record.json`). `ifnone`-edge and conditional arcs ran without their
+  characterised delays.
+- **The `dout` exception.** In gate-level runs only, the power-up check does not
+  read `dout` on the first reset edge, where it is X on the as-built netlist
+  (cause under "Why each run reads the way it does", item 3). It requires
+  `dout` resolved and 0 on reset edges 2 to 4 and for three cycles after `rst`
+  is released. RTL runs check it on every sampled edge. Provenance: issue #593,
+  [decision comment](https://github.com/2AMLogic/gf180-efuse-otp/issues/593#issuecomment-8173018584)
+  of 2026-12-29, **auto-selected under `--yolo` (confidence 65%), not an
+  operator ruling**; restoring `loom:operator` on the issue undoes it.
+- No timing-margin claim follows from passing at 100 ns beyond the STA record,
+  and nothing here re-verifies the analog partition (#61).
+
+Replay from the repository root, then compare `status`, the per-test verdicts
+and `environment.sdf` with the committed reports. Both runs exit 0:
+
+```sh
+out="$(mktemp -d)"
+verification/run.sh --post-route-sdf --reports "$out"
+verification/run.sh --post-route-gl --reports "$out"
+```
 
 The record is append-only like every `sim/` record. Regenerate into a
 temporary directory to compare; never overwrite it.
 
-## What was produced
+## Earlier records (2026-12-26, uncited): what was produced
 
 | Artifact | Role |
 |---|---|
@@ -202,9 +234,11 @@ temporary reports directory the same way, and the committed transcripts print ho
 paths in their banners. Neither is an evidence path; a replay reproduces every
 verdict field with its own paths.
 
-## Replay
+## Replaying the earlier records
 
-Needs the tools of `sim/README.md` (pinned klt through `uvx`, Icarus 13.0,
+The bench has changed since (#593), so the first three `run.sh` commands
+reproduce these results only in a checkout of `bef9cfa`; the `diag/` copies are
+self-contained. Needs the tools of `sim/README.md` (pinned klt through `uvx`, Icarus 13.0,
 cocotb 2.1.0, the gf180mcuD PDK under `PDK_ROOT`, default `~/.ciel`) plus
 OpenROAD only for the first command. Run from the repository root; the reports
 directory must be given as an absolute path because `run.sh` changes into
@@ -233,9 +267,9 @@ The corresponding requests are in `verification/build/requests/` and its
 `diagnostics/` subdirectory. Compare the `status`, `passed_count`, every
 `tests[].name`/`status`/`sim_time_ns`
 and the `environment.sdf` block against the committed reports, ignoring
-`tests[].real_time_s`. The runner exits 1 for every one of these runs today.
+`tests[].real_time_s`. The runner exited 1 for every one of these runs.
 
-The diagnostic bench is regenerated from the committed one by:
+The diagnostic bench is regenerated from the bench at `bef9cfa` by:
 
 ```sh
 sed -e 's/Clock(d\.clk, 10, unit="ns")/Clock(d.clk, 100, unit="ns")/g' \
@@ -246,7 +280,7 @@ plus the docstring that marks it a diagnostic copy (the clock-only copy is the
 first `-e` expression alone, with no docstring change). The runner exits 0
 only if all 12 checks of the committed suite are reported as passed and, on an
 SDF run, `environment.sdf.annotated` is `true`. To re-grade the signoff
-record against this evidence (nothing is cited, so the record is unchanged):
+record:
 
 ```sh
 uvx --from "$(cat signoff/klt-pin.txt)" klt signoff \

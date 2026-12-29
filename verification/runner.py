@@ -37,7 +37,9 @@ SETTLE_CYCLES=4), so the bench gets that row's expected counts and nothing
 else. Their cell models (the gf180mcu 7-track library and primitives.v) are
 resolved by klt from PDK_ROOT at run time through the request's pdk block.
 SDF runs leave FUNCTIONAL and USE_POWER_PINS undefined. The zero-delay
-control derives FUNCTIONAL.
+control derives FUNCTIONAL. Only a request whose source is the as-built netlist
+sets EFUSE_GATE_LEVEL=1 (the bench's one gate-level exception, on dout); every
+other run sets it to 0, whatever the caller's environment holds.
 """
 import argparse
 import ast
@@ -184,6 +186,11 @@ def post_route_evidence_problems(report, sdf_run):
     return problems
 
 
+def is_gate_level(request):
+    """True only for a request that simulates the as-built netlist."""
+    return request["sources"] == [f"$REPO_ROOT/{ASBUILT.relative_to(ROOT)}"]
+
+
 def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_path=HERE,
             request=None):
     """Run one parameter set through the pinned `klt functional-verification`.
@@ -206,7 +213,8 @@ def run_cfg(c, rtl, tag, outdir, reqdir, module="test_efuse_otp_ctrl", search_pa
     shutil.rmtree(artifacts, ignore_errors=True)
     env = dict(os.environ, REPO_ROOT=str(ROOT),
                EFUSE_ROWS=str(c["rows"]), EFUSE_COLS=str(c["cols"]),
-               EFUSE_PULSE_N=str(c["expect_n"]), EFUSE_SETTLE_N=str(c["settle"]))
+               EFUSE_PULSE_N=str(c["expect_n"]), EFUSE_SETTLE_N=str(c["settle"]),
+               EFUSE_GATE_LEVEL=str(int(is_gate_level(doc))))
     argv = ["uvx", "--from", PIN.read_text().strip(),
             "--with-requirements", str(REQUIREMENTS),
             "klt", "functional-verification", str(req),

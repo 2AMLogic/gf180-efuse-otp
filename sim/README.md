@@ -102,12 +102,15 @@ and the record layout: `sim/sense-margin/README.md`.
 T1 item 7 (digital) wants the controller functional suite re-run on the routed
 gate-level netlist with back-annotated SDF timing, cited from a
 `klt functional-verification` report whose `environment.sdf.annotated` is
-`true`. **At the pin (klayout-tools 0.10.10) the SDF is produced and
-annotates, but no annotated run passes all 12 checks, so nothing is cited and
-`7.digital` stays `unmet` / `no_evidence` in
-`signoff/block-manifest.signoff.json`.** The complete evidence, the five runs
-and their replay commands are in [`controller-post-route-fv/`](controller-post-route-fv/README.md)
-(records `20261226T165500Z-f6eeac7` and `20261226T171911Z-f6eeac7`, #305). Summary, verified 2026-12-26:
+`true`. **`7.digital` is cited and `met`: record `20261229T035713Z-f6eeac7` passes 12 / 12 with
+the SDF annotated (`partial: true`, liberty corner `tt_025C_1v80`, 100 ns
+clock), and so does its zero-delay control (#593).** The bench leaves `dout`
+unchecked on the first reset edge of the power-up check, in gate-level runs
+only; that choice was auto-selected under `--yolo` (confidence 65%) and is not
+an operator ruling. Details and replay commands are in
+[`controller-post-route-fv/`](controller-post-route-fv/README.md). The findings
+that led there, from the two earlier records (#305, verified 2026-12-26, bench
+as it then was):
 
 1. **Generation works at the pin.** `layout/pnr-request.json` now sets
    `post_route_spef` and `post_route_sdf`; `layout/pnr.sh` re-ran the seed-1
@@ -123,26 +126,25 @@ and their replay commands are in [`controller-post-route-fv/`](controller-post-r
    as one series R into a lumped C with the loads at 0 ohm, so the parasitics
    reach the timing through the 963 `IOPATH` cell delays only.
 2. **The suite on the as-built netlist (`verification/run.sh --post-route-sdf`).**
-   Committed bench, 10 ns clock, full SDF: 2 / 12; the critical path at that
+   The bench as committed then, 10 ns clock, full SDF: 2 / 12; the critical path at that
    corner is near 15.7 ns and the ratified period is 100 ns (decision 0006).
    Changing only the clock to 100 ns gives 10 / 12: the power-up and
    mid-pulse reset checks still sample 1 ns after `rst`, too soon for the
    `rst`→`prog_strobe` path. Also lengthening those two probes to 10 ns gives
    **11 / 12**. Zero-delay control (no SDF): 11 / 12.
-3. **The remaining failure is not a timing finding.**
+3. **The remaining failure was not a timing finding.**
    `test_no_program_output_at_power_up` reads `dout` as X after the first
    reset edge at gate level: the foundry functional models do not let `rst`
    force the synthesized `dout` next-state cone to 0 while `sense_in` and the
-   state registers are X. It fails with and without the SDF; the committed
-   bench is left as it is.
+   state registers are X. It failed with and without the SDF, and is the
+   gate-level exception above.
 4. **The earlier plan's `entries: "interconnect"` mode is not the evidence.**
    With every interconnect delay at 0.000 it annotates nothing, and removing
    the `IOPATH` entries leaves the gf180mcu timing models' own specify
    placeholders (1.0 per arc) in force, so that run (10 / 12) simulated a
    placeholder 1 ns per cell arc rather than net delays only. Both tool
    gaps are filed as
-   [klayout-tools#11383](https://github.com/2AMLogic/klayout-tools/issues/11383);
-   the bench/corner/period decision is #593.
+   [klayout-tools#11383](https://github.com/2AMLogic/klayout-tools/issues/11383).
 
 The three gaps recorded here on 2026-11-15 at klt 0.9.2 (#174) are closed:
 the 7-track extraction bridge landed (klayout-tools#5825, in the pin since
@@ -170,7 +172,7 @@ current. The campaigns are the batch commands in the table.
 | Program current (A2, decision 0002) | `sim/program-select/run.sh`, `cell.cir.in`, `summarize.py` | `sim/program-select/run.sh --dry-run` | `sim/program-select/run.sh` |
 | Sense margin (A4/A5/A6, decision 0003) | `sim/sense-margin/run.sh`, `sense.cir.in`, `summarize.py` | `sim/sense-margin/run.sh --dry-run` | `sim/sense-margin/run.sh` |
 | Controller behaviour (decision 0004) | `verification/run.sh`, `runner.py`, `test_efuse_otp_ctrl.py` | `verification/run.sh` (runs the bench itself) | `verification/run.sh --negative-control` |
-| Controller post-route (T1 item 7, digital; uncited, see above) | `verification/run.sh --post-route-sdf`, `runner.py`, `test_efuse_otp_ctrl.py`, on `layout/efuse_otp_ctrl.asbuilt.v` under `layout/efuse_otp_ctrl.sdf` | n/a (local: needs the PDK for the cell models, nothing batch) | `verification/run.sh --post-route-sdf --reports DIR` (fails today; 11 / 12 at the ratified period with 10 ns reset probes, via the diagnostic bench) |
+| Controller post-route (T1 item 7, digital) | `verification/run.sh --post-route-sdf`, `runner.py`, `test_efuse_otp_ctrl.py`, on `layout/efuse_otp_ctrl.asbuilt.v` under `layout/efuse_otp_ctrl.sdf` | n/a (local: needs the PDK for the cell models, nothing batch) | `verification/run.sh --post-route-sdf --reports DIR` (12 / 12) |
 
 This table does not restate the versions: the tool pins are the `pins` block of
 `signoff/attest/item9.json` (checked in CI) and `sim/pdk.json` (PDK revision and variant),

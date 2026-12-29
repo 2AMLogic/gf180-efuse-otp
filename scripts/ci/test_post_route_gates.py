@@ -118,6 +118,31 @@ class PostRouteVerdict(unittest.TestCase):
                   doc=report(self.names))
         self.assertEqual(self.evidence(), before)
 
+    def test_only_the_netlist_runs_are_gate_level(self):
+        """The bench's dout exception must not reach an RTL run, even from an
+        exported EFUSE_GATE_LEVEL."""
+        def level(*argv):
+            seen = []
+
+            def fake_klt(cmd, env=None, **kwargs):
+                seen.append(env["EFUSE_GATE_LEVEL"])
+                doc = report(self.names)
+                (Path(cmd[cmd.index("-o") + 1])).mkdir()
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(doc), "")
+
+            with mock.patch.object(runner, "BUILD", self.build), \
+                    mock.patch.object(subprocess, "run", side_effect=fake_klt), \
+                    mock.patch.object(sys, "argv",
+                                      ["runner.py", *argv, "--reports", str(self.output)]), \
+                    mock.patch.dict("os.environ", {"EFUSE_GATE_LEVEL": "1"}), \
+                    mock.patch("sys.stdout"):
+                runner.main()
+            return set(seen)
+
+        self.assertEqual(level("--only", "32x8_nom"), {"0"})
+        self.assertEqual(level("--post-route-sdf"), {"1"})
+        self.assertEqual(level("--post-route-gl"), {"1"})
+
     def test_sdf_and_control_are_exclusive(self):
         self.assertEqual(self.main("--post-route-sdf", "--post-route-gl"), (2, 0))
 
