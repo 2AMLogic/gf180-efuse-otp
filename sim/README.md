@@ -17,9 +17,13 @@ revision it ran under.
 `pdk_env.sh` for the `bench_*` shell helpers each `run.sh` sources, and
 `bench_record.py` for the record-provenance fields each `summarize.py` writes
 (the pinned/simulated variant statement, the timestamp and tool versions, the
-backend and remote job ids, and the `record.json` writer). The variant
-statement is built from the file list `pdk_fleet_check` actually compares, so
-it cannot go stale against the check it describes. The simulator version
+backend and remote job ids, and the `record.json` writer). Before submission,
+`pdk_fleet_check` compares the model files in `sim/pdk.json` byte for byte
+between gf180mcuC and gf180mcuD. This includes `sm141064_mim.spice`, which
+the sense benches load through `mimcap_typical`. Each new fleet campaign saves
+the checked list in `fleet-model-files.txt` for `record.json` and later
+re-summarization. Older records retain their original variant statement.
+The simulator version
 (`engine_versions`) is collected from the `environment.engine_version` of the
 reports in the record, not probed on the submitting host: these campaigns are
 batch only, so the host's own `ngspice` runs no corner. It is a sorted list, so
@@ -170,8 +174,11 @@ python3 sim/post-layout-array.py
 python3 sim/post-layout-array.py --full-grid --mim-edges /tmp/efuse-mim-edges.csv
 ```
 
-The combined command runs the 947 typical-MIM comparisons first, then uses the
-same schematic and extracted decks for all 360 capacitor-corner reads.
+The combined command runs the 947 typical-MIM comparisons first. Both legs
+must pass every read, program and address check. A failure prints the leg,
+corner and measurement and exits 3 before the capacitor sweep. On success,
+the command uses the same schematic and extracted decks for all 360
+capacitor-corner reads.
 It checks both decks against the hashes in
 `layout/.klt/array-pex/baseline-full/pex.report.json` before selecting the
 far-row fuse. Using `--mim-edges` alone runs the smoke grid first.

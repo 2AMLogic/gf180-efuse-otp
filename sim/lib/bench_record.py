@@ -33,23 +33,27 @@ import json
 import os
 import sys
 
-# The model files pdk_fleet_check() in sim/lib/pdk_env.sh compares between the
-# pinned gf180mcuC tree and the gf180mcuD fleet image. VARIANT_SIMULATED below
-# is a provenance statement about exactly that check, so it is built from the
-# fleet_checked_model_files list in sim/pdk.json — the one list pdk_fleet_check()
-# loops: change the check, change the statement.
-_pdk_json = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pdk.json")
-with open(_pdk_json) as _f:
-    FLEET_CHECKED_MODEL_FILES = tuple(json.load(_f)["fleet_checked_model_files"])
-if not FLEET_CHECKED_MODEL_FILES:
-    raise SystemExit("bench_record: fleet_checked_model_files in sim/pdk.json is empty")
-
 VARIANT_PINNED = "gf180mcuC"
 
-VARIANT_SIMULATED = (
-    "gf180mcuD (fleet image; %s byte-identical to %s, checked by run.sh)"
-    % (", ".join(FLEET_CHECKED_MODEL_FILES), VARIANT_PINNED)
-)
+
+def variant_simulated(rec_dir):
+    """Report the files compared at submission, even after the pin changes."""
+    checked = os.path.join(rec_dir, "fleet-model-files.txt")
+    if os.path.isfile(checked):
+        with open(checked) as f:
+            files = f.read().splitlines()
+        if not files:
+            raise SystemExit(f"bench_record: empty model list in {checked}")
+    else:
+        # Older campaigns predate the snapshot. Retain their original wording,
+        # or the historical three-file check for copies of just the reports.
+        record = os.path.join(rec_dir, "record.json")
+        if os.path.isfile(record):
+            with open(record) as f:
+                return json.load(f)["variant_simulated"]
+        files = ["sm141064.ngspice", "sm141064.spice", "design.ngspice"]
+    return (f"gf180mcuD (fleet image; {', '.join(files)} byte-identical to "
+            f"{VARIANT_PINNED}, checked by run.sh)")
 
 
 def add_common_args(ap):
@@ -185,7 +189,7 @@ def header(a, backends, jobs, engines):
     return {
         "pdk_revision": a.pdk_rev,
         "variant_pinned": VARIANT_PINNED,
-        "variant_simulated": VARIANT_SIMULATED,
+        "variant_simulated": variant_simulated(a.rec),
         "timestamp_utc": a.stamp,
         "engine_versions": sorted(engines),
         "klt_version": a.klt,

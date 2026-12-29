@@ -202,10 +202,23 @@ def replay(control, full, edges):
         raise ValueError("incomplete or incorrectly scoped full-array PEX report")
     output = work / "pex.report.json"
     output.write_text(run.stdout)
-    print(f"{output}: {report['status']}, {report['failed']} failed measurement rows")
-    if edges is not None and run.returncode == 0:
+    # KLT grades the extracted leg. Require both legs before reusing these
+    # decks for the read-only MIM sweep, including program and address checks.
+    failures = 0
+    for row in report["delta"]:
+        for side in ("schematic", "extracted"):
+            status = row.get(f"{side}_status")
+            if status != "pass":
+                failures += 1
+                print(f"{side} {row['corner_id']} {row['spec_row']}: {status} "
+                      f"({row.get(f'{side}_value')})")
+    if failures or run.returncode or report["status"] != "pass":
+        print(f"{output}: fail, {failures} failed leg measurements")
+        return 3
+    print(f"{output}: pass, {len(report['delta'])} measurement rows passed on both legs")
+    if edges is not None:
         return mim_edges(edges, work, report)
-    return run.returncode
+    return 0
 
 
 def mim_edges(output, baseline, report):

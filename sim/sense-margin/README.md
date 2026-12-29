@@ -71,7 +71,8 @@ control set: if either report is absent the run is refused rather than recorded.
 
 `records/<UTC stamp>-<pdk rev:7>/` holds the generated decks and requests, `sets/` (the
 `klt sim` reports, with the batch job ids in `environment.remote`), `set-report.json`,
-`klt.err` and `record.json`. `run.sh` refuses to reuse a directory; committed records are
+`klt.err` and `record.json`. New campaigns also include `fleet-model-files.txt`
+with the files compared before submission. `run.sh` refuses to reuse a directory; committed records are
 never edited. The PDK revision is the pin in `sim/pdk.json`; `run.sh` refuses any other
 tree and checks that the gf180mcuD files the fleet reads are byte-identical to the pinned
 gf180mcuC ones.

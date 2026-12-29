@@ -34,9 +34,8 @@ _pdk_env_main() {
 }
 
 # Fleet-image rule: the fleet ships gf180mcuD, the pin is gf180mcuC. The model
-# files the benches read must be byte-identical in both; which files is
-# fleet_checked_model_files in sim/pdk.json, the one list bench_record.py
-# renders into variant_simulated. Defined on source, not run on source. On
+# files in sim/pdk.json must be byte-identical in both. Keep the checked
+# list for the campaign's provenance. Defined on source, not run on source. On
 # success exports PDK_FLEET_LIB_DIR (the D ngspice dir); returns 1 if a file
 # differs or is missing.
 pdk_fleet_check() {
@@ -52,6 +51,7 @@ pdk_fleet_check() {
     cmp -s "$libc/$f" "$lib/$f" || { echo "run.sh: $f differs between gf180mcuC and gf180mcuD" >&2; return 1; }
   done <<< "$files"
   PDK_FLEET_LIB_DIR="$lib"
+  PDK_FLEET_CHECKED_FILES="$files"
   export PDK_FLEET_LIB_DIR
 }
 
@@ -124,6 +124,8 @@ bench_dry_run_exit() {
 # and exits. Never re-runs a failed or refused submit on local ngspice.
 bench_submit_set() {
   local rec="$1"; shift
+  # Keep the preflight result with the reports for later re-summarization.
+  printf '%s\n' "${PDK_FLEET_CHECKED_FILES:?run pdk_fleet_check first}" > "$rec/fleet-model-files.txt"
   set +e
   klt sim --batch-set "$@" --max-in-flight 4 --capacity-retries 3 --wait-for-capacity 600 \
       -o "$rec/sets" --format json > "$rec/set-report.json" 2> "$rec/klt.err"

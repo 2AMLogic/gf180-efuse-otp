@@ -230,7 +230,7 @@ def main():
             finding_pops[pop + " (physical XRref)"] = out_phys[pop]
     rec = {
         "pdk_revision": a.pdk_rev, "variant_pinned": bench_record.VARIANT_PINNED,
-        "variant_simulated": bench_record.VARIANT_SIMULATED,
+        "variant_simulated": bench_record.variant_simulated(a.rec),
         "timestamp_utc": a.stamp, "engine_versions": sorted(engines), "klt_sim_version": a.klt,
         "klt_yield_pin": a.klt_pin, "remote_job_ids": sorted(jobs),
         "tool_versions": {"klt_sim": a.klt, "klt_yield": a.klt_pin},
