@@ -107,9 +107,31 @@ KLT 0.9.2 extracts 35 devices from the delivered `efuse_sense` cell, including
 the bias and reference resistors and the two sense-input MIM capacitors. The
 seven-port fixture places the selected fuse and series switches outside the cell.
 It holds VPROG at 5 V, samples signed margin at 14.9 ns, clocks at 15 ns and
-checks the latched bit at 38 ns. All 270 schematic, 270 device-only and 270
-RC-extracted reads pass. The extraction reports biased bodies and zero unbiased
-devices. Use ngspice 42 and the PDK revision in `sim/pdk.json`. [Sense-cell report](../layout/pex-sense.report.json)
+checks the latched bit at 38 ns. The committed report uses ngspice 42 and the
+PDK revision in `sim/pdk.json`. It reports biased bodies and zero unbiased devices.
+
+| Isolated sense-cell measurement | Schematic | Device-only | RC-extracted |
+| --- | ---: | ---: | ---: |
+| Correct pre-edge margin sign | 270/270 | 270/270 | 270/270 |
+| Resolved latch at 38 ns | 270/270 | 270/270 | 270/270 |
+| Correct bit at 38 ns | 237/270 | 249/270 | 270/270 |
+
+An Ubuntu replay read one more intact fuse correctly on the schematic leg
+(FF, 125 °C, 3.63 V, 140 Ω), giving 238/270 on that leg.
+
+The input capacitors were sized for the coupled array. The isolated fixture
+omits its bitline and column mux. At TT, 125 °C, 2.97 V and 260 Ω, adding the
+two capacitors to the parent schematic keeps the pre-edge margin at +16.48 mV
+but flips the latched output from low to 2.97 V. Including the cell's routing
+RC gives a low output, as do both legs with the full array connected. All
+archived isolated wrong bits are intact fuses read as programmed.
+[Sense-cell report](../layout/pex-sense.report.json) · [Coupled array report](../layout/pex-array-fuse-candidate.report.json)
+
+Use the seven-port replay to diagnose sensitivity to cell loading. The
+acceptance measurements for #430 use the 47-port array below. The isolated
+runner writes the native KLT report, lists failing corners and counts correct
+decisions for each leg. KLT's top-level status grades the RC-extracted leg.
+The runner exits 3 when any leg fails a measurement, as it does on this design.
 
 ```sh
 python3 sim/post-layout-sense.py
@@ -121,8 +143,8 @@ The Metal2 extension adopted on the parent branch adds 36 × 0.42 µm to the CN
 track. The second command tests a 1 Ω substrate tie and the prior CN capacitance
 separately. The third removes exactly that metal in a scratch layout, regenerates
 fill, and retests the cell. All nine slow-process substrate-tie controls pass.
-Restoring the earlier CN capacitance or physically removing the extension each
-leaves one wrong 630 Ω read at SS, −40 °C and 2.97 V. Generated streams, decks and logs are under
+On the RC-extracted leg, each of the two CN controls gives one wrong 630 Ω
+read at SS, −40 °C and 2.97 V. Generated streams, decks and logs are under
 `layout/.klt/sense-pex/`. The results recorded for the earlier layout without
 the input capacitors are on [PR #431](https://github.com/2AMLogic/gf180-efuse-otp/pull/431).
 

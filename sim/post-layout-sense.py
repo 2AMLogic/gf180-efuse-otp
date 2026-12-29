@@ -30,9 +30,14 @@ def grid():
     return product(("typical", "ff", "ss", "fs", "sf"), (-40, 25, 125), (2.97, 3.3, 3.63), VALUES)
 
 
+def corner_id(config):
+    process, temp, vdd, rfuse = config
+    return f"{process}/{temp}C/{vdd}V/{rfuse}ohm"
+
+
 def point(config, side, netlist, outdir, template):
     process, temp, vdd, rfuse = config
-    name = f"{process}/{temp}C/{vdd}V/{rfuse}ohm"
+    name = corner_id(config)
     work = outdir / name
     work.mkdir(parents=True, exist_ok=True)
     resistor = {"ss": "res_ss", "ff": "res_ff"}.get(process, "res_typical")
@@ -167,13 +172,31 @@ def replay(gds, work, report_path):
     if run.returncode not in {0, 3}:
         raise RuntimeError(f"klt pex exited {run.returncode}")
     report = json.loads(run.stdout)
-    if (len(report["delta"]) != 270 * 3 or report["errored"] or report["unfinished"] or
-            report["body_bias"]["status"] != "biased" or report["extraction"]["device_count"] != 35 or
-            any(row.get("device_only_status") not in {"pass", "fail"} for row in report["delta"])):
+    rows = report["delta"]
+    corners = {corner_id(config) for config in grid()}
+    expected = {(corner, metric) for corner in corners
+                for metric in ("margin_v", "v_sense_out", "latch_cp_minus_cn_v")}
+    if (len(rows) != len(expected) or {(r["corner_id"], r["spec_row"]) for r in rows} != expected or
+            report["errored"] or report["unfinished"] or report["body_bias"]["status"] != "biased" or
+            report["extraction"]["device_count"] != 35):
         raise ValueError("Incomplete sense PEX report or unexpected cell scope")
     report_path.write_text(run.stdout)
-    print(f"{report_path}: {report['status']}, {report['failed']} failing measurement rows")
-    return run.returncode
+
+    # KLT grades the RC-extracted leg. The isolated diagnostic reports all three.
+    passed = run.returncode == 0 and report["status"] == "pass"
+    for side in ("schematic", "device_only", "extracted"):
+        label = side.replace("_", "-")
+        failures = [row for row in rows if row.get(f"{side}_status") != "pass"]
+        for row in failures:
+            print(f"{label} {row['corner_id']} {row['spec_row']}: "
+                  f"{row.get(f'{side}_status', 'missing status')} ({row.get(f'{side}_value')})")
+        wrong = sum(row["spec_row"] == "v_sense_out" for row in failures)
+        print(f"{label}: {len(corners) - wrong}/{len(corners)} correct decisions at 38 ns, "
+              f"{len(failures)}/{len(rows)} measurements failed")
+        if failures:
+            passed = False
+    print(f"{report_path}: isolated sense-cell replay {'pass' if passed else 'fail'}")
+    return 0 if passed else 3
 
 
 if __name__ == "__main__":
