@@ -10,8 +10,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-29
 
+- **PR #440**: Verify equivalence of both cross-platform eFuse PEX netlists
 - **PR #598**: Controller post-route bench passes with SDF; cite 7.digital (#593)
 - **Issue #593** (closed): Controller post-route bench: one X-pessimism failure and the 10 ns period keep 7.digital uncited (follow-up to #305)
+- **Issue #521** (closed): Integrate die_top: core-to-pad routing, core power ring, seal ring, fill and ID cells; then die-level DRC, LVS and the precheck
 - **Issue #525** (closed): Record final die DRC and the gf180mcuD wafer.space CoB precheck
 
 ### 2026-12-26
