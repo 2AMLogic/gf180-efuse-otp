@@ -87,6 +87,28 @@ attempt `20261108T235750Z-f6eeac7` (single 300 um device, outside the `pfet_06v0
 W <= 100 um, so all 45 corners errored in ngspice) are kept as append-only evidence. The fuse
 range and the 20 ohm route are assumptions (A4, no documented source).
 
+The [November 23 PMOS resize comparison](corner-verification/records/20261123T205019Z-f6eeac7/comparison.json)
+(#309) matched all 135 points to the November 8 baseline with zero exceptions.
+To reproduce it from the repository root, run the historical comparator on temporary
+copies. Keep the directory names because the comparator writes the baseline name
+into the output. The final `cmp` checks the result byte for byte.
+
+```bash
+(
+  set -e
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  records=sim/corner-verification/records
+  resized=20261123T205019Z-f6eeac7
+  baseline=20261108T235928Z-f6eeac7
+  cp -R "$records/$resized" "$records/$baseline" "$scratch/"
+  rm "$scratch/$resized/comparison.json"
+  git show 7d77acbde804dbdac060db59310c6a87b5c4b87a:sim/corner-verification/compare.py > "$scratch/compare.py"
+  python3 -I "$scratch/compare.py" "$scratch/$resized" "$scratch/$baseline"
+  cmp "$scratch/$resized/comparison.json" "$records/$resized/comparison.json"
+)
+```
+
 ## Sense-margin bench
 
 `sim/sense-margin/run.sh` runs the committed sense path (`efuse_sense`, `efuse_comp`)
