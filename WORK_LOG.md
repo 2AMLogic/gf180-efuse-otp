@@ -8,6 +8,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #601**: Retire the one-off program-path resize comparator
+- **Issue #586** (closed): Retire the one-off program-path resize comparator
+- **Issue #584** (closed): Remove the redundant verification/klt-fv.sh wrapper in favour of run.sh --reports
+
 ### 2026-12-29
 
 - **PR #440**: Verify equivalence of both cross-platform eFuse PEX netlists
@@ -537,10 +543,4 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 ### 2026-11-01
 
 - **PR #70**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-30
-
-- **PR #67**: sim: program-current corner verification on the real driver path; item 5 analog regraded unmet
-- **PR #65**: sim: add sense-margin batch campaign record
-- **Issue #28** (closed): T1 item 9 (testbenches shipped): sense-margin bench, testbench inventory and --attest 9
 

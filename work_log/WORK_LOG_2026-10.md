@@ -2,6 +2,12 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-30
+
+- **PR #67**: sim: program-current corner verification on the real driver path; item 5 analog regraded unmet
+- **PR #65**: sim: add sense-margin batch campaign record
+- **Issue #28** (closed): T1 item 9 (testbenches shipped): sense-margin bench, testbench inventory and --attest 9
+
 ### 2026-10-28
 
 - **PR #63**: docs: add T1 item 8 characterization report and inventory
