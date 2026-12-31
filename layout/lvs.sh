@@ -17,7 +17,11 @@
 #   layout/lvs.sh --check   klt lvs --check on the committed report (input and
 #                           deck hashes still match; add --rerun to re-run the
 #                           compare)
-# The analog parts' --rerun is klt's own. The ctrl part's cannot be: its
+# The analog parts' --rerun is klt's own, except sense's: its request declares
+# layout.declared_pins, which the report does not record, so klt's
+# reconstructed request promotes the cell's internal nets to pins. Its
+# --check --rerun replays the shared recording request in scratch and diffs the
+# verdict fields, like ctrl's below. The ctrl part's cannot be klt's: its
 # report records reference_conversion.pdk_root as the "$PDK_ROOT" portable
 # token (the request sets portable_paths: true), and pinned klt's
 # --check --rerun copies that token back into its reconstructed request
@@ -80,6 +84,27 @@ ctrl_request() {
 REQ
 }
 
+# The sense request, shared the same way: layout.declared_pins is not recorded
+# in the report, so a request rebuilt from the report alone would lose the
+# seven-pin boundary.
+sense_request() {
+  cat <<REQ
+{
+  "layout": { "file": "layout/efuse_otp_array.gds", "top": "efuse_sense", "deck": "gf180mcu",
+              "declared_pins": ["sbl", "sense_en", "clk", "sense_out", "vdd33", "vprog", "vss"] },
+  "reference": { "netlist": "design/efuse_otp_array.spice",
+                 "form": "subckt-call",
+                 "deck": "gf180mcu",
+                 "top": "efuse_sense" },
+  "options": { "anchor_top_level_pins": true,
+               "flatten_reference": ["efuse_sense"],
+               "combine_devices": ["nfet", "pfet"],
+               "compare_parameters": { "ppolyf_u": ["R"], "cap_mim_2f0_m4m5_noshield": ["A", "P"] } },
+  "portable_paths": true
+}
+REQ
+}
+
 # One-line verdict summary of a klt lvs report; LABEL names the run (the
 # committed report for a record, the committed name again for a replay).
 summarize() {
@@ -111,19 +136,19 @@ for p in "${parts[@]}"; do
   part=${p%%:*} top=${p##*:}
   report="layout/lvs-$part.report.json"
   if "$check"; then
-    if [ "$part" != ctrl ]; then
+    if [ "$part" != ctrl ] && [ "$part" != sense ]; then
       klt lvs --check "$report" "$@"
       continue
     fi
-    # ctrl: cheap hash gate first (no PDK needed), then, with --rerun, the
-    # regeneration + verdict-field diff klt's own --rerun cannot do.
+    # ctrl/sense: cheap hash gate first (no PDK needed), then, with --rerun,
+    # the regeneration + verdict-field diff klt's own --rerun cannot do.
     klt lvs --check "$report" "${check_args[@]}"
     "$rerun" || continue
     rc=0
-    klt lvs - --format json > "$tmp/lvs-ctrl.json" <<< "$(ctrl_request)" || rc=$?
-    [ "$rc" = 0 ] || [ "$rc" = 3 ] || { cat "$tmp/lvs-ctrl.json" >&2; exit "$rc"; }
-    summarize "$report (rerun)" "$tmp/lvs-ctrl.json"
-    klt_python - "$report" "$tmp/lvs-ctrl.json" <<'PY'
+    klt lvs - --format json > "$tmp/fresh.json" <<< "$("${part}_request")" || rc=$?
+    [ "$rc" = 0 ] || [ "$rc" = 3 ] || { cat "$tmp/fresh.json" >&2; exit "$rc"; }
+    summarize "$report (rerun)" "$tmp/fresh.json"
+    klt_python - "$report" "$tmp/fresh.json" <<'PY'
 import json, sys
 from klayout_tools._report_verify import diff_verdict_fields
 from klayout_tools.lvs import _LVS_RERUN_EXCLUDE_PATHS
@@ -165,8 +190,9 @@ PY
     # `**.subckt efuse_otp_array` / `**.ends`, so KLayout's SPICE reader places
     # the 73 top-level instances (32 rows, 32 row drivers, 8 column drivers,
     # 1 sense block) into its implicit `.TOP` circuit with 0 declared pins
-    # (klayout-tools#7918). Compare with reference.top=".TOP", flattened and
-    # combined, plus ppolyf_u R comparison (same as sense). Separately named
+    # (klayout-tools#7918). Compare with reference.top=".TOP", flattened with
+    # MOSFETs combined (unrestricted combination intermittently ends in
+    # device.combine_incomplete), plus ppolyf_u R comparison (same as sense). Separately named
     # from any future item-4 analog match report (#32).
     req=$(cat <<REQ
 {
@@ -177,28 +203,14 @@ PY
                  "top": ".TOP" },
   "options": { "anchor_top_level_pins": true,
                "flatten_reference": [".TOP"],
-               "combine_devices": true,
+               "combine_devices": ["nfet", "pfet"],
                "compare_parameters": { "ppolyf_u": ["R"] } },
   "portable_paths": true
 }
 REQ
 )
   elif [ "$part" = sense ]; then
-    req=$(cat <<REQ
-{
-  "layout": { "file": "layout/efuse_otp_array.gds", "top": "$top", "deck": "gf180mcu" },
-  "reference": { "netlist": "design/efuse_otp_array.spice",
-                 "form": "subckt-call",
-                 "deck": "gf180mcu",
-                 "top": "$top" },
-  "options": { "anchor_top_level_pins": true,
-               "flatten_reference": ["$top"],
-               "combine_devices": true,
-               "compare_parameters": { "ppolyf_u": ["R"] } },
-  "portable_paths": true
-}
-REQ
-)
+    req="$(sense_request)"
   else
     opts='{ "anchor_top_level_pins": true }'
     case "$part" in

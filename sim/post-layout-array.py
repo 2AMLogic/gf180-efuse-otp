@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Measure selected row 31, column 0 in the real 47-port array (fuse-aware tool trial)."""
 import argparse
+import csv
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 import json
@@ -93,7 +95,7 @@ def check_matrix(report, full):
         raise ValueError("incomplete, repeated or unexpected full-array measurement rows")
 
 
-def bench(config, out, path, target, ends, pins, schematic):
+def bench(config, out, path, target, ends, pins, schematic, mim_corner="mimcap_typical"):
     mode, process, temp, logic, r = config
     name = corner_id(config)
     work = out / name
@@ -103,7 +105,7 @@ def bench(config, out, path, target, ends, pins, schematic):
     resistor = {"ff": "res_ff", "ss": "res_ss"}.get(process, "res_typical")
     lib = MODEL_DIR / "sm141064.ngspice"
     deck = ["* Row 31, column 0 of the routed 32 x 8 array", f'.include "{MODEL_DIR}/design.ngspice"',
-            f'.lib "{lib}" {process}', f'.lib "{lib}" {resistor}']
+            f'.lib "{lib}" {process}', f'.lib "{lib}" {resistor}', f'.lib "{lib}" {mim_corner}']
     if not schematic:
         # The extractor supplies the intact resistance of each drawn link.
         # ngspice accepts the physical L/W card with a neutral resistor model.
@@ -172,7 +174,7 @@ def measure(netlist, full):
     print(json.dumps({"corners": rows}, allow_nan=False))
 
 
-def replay(control, full):
+def replay(control, full, edges):
     work = WORK / (("metal-control" if control else "baseline") + ("-full" if full else ""))
     work.mkdir(parents=True, exist_ok=True)
     pins, source = reference()
@@ -194,24 +196,92 @@ def replay(control, full):
     report = json.loads(run.stdout)
     check_matrix(report, full)
     if (report["errored"] or report["unfinished"] or
-            report["body_bias"]["status"] != "biased" or report["extraction"]["device_count"] != 2393 or
+            report["body_bias"]["status"] != "biased" or report["extraction"]["device_count"] != 2395 or
             report["extraction"]["net_count"] != 485 or
             report["provenance"]["pdk"]["version"] != "open_pdks " + version["open_pdks_revision"]):
         raise ValueError("incomplete or incorrectly scoped full-array PEX report")
     output = work / "pex.report.json"
     output.write_text(run.stdout)
-    print(f"{output}: {report['status']}, {report['failed']} failed measurement rows")
-    return run.returncode
+    # KLT grades the extracted leg. Require both legs before reusing these
+    # decks for the read-only MIM sweep, including program and address checks.
+    failures = 0
+    for row in report["delta"]:
+        for side in ("schematic", "extracted"):
+            status = row.get(f"{side}_status")
+            if status != "pass":
+                failures += 1
+                print(f"{side} {row['corner_id']} {row['spec_row']}: {status} "
+                      f"({row.get(f'{side}_value')})")
+    if failures or run.returncode or report["status"] != "pass":
+        print(f"{output}: fail, {failures} failed leg measurements")
+        return 3
+    print(f"{output}: pass, {len(report['delta'])} measurement rows passed on both legs")
+    if edges is not None:
+        return mim_edges(edges, work, report)
+    return 0
+
+
+def mim_edges(output, baseline, report):
+    """Measure both decision boundaries at the fast and slow MIM model corners."""
+    import tempfile
+
+    pins, _ = reference()
+    decks = {
+        "schematic": ("reference.spice", report["reference_netlist_sha256"].removeprefix("sha256:")),
+        "extracted": ("array.spice", report["extraction"]["netlist_sha256"]),
+    }
+    edge_cases = [case for case in configurations(True)
+                  if case[0] == "read" and case[-1] in (260, 630)]
+    with tempfile.TemporaryDirectory() as scratch:
+        scratch = Path(scratch)
+        sources = {}
+        # Snapshot each input once so both MIM models use the exact nominal decks.
+        for side, (filename, expected) in decks.items():
+            raw = (baseline / filename).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != expected:
+                raise ValueError(f"{filename} differs from the nominal PEX report")
+            netlist = scratch / filename
+            netlist.write_bytes(raw)
+            sources[side] = selected_fuse(netlist, scratch, side == "schematic")
+
+        def point(entry):
+            case, corner, side = entry
+            work = scratch / corner / side
+            netlist, target, endpoints = sources[side]
+            measured = bench(case, work, netlist, target, endpoints, pins, side == "schematic",
+                             mim_corner=corner)["measurements"]
+            values = [metric["value"] for metric in measured]
+            return [corner, side, *case, *values,
+                    "pass" if all(metric["status"] == "pass" for metric in measured) else "fail"]
+
+        jobs = product(edge_cases, ("mimcap_ff", "mimcap_ss"), sources)
+        with ThreadPoolExecutor(max_workers=int(os.environ.get("PEX_JOBS", "6"))) as pool:
+            rows = list(pool.map(point, jobs))
+    if len(rows) != 360:
+        raise ValueError("Incomplete MIM process-edge sweep")
+    with output.open("w", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["mim", "side", "mode", "process", "temp", "logic", "ohm",
+                         "margin_v", "cp_minus_cn_v", "out_v", "status"])
+        writer.writerows(rows)
+    failures = sum(row[-1] != "pass" for row in rows)
+    print(f"{output}: {len(rows)} MIM process-edge reads, {failures} failures")
+    return 3 if failures else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--measure", type=Path, metavar="NETLIST", help=argparse.SUPPRESS)
+    layout = parser.add_mutually_exclusive_group()
+    layout.add_argument("--geometry-control", action="store_true", help="use the refilled scratch GDS with the CN extension removed")
+    layout.add_argument("--mim-edges", type=Path, help="write the two capacitor-corner read sweeps to this CSV")
+    parser.add_argument("--full-grid", action="store_true", help="run all 45 PVT corners with six read and three program resistances")
+    args = parser.parse_args(argv)
+    if args.measure:
+        return measure(args.measure, args.full_grid)
+    return replay(args.geometry_control, args.full_grid, args.mim_edges)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--measure", type=Path, metavar="NETLIST", help=argparse.SUPPRESS)
-    parser.add_argument("--geometry-control", action="store_true", help="use the refilled scratch GDS with the CN extension removed")
-    parser.add_argument("--full-grid", action="store_true", help="run all 45 PVT corners with six read and three program resistances")
-    args = parser.parse_args()
     os.chdir(ROOT)
-    if args.measure:
-        measure(args.measure, args.full_grid)
-    else:
-        raise SystemExit(replay(args.geometry_control, args.full_grid))
+    raise SystemExit(main())

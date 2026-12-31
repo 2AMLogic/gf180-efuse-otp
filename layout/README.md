@@ -16,7 +16,7 @@ analog partition is below.
 | `efuse_otp_ctrl.asbuilt.v` | `verilog_path` output: the as-built gate-level netlist (CTS buffers, resizes, antenna diodes included). This, not `rtl/efuse_otp_ctrl.gl.v`, is the reference for the controller LVS run. |
 | `attest.sh` | Writes both T1 item 2 envelopes with the pinned klt's own producer, `klt signoff --attest 2 --input <stream>`: `pnr.attest.json` (digital) and `../signoff/item2-analog.attest.json` (analog). `--check` re-attests and fails (exit 3) if either committed envelope has drifted. The digital regeneration claim is a geometry digest, read from `klt stats --format json`'s `geometry_digest`; every field is the producer's. |
 | `pnr.attest.json` | The T1 item 2 (digital) envelope: `klt signoff --attest 2` bound to the routed GDS (readable, non-empty top cell, dbu on grid), with a `layout/pnr.sh` regeneration claim (geometry digest, so GDS write times do not matter). |
-| `lvs.sh` | Runs `klt lvs` with the pinned klt (`signoff/klt-pin.txt`) on `efuse_otp_ctrl.gds` against `efuse_otp_ctrl.asbuilt.v` and keeps the JSON report as found. `--check` re-hashes the stream, the netlist and the deck against the committed report; `--rerun` re-runs the compare — klt's own rerun for the analog parts, and for `lvs-ctrl` a fresh portable regeneration from the same shared request diffed against the committed evidence with the pinned klt's verdict-field rules (its report records `reference_conversion.pdk_root` as the `$PDK_ROOT` token, which pinned klt's own rerun resolves as a cwd-relative path, klayout-tools#7589). Checks leave the committed reports untouched. The gate-level reference resolves each standard cell's pin order from the library's own spice/cdl under `<PDK_ROOT>/gf180mcuD/libs.ref` (`PDK_ROOT`, default `~/.ciel`, passed to klt as `reference.pdk_root` and re-resolved from the environment at replay, so a relocated root verifies too), so CI (which installs no PDK) cannot run it. |
+| `lvs.sh` | Runs `klt lvs` with the pinned klt (`signoff/klt-pin.txt`) on `efuse_otp_ctrl.gds` against `efuse_otp_ctrl.asbuilt.v` and keeps the JSON report as found. `--check` re-hashes the stream, the netlist and the deck against the committed report; `--rerun` re-runs the compare — klt's own rerun for the analog parts except sense; for `lvs-sense` a fresh replay of the shared recording request (the report omits `layout.declared_pins`, so klt's own rerun loses the seven-pin boundary), and for `lvs-ctrl` a fresh portable regeneration from the same shared request diffed against the committed evidence with the pinned klt's verdict-field rules (its report records `reference_conversion.pdk_root` as the `$PDK_ROOT` token, which pinned klt's own rerun resolves as a cwd-relative path, klayout-tools#7589). Checks leave the committed reports untouched. The gate-level reference resolves each standard cell's pin order from the library's own spice/cdl under `<PDK_ROOT>/gf180mcuD/libs.ref` (`PDK_ROOT`, default `~/.ciel`, passed to klt as `reference.pdk_root` and re-resolved from the environment at replay, so a relocated root verifies too), so CI (which installs no PDK) cannot run it. |
 | `lvs-ctrl.report.json` | Committed `--format json` LVS report (T1 item 4, digital): `status: match`, `power_connectivity.status: match` — see "LVS" below. |
 | `erc.sh` | Runs `klt erc` with the pinned klt on `efuse_otp_ctrl.gds` with `erc-ctrl.spec.json` (T1 item 11, digital), `--findings-only --omit-antenna-tables --deck gf180mcu`, and keeps the JSON report as found. `--check` re-hashes the stream, the spec and the deck against the committed report (`--rerun` re-runs the finding pass; the report does not echo `--top`, which replays only because the stream has a single top cell). `--negative-control` drops the Metal4 strap layer (and the vias naming it) from a scratch copy of the spec and requires both supplies to fragment. Needs no PDK and no OpenROAD — CI runs both. |
 | `erc-ctrl.spec.json` | The ERC supply spec: `VDD`/`VSS` as `kind: "supply"` nets, a stackup through every `power.straps[].layer` of `pnr-report.json` (Metal1, Metal4, Metal5 — and the rest of the routing stack, so nothing the supply touches is invisible to the graph), and the two well/substrate ties: each merged `Nwell` shape must hold an n-well tap (`Comp ∩ Nplus`, the gf180mcu tap boolean) reaching VDD, and the p-substrate (top-cell extent minus `Nwell` — gf180mcu bulk is a p-type substrate with no drawn p-well) must hold p-taps (`Comp ∩ Pplus`) reaching VSS, both through `Contact` up to the Metal1 rails. The `VNW`/`VPW` texts inside the library cells are tap pin names, not separate domains, so no `islands`/`same_net_as` declarations. |
@@ -94,15 +94,16 @@ layout/lvs.sh                 # rewrite the LVS reports (lvs-ctrl needs the PDK;
 layout/attest.sh              # re-attest afterwards (writes ../signoff/item2-analog.attest.json)
 ```
 
-The filled array hashes to `5ba2f5088a0fb03ce37ff293a8b146210abb2f9e050375f1f61a9213ef0cf2ab`.
-The sense router extends the CN Metal2 track west by 36 µm at its existing
-0.42 µm width. Its load rises from 13.515993 to 16.138599 fF, bringing it
-closer to CP at 16.296276 fF. Regenerating density fill around the new metal
-restores the native DM2.3 keepout. Removing the extension and regenerating
-fill reconstructs the previous widened array byte-for-byte. Its SHA-256 is
+The filled array with the two routed MIM capacitors hashes to
+`e467e5b242766e7bffcb394a0ce60128803f33e4eb3922202b879afd9d016687`.
+The sense router connects the 10.2 µm square on SREF and the 8.6 µm square
+on SBL to VSS over the existing layout. The array before these capacitors
+hashed to `5ba2f5088a0fb03ce37ff293a8b146210abb2f9e050375f1f61a9213ef0cf2ab`.
+It added the 36 × 0.42 µm CN Metal2 extension to the widened array
 `40f7f4cd0fd6f97c9a767584c14fed588ea781d6087a6a27e367e9dddcbf9841`.
-The released sense-cell sweep and full coupled array trial differ in scope
-and results. [Post-layout read and program measurements](../sim/README.md#full-array-read-and-program-path-trial-61).
+The extension increases the CN load from 13.515993 to 16.138599 fF, close
+to CP at 16.296276 fF. Both the extension and the input capacitors are present
+in the current whole-array PEX. [Read and program measurements](../sim/README.md#full-array-read-and-program-path-trial-61)
 
 Top-level array integration (#307: wiring the 32 rows, 32 row drivers, 8 column
 drivers and `efuse_sense` on M2–M5 without modifying any constituent cell, see
@@ -636,13 +637,20 @@ are 0.20 µm square. Fuse and transistor fingers use the actual contact
 footprints with ideal contact-to-device resistance. [Original address and
 corner sweep](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185144585) · [Executable extraction and bench](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185048631)
 
-The repaired stream includes fifteen contacts along each 10 µm program-MOS
-finger. Counting finite contact resistance on both the MOS and fuse, all
-256 addresses clear 10 mA at the binding stimulus under both interconnect
-corners. At row 31, bit 0, all 135 PVT/fuse points per interconnect corner
-pass. With each selected program PMOS and the select NMOS body tied to
-its own source, the refined minimum is **10.6532 mA nominal and 10.0955 mA
-high**, a high-resistance margin of 0.0955 mA. At the same high-resistance
+On the MIM array (`e467e5b2`), the DC mesh uses the foundry’s
+`via4.not(fusetop)` rule for M4–M5 connections. It excludes 269 capacitor
+cuts and retains 8,188 ordinary Via4 cuts. M2 probes at the SREF and SBL
+capacitor landings and the top-level M1 VSS pin occupy three distinct
+conductive components.
+
+The stream includes fifteen contacts along each 10 µm program-MOS finger.
+Counting finite contact resistance on both the MOS and fuse, all 256
+addresses clear 10 mA at the binding stimulus. The 1 µm² mesh gives
+10.6535–10.9214 mA nominal and 10.0958–10.3887 mA high. Row 31, bit 0
+is the minimum in both sweeps. On its 0.25 µm² mesh, all 135 PVT/fuse
+points per interconnect corner pass. With each selected program PMOS and
+the select NMOS body tied to its own source, the refined minimum is
+**10.6532 mA nominal and 10.0955 mA high**, a high-resistance margin of 0.0955 mA. At the same high-resistance
 point, tying the PMOS bodies to VPROG and the NMOS body to VSS gives
 **10.0296 mA**, a 0.0296 mA margin.
 The original geometry measured 9.27576 and 7.11335 mA respectively with
@@ -653,8 +661,16 @@ archived static transistor bench. Fuse-aware LVS (#32) and qualified PEX
 CI binds the current diagnostic to the delivered array GDS by its raw
 SHA-256. If the array changes before a new sweep is available, retain and
 cite the previous result as historical with its measured GDS digest.
-[Stream-bound result and multiport resistances](program-current.json) ·
-[Extraction source and replay](https://github.com/2AMLogic/gf180-efuse-otp/issues/407#issuecomment-7185378755)
+
+Run `layout/program-current/replay.sh` with `gh`, `uv`, ngspice 47 and the
+pinned GF180MCU-D models at `~/.ciel/gf180mcuD`. The script retrieves the
+original #407 mesh and bench sources, verifies their hashes, and applies
+the MIM connectivity correction before either solve. Its output directory
+contains the component IDs in `graph.json`, per-address currents in
+`addresses/results.csv`, refined sweeps in `pvt/pvt.csv`, and the high-R
+body ties and 4 µm select control in `controls.json`.
+[Stream-bound results and multiport resistances](program-current.json) ·
+[Executable replay](program-current/replay.sh)
 
 ## Array supply ties and physical fault controls
 
@@ -702,7 +718,7 @@ rails have 243 tap footprints. Each faulty run retains one island per rail.
 ### Fuse-aware source candidate
 
 `uv run --script layout/check_fuse_lvs.py` compares the actual array stream
-against the unmodified xschem SPICE file, then runs two independent failure
+against the unmodified xschem SPICE file, then runs four independent failure
 controls. Use `--write` to regenerate the candidate report. The script pins
 klayout-tools commit `25da22a118053b44429be544e0ff0573250f8170` and KLayout
 0.30.14. The released 0.9.2 probe below remains the signoff input of record.
@@ -723,8 +739,10 @@ rows share an ID, then compares the producer's canonical verdict fields.
 
 | Input | Result |
 |---|---|
-| Intact layout and boundary | All 485 nets and 876 devices match, including 256 eFuses. All 47 boundary pairs match. Zero errors. |
-| One Metal1 bridge over BL and N at (5.0, 3.45)–(7.0, 3.65) µm, placed on the array top | Mismatch. 484 layout / 485 reference nets, 874 of 876 devices paired. The compare identifies the merged `ARR[0]_B[7]_N` and the unmatched eFuse and select transistor in that cell. |
+| Intact layout and boundary | All 485 nets and 878 devices match, including 256 eFuses. All 47 boundary pairs match. Zero errors. |
+| One Metal1 bridge over BL and N at (5.0, 3.45)–(7.0, 3.65) µm, placed on the array top | Mismatch. 484 layout / 485 reference nets, 876 of 878 devices paired. The compare identifies the merged `ARR[0]_B[7]_N` and the unmatched eFuse and select transistor in that cell. |
+| Signal Via3 removed from the SREF MIM capacitor at (44, 20.51) µm in `efuse_sense` | Mismatch. 486 layout / 485 reference nets, 877 of 878 devices paired: the opened plate is one additional net. |
+| Signal Via3 removed from the SBL MIM capacitor at (80, 19.79) µm in `efuse_sense` | Mismatch. 486 layout / 485 reference nets, 877 of 878 devices paired: the opened plate is one additional net. |
 | Original layout with the SENSE_EN / PROG_STROBE pairings interchanged | Mismatch. Both incorrect hard pairs are rejected. |
 
 The fuse class is compared by topology. Its R is a placeholder, and the
@@ -765,7 +783,7 @@ rmdir "$probe"
 `layout/efuse_otp_array.gds` (curated `gf180mcu` deck, pinned
 `klayout-tools==0.9.2`, KLayout `0.30.14`) and compares it against
 `design/efuse_otp_array.spice` (`reference.form: "subckt-call"`,
-`reference.deck: "gf180mcu"`, `combine_devices: true`,
+`reference.deck: "gf180mcu"`, `combine_devices: ["nfet", "pfet"]`,
 `compare_parameters: {"ppolyf_u": ["R"]}`). It is separately named
 `lvs-array-probe.report.json` and is **not** cited for T1 item 4 (#32).
 
@@ -778,8 +796,8 @@ rmdir "$probe"
   KLayout `NetlistSpiceReader`'s implicit `.TOP` circuit, which contains all 73
   top-level instances (32 `efuse_row`, 32 `efuse_rowdrv`, 8 `efuse_coldrv`, 1
   `efuse_sense`) and flattens (`flatten_reference: [".TOP"]`) to all **485
-  reference nets** and all **620 non-fuse devices** (192 in 32 row drivers + 144
-  in 8 column drivers + 256 select NFETs in 32 rows + 28 in `efuse_sense`).
+  reference nets** and all **622 non-fuse devices** (192 in 32 row drivers + 144
+  in 8 column drivers + 256 select NFETs in 32 rows + 30 in `efuse_sense`).
   However, `.TOP` carries **0 declared pins** (`counts.pins.reference: 0`), so
   `options.anchor_top_level_pins: true` cannot anchor any top-level pins by
   name (filed upstream as
@@ -792,7 +810,7 @@ rmdir "$probe"
     an eFuse device class, each of the 256 Poly2 fuse links shorts `bl[c]` to
     its bitcell's internal `n` net, collapsing all 32 `ARR[r]_B[c]_N` nets of
     column `c` onto `bl|bl[c]|n` (8 × 32 = 256 collapsed nets).
-  - Devices **620 layout / 620 reference**: `efuse_sense` (28 devices, 20 nets)
+  - Devices **622 layout / 622 reference**: `efuse_sense` (30 devices, 20 nets)
     matches completely. Every `bl[c]` net on layout carries degree 34 (2 driver
     terminals + 32 select NFET drains) vs degree 2 on reference (2 driver
     terminals, with 32 floating degree-1 `N` nets), preventing topological
@@ -1022,8 +1040,9 @@ To adopt an engine version:
 4. `layout/drc.sh --check` and `layout/drc.sh --check --rerun` must both
    exit 0.
 
-`layout/lvs.sh --check --rerun` cannot fail this way: it delegates to
-`klt lvs --check --rerun`, whose diff excludes
+`layout/lvs.sh --check --rerun` cannot fail this way: it uses
+`klt lvs --check --rerun`, or for the controller and sense cell its diff rules,
+which exclude
 `provenance.klayout_version` (the cheap `--check` prints the difference
 as a non-fatal `[DRIFT]` line). A copy of `lvs-ls.report.json` edited to
 record 0.30.13 replays `status: match`, exit 0. Its controller part still

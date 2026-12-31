@@ -74,6 +74,17 @@ echo decoy > "$vdir/zz-decoy-not-checked.spice"
 copy_d "$ddir" "$vdir"; echo decoy-changed > "$ddir/zz-decoy-not-checked.spice"
 out="$(CIEL_ROOT="$root" bash -c 'source "$1" && pdk_fleet_check' _ "$here/pdk_env.sh" 2>&1)"
 check "fleet ignores files outside the list" 0 "$?"
+
+# The sense benches load mimcap_typical through sm141064.ngspice. Change
+# only the included library and require rejection before any batch request.
+echo altered > "$ddir/sm141064_mim.spice"
+for bench in sense-margin sense-breakeven sense-mc; do
+  out="$(CIEL_ROOT="$root" "$here/../$bench/run.sh" --dry-run 2>&1)"; rc=$?
+  check "$bench rejects changed D MIM model" 1 "$rc"
+  [[ "$out" == *"sm141064_mim.spice differs between gf180mcuC and gf180mcuD"* ]] \
+    || { echo "FAIL $bench MIM preflight: $out"; fail=1; }
+done
+
 # a missing or empty list must fail the check, not pass it vacuously; run
 # against a fixture copy of pdk_env.sh with its own pdk.json
 list_case() { # name jq-expr want-rc want-substr
@@ -86,18 +97,6 @@ list_case() { # name jq-expr want-rc want-substr
 }
 list_case empty '.fleet_checked_model_files = []' 1 "fleet_checked_model_files in sim/pdk.json is empty"
 list_case missing 'del(.fleet_checked_model_files)' 1 "cannot read fleet_checked_model_files"
-# the provenance statement and the check must name exactly the same files: the
-# one list in sim/pdk.json drives both, so rendered == listed == compared
-python3 - "$here" "$here/../pdk.json" <<'PYEOF' || { echo "FAIL variant_simulated names the compared files"; fail=1; }
-import json, sys
-sys.path.insert(0, sys.argv[1])
-import bench_record
-listed = json.load(open(sys.argv[2]))["fleet_checked_model_files"]
-names = bench_record.VARIANT_SIMULATED.split("(fleet image; ", 1)[1].split(" byte-identical", 1)[0].split(", ")
-if names != list(listed):
-    print(f"variant_simulated names {names}, pdk.json lists {listed}")
-    sys.exit(1)
-PYEOF
 # sourcing alone must not require a D tree (tree "ok" above has none)
 CIEL_ROOT="$tmp/ok" bash -c 'source "$1"' _ "$here/pdk_env.sh" >/dev/null 2>&1; check "source without D tree exits 0" 0 "$?"
 
@@ -156,7 +155,13 @@ grep -q -- '--dry-run --format json --backend batch' "$FAKE_KLT_LOG" || { echo "
 
 for want in 0 3 4 2; do
   : > "$FAKE_KLT_LOG"; mkdir -p "$tmp/rec$want"
-  out="$(FAKE_KLT_RC=$want PATH="$fb:$PATH" CIEL_ROOT="$tmp/ok" bash -c 'set -e; source "$1"; bench_submit_set "$2" a.json b.json; echo "rc=$rc"' _ "$here/pdk_env.sh" "$tmp/rec$want" 2>&1)"; got=$?
+  out="$(FAKE_KLT_RC=$want PATH="$fb:$PATH" CIEL_ROOT="$tmp/fleet-match" bash -c '
+    set -e
+    source "$1"
+    pdk_fleet_check
+    bench_submit_set "$2" a.json b.json
+    echo "rc=$rc"
+  ' _ "$here/pdk_env.sh" "$tmp/rec$want" 2>&1)"; got=$?
   if [[ $want -eq 2 ]]; then
     check "bench_submit_set exits on tool failure" 2 "$got"
     [[ "$out" == *"klt sim --batch-set failed (rc=2)"* ]] || { echo "FAIL submit failure message: $out"; fail=1; }
@@ -166,6 +171,26 @@ for want in 0 3 4 2; do
   fi
   grep -q -- "--batch-set a.json b.json --max-in-flight 4 --capacity-retries 3 --wait-for-capacity 600 -o $tmp/rec$want/sets" "$FAKE_KLT_LOG" || { echo "FAIL submit argv: $(cat "$FAKE_KLT_LOG")"; fail=1; }
 done
+
+# Verify the actual submission's preflight list reaches the record, including
+# the MIM include. Older records keep their original provenance verbatim.
+python3 - "$here" "$here/../pdk.json" "$tmp/rec0" <<'PYEOF' || { echo "FAIL variant_simulated provenance"; fail=1; }
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import bench_record
+listed = json.load(open(sys.argv[2]))["fleet_checked_model_files"]
+new = bench_record.variant_simulated(sys.argv[3])
+names = new.split("(fleet image; ", 1)[1].split(" byte-identical", 1)[0].split(", ")
+if names != listed or "sm141064_mim.spice" not in names:
+    sys.exit(f"variant_simulated names {names}, pdk.json lists {listed}")
+old = Path(sys.argv[3]).parent / "old"
+old.mkdir()
+original = "gf180mcuD (fleet image; model files byte-identical to gf180mcuC, checked by run.sh)"
+bench_record.write_record(old, {"variant_simulated": original})
+if bench_record.variant_simulated(old) != original:
+    sys.exit("historical model provenance changed")
+PYEOF
 
 # The decision-0005 grid constants (pdk_env.sh): each bench interpolates them
 # into its request builder with jq --argjson and keeps its own supply-axis
