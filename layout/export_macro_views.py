@@ -34,7 +34,6 @@ import xml.etree.ElementTree as ET
 import klayout.db as kdb
 
 MACRO = "efuse_otp_array"
-CORE_CELL = "efuse_otp_array_core"
 SITE_W_UM = 0.56
 SITE_H_UM = 3.92
 TRACK_PITCH_UM = 0.56
